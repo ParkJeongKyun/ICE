@@ -41,6 +41,7 @@ import {
   IconBox,
   ListContainer,
   ListHeader,
+  HEAD_HEIGHT,
   ROW_HEIGHT,
   ResizeHandle,
   Row,
@@ -177,8 +178,9 @@ const DiskFileList: React.FC = () => {
     setCursor(next);
     const grid = gridRef.current;
     if (!grid) return;
-    const top = (next + 1) * ROW_HEIGHT; // 머리 줄 아래
-    if (top < grid.scrollTop + ROW_HEIGHT) grid.scrollTop = top - ROW_HEIGHT;
+    // 줄의 위치 (위에 붙어 있는 열 머리 줄에 가리지 않게)
+    const top = HEAD_HEIGHT + next * ROW_HEIGHT;
+    if (top < grid.scrollTop + HEAD_HEIGHT) grid.scrollTop = top - HEAD_HEIGHT;
     else if (top + ROW_HEIGHT > grid.scrollTop + grid.clientHeight)
       grid.scrollTop = top + ROW_HEIGHT - grid.clientHeight;
   };
@@ -294,13 +296,8 @@ const DiskFileList: React.FC = () => {
           cursor >= first && cursor < last ? `disk-row-${cursor}` : undefined
         }
         tabIndex={0}
-        // 항목이 적으면 그만큼만 (한두 개 든 폴더에 빈칸이 크게 남지 않게)
-        style={{
-          height: Math.min(
-            height ?? DEFAULT_HEIGHT,
-            Math.max(MIN_HEIGHT, (rows.length + 1) * ROW_HEIGHT + 2)
-          ),
-        }}
+        // 항목 수와 상관없이 고정 (사용자가 아래 끝을 끌어 늘리고 줄임)
+        style={{ height }}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         onKeyDown={onKeyDown}
       >

@@ -360,6 +360,74 @@ test.describe('디스크 이미지 탐색기', () => {
     ).toBe(true);
   });
 
+  test('탐색기와 파일 목록은 항목 수와 상관없이 정한 높이, 끌어서 늘리고 줄임', async ({
+    page,
+  }) => {
+    await page.goto('/ko');
+    await openFile(page, FIXTURES.disk);
+    await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
+      timeout: 60_000,
+    });
+    const height = async (l: ReturnType<typeof tree>) =>
+      (await l.boundingBox())!.height;
+    /** 손잡이를 아래로 dy만큼 끔 */
+    const drag = async (name: string, dy: number) => {
+      const box = (await page.getByRole('separator', { name }).boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 5 });
+      await page.mouse.up();
+    };
+
+    // 트리: 항목이 몇 줄 안 되어도 정한 높이, 늘리면 내용보다 커짐
+    const before = await height(tree(page));
+    expect(before).toBeGreaterThanOrEqual(250);
+    await drag(t.resize, 120);
+    await expect.poll(() => height(tree(page))).toBeGreaterThan(before + 100);
+
+    // 파일 목록: 항목이 하나뿐인 폴더도 정한 높이, 끌어서 늘림
+    await node(page, 'DCIM').click();
+    const list = page.getByRole('grid', { name: t.fileList });
+    await expect(
+      list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
+    ).toBeVisible();
+    // 선이 맞음: 경로 줄은 '탐색기' 제목 줄과, 열 머리 줄은 찾기 칸 줄과 같은 높이에서 끝남
+    const lines = () =>
+      page.evaluate(() => {
+        const bottom = (el: Element | null) =>
+          Math.round(el!.getBoundingClientRect().bottom);
+        const treeEl = document.querySelector('[role=tree]')!;
+        const section = document.querySelector('[role=grid]')!.parentElement!;
+        return [
+          bottom(treeEl.parentElement!.previousElementSibling),
+          bottom(section.firstElementChild),
+          bottom(treeEl.previousElementSibling),
+          bottom(document.querySelector('[role=grid] [role=row]')),
+        ];
+      });
+    await expect
+      .poll(async () => {
+        const [title, path, filter, head] = await lines();
+        return [path - title, head - filter];
+      })
+      .toEqual([0, 0]);
+    // 왼쪽 칸 크기 조절 막대에 마우스를 올리면 두꺼워진 막대가 열 머리 줄 위에 보임 (머리 줄이 덮지 않음)
+    const grid = (await list.boundingBox())!;
+    await page.mouse.move(grid.x - 1, grid.y + 5);
+    const onTop = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.getAttribute('role'),
+      { x: grid.x + 1, y: grid.y + 5 }
+    );
+    expect(onTop).not.toBe('columnheader');
+
+    const listBefore = await height(list);
+    expect(listBefore).toBeGreaterThanOrEqual(230);
+    await drag(t.resizeList, 80);
+    await expect.poll(() => height(list)).toBeGreaterThan(listBefore + 60);
+  });
+
   test('나뉜 E01: E01 다음에 E02를 열면 같은 이미지에 자동으로 붙음', async ({
     page,
   }) => {

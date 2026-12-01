@@ -7,6 +7,8 @@ export {
 } from '@/components/DiskIcons/DiskIcons.styles';
 
 export const ROW_HEIGHT = 22;
+/** 열 머리 줄 높이 (아래 선 포함), 왼쪽 탐색기의 찾기 칸 줄과 같게 해 선이 맞음 */
+export const HEAD_HEIGHT = 27;
 
 /** 이름 · 크기 · 수정 · 만든 · 접근 · 번호 · (단추) */
 const COLUMNS = 'minmax(160px, 3fr) 76px 132px 132px 132px 64px 24px';
@@ -17,10 +19,12 @@ export const ListContainer = styled.section`
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  /* 좁은 화면에서도 탭과 헥스 뷰어 자리를 남김 (가운데 영역의 절반 이하) */
+  /* 좁은 화면에서도 탭과 헥스 뷰어 자리를 남김 (가운데 영역의 60% 이하) */
   flex-shrink: 1;
   min-height: 0;
-  max-height: 45%;
+  max-height: 60%;
+  /* 붙어 있는 열 머리 줄이 옆 칸 크기 조절 막대를 덮지 않게 이 안에서만 쌓음 */
+  isolation: isolate;
   border-bottom: 1px solid var(--main-line-color);
   font-size: 0.74rem;
   color: var(--main-color);
@@ -30,8 +34,10 @@ export const ListHeader = styled.div`
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
-  min-height: 26px;
+  /* 왼쪽 '탐색기'·오른쪽 '검색' 제목 줄과 같은 높이 (아래 선이 맞음) */
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color);
   white-space: nowrap;
 `;
@@ -120,7 +126,8 @@ export const HeadRow = styled.div`
   position: sticky;
   top: 0;
   z-index: 1;
-  height: ${ROW_HEIGHT}px;
+  box-sizing: border-box;
+  height: ${HEAD_HEIGHT}px;
   background: var(--main-bg-color);
   border-bottom: 1px solid var(--main-line-color);
 `;

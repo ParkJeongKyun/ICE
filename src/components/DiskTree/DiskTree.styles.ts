@@ -13,7 +13,10 @@ export const Toolbar = styled.div`
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 6px;
+  /* 파일 목록의 열 머리 줄과 같은 높이 (27px, 아래 선이 맞음) */
+  box-sizing: border-box;
+  height: 27px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color, rgba(128, 128, 128, 0.2));
 `;
 

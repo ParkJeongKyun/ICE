@@ -56,9 +56,10 @@ import {
 
 /** 한 폴더에서 처음 그리는 항목 수 (큰 폴더도 트리가 느려지지 않게, 나머지는 '더 보기') */
 const PAGE = 300;
-/** 트리 높이 (아래 끝을 끌어 바꾸고 브라우저에 기억, 정하지 않으면 최대 40vh) */
+/** 트리 높이 (내용과 상관없이 고정, 아래 끝을 끌어 바꾸고 브라우저에 기억) */
 const HEIGHT_KEY = 'ice_disk_tree_height';
 const MIN_HEIGHT = 80;
+const DEFAULT_HEIGHT = 260;
 
 /** 화면에 그릴 한 줄 (펼친 트리를 위에서부터 늘어놓은 것) */
 type Row =
@@ -123,7 +124,7 @@ const DiskTree: React.FC = () => {
   const { height, startResize } = useResizableHeight(
     HEIGHT_KEY,
     MIN_HEIGHT,
-    null
+    DEFAULT_HEIGHT
   );
   const treeRef = useRef<HTMLDivElement>(null);
   // 나머지 E01 파일을 고르는 창 (어느 이미지에 더할지)
@@ -675,7 +676,7 @@ const DiskTree: React.FC = () => {
           const key = (e.target as HTMLElement).dataset.key;
           if (key) setFocusKey(key);
         }}
-        style={{ maxHeight: height ?? '40vh', height: height ?? undefined }}
+        style={{ height }}
       >
         {rows.map(renderRow)}
         {q &&

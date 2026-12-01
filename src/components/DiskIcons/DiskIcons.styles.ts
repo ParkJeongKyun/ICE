@@ -27,16 +27,31 @@ export const RowBtn = styled.button`
   }
 `;
 
-/** 아래 끝을 끌어 높이를 바꾸는 손잡이 */
+/**
+ * 아래 끝을 끌어 높이를 바꾸는 손잡이 (좌우 패널 크기 조절 막대처럼)
+ * 평소에는 1px 선, 잡을 수 있는 자리는 위아래로 조금 더 넓고, 올리거나 끄는 동안만 두껍게 보임
+ */
 export const ResizeHandle = styled.div`
-  height: 5px;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  height: 1px;
+  background: var(--main-line-color);
   cursor: row-resize;
-  border-top: 1px solid rgba(128, 128, 128, 0.15);
   touch-action: none;
 
-  &:hover,
-  &:active {
+  /* 잡는 자리는 선 위쪽으로만 넓힘 (아래로 넘치면 칸이 그만큼 스크롤되어 위 줄이 밀려 올라감) */
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 5px;
+  }
+
+  &:hover::before,
+  &:active::before {
     background: var(--ice-main-color);
-    opacity: 0.5;
   }
 `;
