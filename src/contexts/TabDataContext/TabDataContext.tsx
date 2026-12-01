@@ -80,7 +80,11 @@ interface SelectionContextType {
 // === CollapseState Context (탭별 Collapse 열림/닫힘 상태) ===
 interface CollapseStateContextType {
   collapseStates: Record<TabKey, Record<string, boolean>>;
-  setCollapseOpen: (tabKey: TabKey, collapseId: string, isOpen: boolean) => void;
+  setCollapseOpen: (
+    tabKey: TabKey,
+    collapseId: string,
+    isOpen: boolean
+  ) => void;
 }
 
 const TabContext = createContext<TabContextType | undefined>(undefined);
@@ -88,7 +92,9 @@ const ScrollContext = createContext<ScrollContextType | undefined>(undefined);
 const SelectionContext = createContext<SelectionContextType | undefined>(
   undefined
 );
-const CollapseStateContext = createContext<CollapseStateContextType | undefined>(undefined);
+const CollapseStateContext = createContext<
+  CollapseStateContextType | undefined
+>(undefined);
 
 export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
   children,

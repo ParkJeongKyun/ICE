@@ -170,11 +170,15 @@ export function bytesToFILETIME(
     high = 0;
   // << 24 결과는 부호 있는 32비트이므로 >>> 0으로 부호 없는 값으로 변환
   if (littleEndian) {
-    low = (bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24)) >>> 0;
-    high = (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>> 0;
+    low =
+      (bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24)) >>> 0;
+    high =
+      (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>> 0;
   } else {
-    high = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
-    low = ((bytes[4] << 24) | (bytes[5] << 16) | (bytes[6] << 8) | bytes[7]) >>> 0;
+    high =
+      ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+    low =
+      ((bytes[4] << 24) | (bytes[5] << 16) | (bytes[6] << 8) | bytes[7]) >>> 0;
   }
   const filetime = (BigInt(high) << 32n) + BigInt(low);
 
@@ -205,7 +209,7 @@ export function bytesToDOSDate(
   const month = (val >> 5) & 0x0f;
   const day = val & 0x1f;
   if (month < 1 || month > 12 || day < 1 || day > 31) return '-';
-  
+
   const date = new Date(year, month - 1, day);
   return isNaN(date.getTime()) ? '-' : getDate(date, format).split(' ')[0]; // 날짜 부분만 추출
 }

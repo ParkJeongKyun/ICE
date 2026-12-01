@@ -22,7 +22,10 @@ class ChunkWorker {
    */
   private processQueue(): void {
     // 동시 처리 한도를 채웠거나 큐가 비어있으면 종료
-    if (this.activeRequests >= this.MAX_CONCURRENT || this.queueMap.size === 0) {
+    if (
+      this.activeRequests >= this.MAX_CONCURRENT ||
+      this.queueMap.size === 0
+    ) {
       return;
     }
 

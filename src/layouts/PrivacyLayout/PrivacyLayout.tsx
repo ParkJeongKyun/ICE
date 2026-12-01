@@ -34,11 +34,13 @@ const PrivacyLayout: React.FC = () => {
 
   useEffect(() => {
     const sidebarElement = document.querySelector('aside');
-    
+
     const handleResize = () => {
       const isMobile = window.innerWidth < 1024;
-      const rootElement = isMobile ? contentWrapperRef.current : mainContentRef.current;
-      
+      const rootElement = isMobile
+        ? contentWrapperRef.current
+        : mainContentRef.current;
+
       // 모바일 -> PC 전환 시 사이드바 및 컨테이너 스크롤 초기화 (짤림 방지)
       if (!isMobile) {
         if (sidebarElement) sidebarElement.scrollTop = 0;
@@ -51,25 +53,32 @@ const PrivacyLayout: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const rootElement = window.innerWidth < 1024 ? contentWrapperRef.current : mainContentRef.current;
+    const rootElement =
+      window.innerWidth < 1024
+        ? contentWrapperRef.current
+        : mainContentRef.current;
     if (!rootElement) return;
 
     const handleScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = rootElement;
-      
+
       // 하단 도달 시 마지막 섹션 활성화
       if (scrollTop + clientHeight >= scrollHeight - 50) {
         setActiveId(sections[sections.length - 1].id);
         return;
       }
 
-      const sectionElements = Array.from(document.querySelectorAll('section[id]'));
+      const sectionElements = Array.from(
+        document.querySelectorAll('section[id]')
+      );
       const containerRect = rootElement.getBoundingClientRect();
-      
+
       // 모바일과 PC에서 시각적으로 적절한 기준선 설정
       // 모바일(1024px 미만)에서는 상단 사이드바 영역을 고려하여 약간 더 아래를 기준으로 함
       const isMobile = window.innerWidth < 1024;
-      const targetLine = containerRect.top + (isMobile ? clientHeight * 0.15 : clientHeight * 0.25);
+      const targetLine =
+        containerRect.top +
+        (isMobile ? clientHeight * 0.15 : clientHeight * 0.25);
 
       let foundId = sections[0].id;
       for (const el of sectionElements) {
@@ -90,7 +99,10 @@ const PrivacyLayout: React.FC = () => {
 
   const scrollToSection = useCallback((id: string) => {
     const element = document.getElementById(id);
-    const container = window.innerWidth < 1024 ? contentWrapperRef.current : mainContentRef.current;
+    const container =
+      window.innerWidth < 1024
+        ? contentWrapperRef.current
+        : mainContentRef.current;
 
     if (element && container) {
       const containerTop = container.getBoundingClientRect().top;
@@ -136,7 +148,10 @@ const PrivacyLayout: React.FC = () => {
                     {item.link ? (
                       <a
                         href={item.link}
-                        style={{ color: 'inherit', textDecoration: 'underline' }}
+                        style={{
+                          color: 'inherit',
+                          textDecoration: 'underline',
+                        }}
                       >
                         {item.text}
                       </a>

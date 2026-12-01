@@ -26,8 +26,7 @@ export const useSearch = () => {
 
   const findByOffset = useCallback(
     async (offset: number, length: number = 1): Promise<IndexInfo | null> => {
-      if (offset < 0 || offset >= fileSize)
-        return null;
+      if (offset < 0 || offset >= fileSize) return null;
       return { index: offset, offset: length };
     },
     [fileSize]
