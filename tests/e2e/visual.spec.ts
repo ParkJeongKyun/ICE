@@ -5,7 +5,6 @@
  */
 import { expect, test } from '@playwright/test';
 import { EXIF_MAKE, FIXTURES, openFile } from './helpers';
-import messages from '../../src/locales/ko/messages/messages.json';
 
 test.describe('화면 @visual', () => {
   test('시작 화면', async ({ page }) => {
@@ -18,10 +17,7 @@ test.describe('화면 @visual', () => {
     await page.goto('/ko');
     await openFile(page, FIXTURES.jpeg);
     await expect(page.getByText(EXIF_MAKE)).toBeVisible();
-    // 소요시간 등 매번 달라지는 분석 완료 토스트가 사라진 뒤 비교
-    await expect(
-      page.getByText(messages.ANALYSIS_SUCCESS.title).filter({ visible: true })
-    ).toHaveCount(0, { timeout: 15_000 });
+    // 알림은 screenshot.css에서 가림 (분석이 오래 걸릴 때만 떠서 환경마다 다름)
 
     await expect(page).toHaveScreenshot('analysis-jpeg.png', {
       // 파일 수정 시간은 생성 시점마다 다름
