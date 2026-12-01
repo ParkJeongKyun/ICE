@@ -44,7 +44,8 @@ Stay healthy and happy :)
 In Chrome, ICE provides analysis tools so that AI agents can analyze the files you opened in ICE ([WebMCP](https://developer.chrome.com/docs/ai/webmcp)).
 
 - Open files and their real types, hex view, text/hex search, EXIF/PNG/PE results, string extraction, hashes, and showing a position in the hex viewer
-- Everything except moving the view is read-only, and only the results the agent requests are passed to the agent you connected ([Privacy Policy](/en/privacy))
+- Disk images (dd, E01): partitions and folder listings (including deleted files), E01 acquisition details, and opening files inside them as tabs for analysis
+- Everything except moving the view, adding to the explorer and opening files is read-only, and only the results the agent requests are passed to the agent you connected ([Privacy Policy](/en/privacy))
 
 **Using it with Claude Code**
 
