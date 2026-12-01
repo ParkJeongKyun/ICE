@@ -73,7 +73,7 @@ npm run release
 
 메인 화면은 [WebMCP](https://developer.chrome.com/docs/ai/webmcp)로 브라우저 AI 에이전트용 분석 도구를 등록합니다
 ([`src/components/WebMcpTools`](src/components/WebMcpTools/WebMcpTools.tsx)).
-WebMCP를 지원하는 브라우저에서만 동작하고, 화면 이동(`ice_show_offset`) 외에는 모두 읽기 전용입니다.
+WebMCP를 지원하는 브라우저에서만 동작하고, 화면 이동(`ice_show_offset`), 탐색기에 디스크 이미지 추가(`ice_disk_add`), 이미지 안 파일을 탭으로 열기(`ice_disk_open`) 외에는 모두 읽기 전용입니다.
 
 - **Origin trial 토큰**: `.env`의 `NEXT_PUBLIC_WEBMCP_TOKEN` (`www.ice-forensic.com` 전용, 2027-03-30까지). 갱신하면 이 값만 바꾸고, 정식 기능이 되면 비웁니다.
 - **로컬 확인**: 토큰은 운영 도메인 전용이라 `chrome://flags/#enable-webmcp-testing`을 켜거나 Chrome을 `--enable-features=WebMCP`로 실행

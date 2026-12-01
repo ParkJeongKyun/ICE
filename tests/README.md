@@ -20,6 +20,11 @@
   헥스 뷰어 글자 인코딩. 시간 값은 `TZ=UTC`로 고정해 비교
 - `noteCompress.test.ts`: 링크 노트 공유 URL 압축/복원, 예전에 공유된 링크 호환성
 - `webMcp.test.ts`: AI 에이전트용 도구의 헥스 표시, 검색어 변환, 문자열 추출 (아주 긴 문자열, 홀수 위치 UTF-16 포함)
+- `diskImage.test.ts`: 디스크 이미지 판별, 나뉜 E01 이름, 이미지 안 파일 읽기, FAT 시각 변환 (서머타임이 있는 시간대 포함)
+- `DiskContext.test.tsx`: 탐색기 상태. 워커가 다시 시작된 뒤 다시 열기, 겹친 요청 정리, E01 조각을 여러 순서로 더하기,
+  이름이 같은 다른 사건의 이미지, 자동 추가 설정 (디스크 워커 대신 가짜 매니저 사용)
+- `DiskTree.test.tsx`, `DiskBreadcrumb.test.tsx`: 탐색기 트리 스크롤, 탭 위 경로 줄의 '탐색기에 추가' 단추
+- `useResizableHeight.test.ts`: 끌어서 바꾼 높이만 저장되는지
 
 ## E2E 테스트 (`tests/e2e`)
 
@@ -32,12 +37,16 @@
 - `tools.spec.ts`: 검색(Hex/ASCII), 해시 계산 (Node에서 계산한 값과 비교)
 - `pages.spec.ts`: 주요 페이지가 콘솔 오류 없이 열리는지
 - `webmcp.spec.ts`: AI 에이전트용 WebMCP 도구를 에이전트처럼 직접 호출해 결과 확인 (Chromium에서 WebMCP를 켜고 실행)
+- `diskExplorer.spec.ts`: 디스크 이미지 탐색기. 자동 추가, 폴더·파일 열기, 지운 파일, 나뉜 E01, 이미지 두 개, 좁은 화면, 높이 조절
 - 브라우저를 띄워 진행 과정 보기: `npx playwright test hexViewer --headed`
 
 - 이미 떠 있는 서버로 실행: `E2E_BASE_URL=http://localhost:3000 npm run test:e2e`
 - 실패 시 `npx playwright show-report`로 스크린샷과 trace 확인
 - 샘플 파일(`tests/fixtures/sample.*`)은 `node tests/fixtures/generate.mjs`로 다시 만들 수 있음
   (파일에 넣는 값은 `tests/fixtures/values.json` 하나에서 관리하고 테스트도 같은 값을 사용)
+- 디스크 이미지 샘플은 KyunTests `ice_project`에서 만듦 (만드는 명령은 `tests/e2e/helpers.ts`의 `FIXTURES`에 적어 둠)
+  - `disk.img`: MBR + FAT12 (사진, 지운 파일, 파일 320개 폴더) + exFAT 표시 파티션
+  - `ntfs.E01`: go-ewf 시험 파일 (NTFS, 취득 정보 포함), `split.E01`·`split.E02`: disk.img를 두 파일로 나눈 E01
 
 ## 화면 테스트
 
