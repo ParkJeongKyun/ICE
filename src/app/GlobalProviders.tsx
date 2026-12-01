@@ -8,6 +8,7 @@ import { RefProvider } from '@/contexts/RefContext/RefContext';
 import { TabDataProvider } from '@/contexts/TabDataContext/TabDataContext';
 import { WorkerProvider } from '@/contexts/WorkerContext/WorkerContext';
 import { ConfigProvider } from '@/contexts/ConfigContext/ConfigContext';
+import { DiskProvider } from '@/contexts/DiskContext/DiskContext';
 import StyledComponentsRegistry from '@/app/[locale]/StyledComponentsRegistry';
 import { routing } from '@/locales/routing';
 
@@ -41,9 +42,14 @@ export default function GlobalProviders({
         <WorkerProvider>
           <TabDataProvider>
             <RefProvider>
-              <HexViewerCacheProvider>
-                <StyledComponentsRegistry>{children}</StyledComponentsRegistry>
-              </HexViewerCacheProvider>
+              {/* 디스크 탐색기: 탭·워커와 같은 곳에 두어 언어를 바꿔(페이지가 다시 그려져도) 열린 이미지가 그대로 */}
+              <DiskProvider>
+                <HexViewerCacheProvider>
+                  <StyledComponentsRegistry>
+                    {children}
+                  </StyledComponentsRegistry>
+                </HexViewerCacheProvider>
+              </DiskProvider>
             </RefProvider>
           </TabDataProvider>
         </WorkerProvider>

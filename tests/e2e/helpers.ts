@@ -9,6 +9,15 @@ import fixtureValues from '../fixtures/values.json';
 export const FIXTURES = {
   jpeg: join(__dirname, '../fixtures/sample.jpg'),
   png: join(__dirname, '../fixtures/sample.png'),
+  // MBR + FAT12 (readme.txt, DCIM/IMG_0001.JPG = sample.jpg, 지워진 OLD.TXT, MANY/ 320개) + exFAT 표시 파티션
+  // 만들기: KyunTests ice_project에서 go run ./cmd/make_test_disk <disk.img> <sample.jpg>
+  disk: join(__dirname, '../fixtures/disk.img'),
+  // E01로 압축한 NTFS 볼륨 (ones.bin, just_a_file.txt, 사건 번호 12)
+  // go-ewf(Apache-2.0)의 시험 파일 test/test.ntfs.dd.E01 그대로
+  ewf: join(__dirname, '../fixtures/ntfs.E01'),
+  // disk.img를 두 파일로 나눈 E01 (KyunTests ice_project에서 go run ./cmd/make_test_ewf disk.img split 2)
+  splitE01: join(__dirname, '../fixtures/split.E01'),
+  splitE02: join(__dirname, '../fixtures/split.E02'),
 };
 export const EXIF_MAKE = fixtureValues.exifMake;
 export const EXIF_MODEL = fixtureValues.exifModel;

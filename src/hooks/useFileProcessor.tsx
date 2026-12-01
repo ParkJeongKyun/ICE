@@ -5,6 +5,7 @@ import { useRefs } from '@/contexts/RefContext/RefContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import eventBus from '@/types/eventBus';
 import HexViewer from '@/components/HexViewer/HexViewer';
+import type { DiskSource, TabKey } from '@/types';
 
 /** 이보다 오래 걸린 분석만 완료 알림을 띄움 */
 const SLOW_ANALYSIS_MS = 1000;
@@ -20,8 +21,10 @@ export const useFileProcessor = () => {
   const { config } = useConfig();
 
   const processFile = useCallback(
-    async (file: File): Promise<boolean> => {
-      if (!file || !analysisManager) return false;
+    // source: 디스크 이미지 탐색기에서 연 파일이면 그 출처
+    // 성공하면 새 탭 키 (WebMCP 도구가 연 파일을 바로 가리킬 수 있게), 실패하면 null
+    async (file: File, source?: DiskSource): Promise<TabKey | null> => {
+      if (!file || !analysisManager) return null;
 
       try {
         const newActiveKey = getNewKey();
@@ -67,6 +70,7 @@ export const useFileProcessor = () => {
             peData: result.data.peData,
             engines: result.data.engines,
             analysis: result.data.analysis,
+            diskSource: source,
           },
         }));
 
@@ -90,11 +94,11 @@ export const useFileProcessor = () => {
         if (result.data.engineNotReady) {
           eventBus.emit('toast', { code: 'ENGINE_LOADING' });
         }
-        return true;
+        return newActiveKey;
       } catch (error) {
         // 에러는 WorkerContext(WorkerManager.ERROR 이벤트)에서 처리됨
         console.error('[FileProcessor] File processing failed:', error);
-        return false;
+        return null;
       }
     },
     [analysisManager, getNewKey, setTabData, setActiveKey, hexViewerRef, config]

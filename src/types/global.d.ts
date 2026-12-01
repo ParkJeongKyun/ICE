@@ -1,6 +1,11 @@
 // src/types/global.d.ts
 import type {
   WasmDetectTypeFunction,
+  WasmDiskCloseFunction,
+  WasmDiskExtentsFunction,
+  WasmDiskListFunction,
+  WasmDiskOpenFunction,
+  WasmDiskReadFunction,
   WasmExifFunction,
   WasmPeFunction,
   WasmSearchFunction,
@@ -35,6 +40,11 @@ declare global {
     exifFunc?: WasmExifFunction;
     textChunkFunc?: WasmTextChunkFunction;
     peFunc?: WasmPeFunction;
+    diskOpenFunc?: WasmDiskOpenFunction;
+    diskListFunc?: WasmDiskListFunction;
+    diskExtentsFunc?: WasmDiskExtentsFunction;
+    diskReadFunc?: WasmDiskReadFunction;
+    diskCloseFunc?: WasmDiskCloseFunction;
   }
 
   class Go {

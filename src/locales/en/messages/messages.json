@@ -167,5 +167,29 @@
   "CHUNK_WORKER_ERROR": {
     "title": "Chunk Worker Error",
     "message": "Failed to start the file reader worker.\nPlease refresh the page."
+  },
+  "DISK_ENGINE_FAILED": {
+    "title": "Disk Engine Load Failed",
+    "message": "Failed to load the disk image explorer engine."
+  },
+  "DISK_OPEN_FAILED": {
+    "title": "Cannot Open Disk Image",
+    "message": "No partition table or supported filesystem (FAT, NTFS) was found."
+  },
+  "DISK_LIST_FAILED": {
+    "title": "Cannot Read Folder",
+    "message": "Failed to list this folder."
+  },
+  "DISK_READ_FAILED": {
+    "title": "Cannot Read File",
+    "message": "Failed to read the file inside the disk image."
+  },
+  "DISK_FILE_TOO_LARGE": {
+    "title": "File Too Large",
+    "message": "Compressed files and files inside E01 images can be opened or downloaded up to 1 GB."
+  },
+  "DISK_EWF_SEGMENTS": {
+    "title": "More E01 Files Needed",
+    "message": "This split E01 image needs its other files (E02, E03…). Click 'Add Remaining Files' in the explorer and select them."
   }
 }

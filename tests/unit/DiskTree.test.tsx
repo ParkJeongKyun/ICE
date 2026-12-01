@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+/**
+ * 탐색기 트리: 보여 달라고 한 항목이 '더 보기' 뒤에 있으면 그 항목과 위 폴더들까지 펼쳐 보임
+ * (탐색기 상태는 고정된 가짜 값, 폴더 /A 안에 하위 폴더 350개)
+ */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+const { KEY, placeKey, folders, state } = vi.hoisted(() => {
+  const KEY = 'img';
+  const placeKey = (p: { imageKey: string; partition: number; path: string }) =>
+    `${p.imageKey}|${p.partition}|${p.path}`;
+  const dir = (path: string) => ({
+    name: path.split('/').pop()!,
+    path,
+    dir: true,
+    size: 0,
+  });
+  const subfolders = Array.from({ length: 350 }, (_, i) =>
+    dir(`/A/F${String(i).padStart(3, '0')}`)
+  );
+  const folders = {
+    [`${KEY}|1|/`]: [dir('/A')],
+    [`${KEY}|1|/A`]: subfolders,
+    [`${KEY}|1|/A/F340`]: [
+      { name: 'x.txt', path: '/A/F340/x.txt', dir: false, size: 1 },
+    ],
+  };
+  const revealed = { imageKey: KEY, partition: 1, path: '/A/F340/x.txt' };
+  // 테스트마다 바꾸는 값 (보여 달라고 한 자리)
+  const state: { revealed: typeof revealed | null } = { revealed };
+  return { KEY, placeKey, folders, revealed, state };
+});
+
+vi.mock('@/contexts/DiskContext/DiskContext', () => ({
+  placeKey,
+  usePartitionName: () => () => 'C · FAT32',
+  isSourceOf: () => false,
+  useDisk: () => ({
+    images: [
+      {
+        key: KEY,
+        file: new File([], 'disk.img'),
+        segments: [],
+        info: {
+          session: 1,
+          table: 'mbr',
+          format: 'raw',
+          size: 1,
+          partitions: [
+            { index: 1, start: 0, size: 1, type: '0x0C', fs: 'fat32' },
+          ],
+        },
+      },
+    ],
+    folders,
+    expanded: new Set(Object.keys(folders)),
+    revealed: state.revealed,
+    selected: null,
+    busy: false,
+    imageFor: () => undefined,
+    toggle: vi.fn(),
+    collapseAll: vi.fn(),
+    openFile: vi.fn(),
+    download: vi.fn(),
+    removeImage: vi.fn(),
+    addSegments: vi.fn(),
+    select: vi.fn(),
+  }),
+}));
+vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
+  useTab: () => ({ activeData: undefined }),
+  useCollapseState: () => ({ collapseStates: {}, setCollapseOpen: vi.fn() }),
+}));
+vi.mock('@/contexts/ConfigContext/ConfigContext', () => ({
+  useConfig: () => ({ config: { ui: { dateFormat: 'ISO' } } }),
+}));
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+}));
+
+import DiskTree from '@/components/DiskTree/DiskTree';
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+describe('DiskTree', () => {
+  it("보여 달라고 한 파일의 상위 폴더가 '더 보기' 뒤에 있어도 펼쳐서 스크롤", async () => {
+    render(<DiskTree />);
+    await waitFor(() =>
+      expect(screen.getByRole('treeitem', { name: 'x.txt' })).toBeTruthy()
+    );
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('이미지 줄을 접어 둔 채 파티션(루트)을 보여 달라고 해도 펼쳐서 스크롤', async () => {
+    state.revealed = null;
+    const view = render(<DiskTree />);
+    // 이미지 줄을 눌러 접음 → 파티션 줄이 사라짐
+    fireEvent.click(screen.getByRole('treeitem', { name: 'disk.img' }));
+    expect(screen.queryByRole('treeitem', { name: 'C · FAT32' })).toBeNull();
+
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    state.revealed = { imageKey: KEY, partition: 1, path: '/' };
+    view.rerender(<DiskTree />);
+    await waitFor(() =>
+      expect(screen.getByRole('treeitem', { name: 'C · FAT32' })).toBeTruthy()
+    );
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+});

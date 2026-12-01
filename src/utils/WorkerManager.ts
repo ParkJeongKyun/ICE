@@ -19,6 +19,7 @@ export type WorkerEvents = {
 };
 
 // 사용자 작업이 아닌 백그라운드 작업 (진행 중 상태로 UI를 잠그지 않음)
+// (디스크 작업은 진행 중 상태를 보고하지 않는 전용 워커에서 돌아 여기 넣을 필요 없음)
 const BACKGROUND_TASKS = new Set<keyof TaskMap>(['LOAD_ENGINE']);
 
 // UUID v4 랜덤 생성 유틸
@@ -269,6 +270,11 @@ export class WorkerManager {
       return 300000; // 5분
     }
 
+    // 디스크 이미지: 이미지 크기와 상관없이 필요한 부분만 읽음
+    // (처음 열 때는 엔진 다운로드가 포함되고, NTFS는 처음 폴더를 읽을 때 지워진 파일을 찾느라 MFT 전체를 훑음)
+    if (taskType === 'DISK_OPEN' || taskType === 'DISK_LIST') return 300000; // 5분
+    if (taskType.startsWith('DISK_')) return 120000; // 2분
+
     // 파열 크기가 없으면 기본값 사용
     if (!fileSizeBytes || fileSizeBytes <= 0) {
       return 30000; // 기본 대기 시간: 30초
@@ -337,6 +343,10 @@ export class WorkerManager {
       SEARCH_HEX: 'SEARCH_TIMEOUT',
       SEARCH_ASCII: 'SEARCH_TIMEOUT',
       LOAD_ENGINE: 'ENGINE_LOAD_FAILED',
+      DISK_OPEN: 'DISK_OPEN_FAILED',
+      DISK_LIST: 'DISK_LIST_FAILED',
+      DISK_EXTENTS: 'DISK_READ_FAILED',
+      DISK_READ: 'DISK_READ_FAILED',
     };
 
     const timeoutCode = timeoutCodeMap[type] ?? 'TIMEOUT';

@@ -15,6 +15,8 @@ import {
   NoDataMessage,
 } from '../InfoCollapse.styles';
 import { getBytes, getDate } from '@/utils/formatters';
+import { ewfDetails, mftNumber } from '@/utils/diskImage';
+import { useDisk } from '@/contexts/DiskContext/DiskContext';
 
 const FileInfoCollapse: React.FC = () => {
   const t = useTranslations();
@@ -22,6 +24,14 @@ const FileInfoCollapse: React.FC = () => {
   const { activeData } = useTab();
   const fileInfo = activeData?.fileInfo;
   const engines = activeData?.engines;
+  const source = activeData?.diskSource;
+  const { imageFor } = useDisk();
+  const file = activeData?.file;
+
+  // 이 탭이 탐색기에 추가한 이미지 파일 자체인지 (안에서 연 파일은 diskSource로 따로 보임)
+  const explorerImage = imageFor({ file });
+  // 탐색기에 연 E01이면 취득할 때 기록한 정보 (사건 번호, 조사관, MD5…)
+  const evidence = ewfDetails(explorerImage?.info?.info);
 
   // 분석 상태: 완료면 찾은 정보가 있는지까지 (탭을 열 때 알림 대신 여기에 보임)
   const found =
@@ -108,6 +118,49 @@ const FileInfoCollapse: React.FC = () => {
                 <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
               </ContentDiv>
             )}
+            {source && (
+              <>
+                <ContentDiv>
+                  <CellHeaderDiv>{t('diskExplorer.pathInImage')}</CellHeaderDiv>
+                  <CellBodyDiv>
+                    {source.entry.path}
+                    {source.entry.deleted && ` (${t('diskExplorer.deleted')})`}
+                  </CellBodyDiv>
+                </ContentDiv>
+                {source.entry.created !== undefined && (
+                  <ContentDiv>
+                    <CellHeaderDiv>{t('diskExplorer.created')}</CellHeaderDiv>
+                    <CellBodyDiv>
+                      {getDate(source.entry.created, config.ui.dateFormat)}
+                    </CellBodyDiv>
+                  </ContentDiv>
+                )}
+                {source.entry.accessed !== undefined && (
+                  <ContentDiv>
+                    <CellHeaderDiv>{t('diskExplorer.accessed')}</CellHeaderDiv>
+                    <CellBodyDiv>
+                      {getDate(source.entry.accessed, config.ui.dateFormat)}
+                    </CellBodyDiv>
+                  </ContentDiv>
+                )}
+                {source.entry.id && (
+                  <ContentDiv>
+                    <CellHeaderDiv>{t('diskExplorer.mftId')}</CellHeaderDiv>
+                    <CellBodyDiv>{mftNumber(source.entry)}</CellBodyDiv>
+                  </ContentDiv>
+                )}
+              </>
+            )}
+            {evidence.map(({ key, value }) => (
+              <ContentDiv key={key}>
+                <CellHeaderDiv>{t(`diskExplorer.${key}`)}</CellHeaderDiv>
+                <CellBodyDiv>
+                  {typeof value === 'number'
+                    ? getDate(value, config.ui.dateFormat)
+                    : value}
+                </CellBodyDiv>
+              </ContentDiv>
+            ))}
           </>
         ) : (
           <NoDataMessage>{t('common.noData')}</NoDataMessage>

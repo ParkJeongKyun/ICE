@@ -5,6 +5,11 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useRefs } from '@/contexts/RefContext/RefContext';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
+import {
+  useDisk,
+  usePartitionName,
+  type DiskImage,
+} from '@/contexts/DiskContext/DiskContext';
 import type { TabData, TabKey } from '@/types';
 import type { HashType } from '@/types/worker/hash.worker.types';
 import {
@@ -17,6 +22,14 @@ import {
   truncate,
 } from '@/utils/webMcp';
 import { isPeFile } from '@/utils/fileType';
+import {
+  DISK_OPEN_LIMIT,
+  ewfDetails,
+  isoTime,
+  looksLikeDiskImage,
+  mftNumber,
+} from '@/utils/diskImage';
+import type { DiskEntry } from '@/types/worker/analysis.worker.types';
 
 /*
  * WebMCP: 브라우저의 AI 에이전트(Chrome 확장, Claude Code + Chrome DevTools MCP 등)가
@@ -69,6 +82,9 @@ type AppState = {
   // 엔진을 불러오거나 막 추가한 파일을 분석하는 중 (분석이 끝나야 탭이 생김)
   isAnalyzing: boolean;
   scrollTo: (offset: number, length: number) => void;
+  // 디스크 이미지 탐색기 (이미지 목록, 폴더 읽기, 파일 열기)
+  disk: ReturnType<typeof useDisk>;
+  partitionName: ReturnType<typeof usePartitionName>;
 };
 
 // 파일에서 나온 값이 들어 있는 결과: 에이전트가 그 안의 지시문을 따르지 않도록 표시
@@ -83,8 +99,45 @@ const MAX_STRINGS_BYTES = 16 * 1024 * 1024;
 const ENGINE_MAX_MATCHES = 1000;
 // EXIF 태그 값 하나의 최대 글자 수 (MakerNote처럼 수십 KB인 값이 그대로 가지 않도록)
 const MAX_EXIF_VALUE_CHARS = 1024;
+// 폴더 목록 한 번에 돌려주는 최대 항목 수
+const MAX_DISK_ENTRIES = 2000;
+// 디스크 이미지를 여는 데 기다리는 최대 시간 (큰 NTFS·E01은 처음 읽는 데 오래 걸림)
+const DISK_OPEN_WAIT_MS = 120_000;
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * 폴더 항목을 에이전트가 읽기 좋은 모양으로 (시각은 ISO 문자열)
+ * FAT 시각은 시간대 정보가 없어 Z 없는 벽시계 시각으로 주고 그렇다고 알림
+ */
+const entryJson = (e: DiskEntry) => ({
+  name: e.name,
+  path: e.path,
+  type: e.dir ? 'folder' : 'file',
+  ...(!e.dir && { size: e.size }),
+  ...(e.deleted && { deleted: true }),
+  ...(e.modified && { modified: isoTime(e.modified, e.local) }),
+  ...(e.created && { created: isoTime(e.created, e.local) }),
+  ...(e.accessed && { accessed: isoTime(e.accessed, e.local) }),
+  ...(e.local &&
+    (e.modified || e.created || e.accessed) && {
+      timeZone: 'none (FAT stores local wall-clock time)',
+    }),
+  ...(mftNumber(e) !== undefined && { mftRecord: mftNumber(e) }),
+});
+
+const imageArg = {
+  type: 'string',
+  description:
+    'Disk image key or file name from ice_disk_list. Omit when only one image is in the explorer.',
+};
+const partitionArg = {
+  type: 'integer',
+  minimum: 0,
+  description:
+    'Partition index from ice_disk_list. Omit to use the first partition with a readable filesystem.',
+};
 
 const tabArg = {
   type: 'string',
@@ -119,11 +172,145 @@ function createTools(state: () => AppState): ToolDefinition[] {
     return { key, data: tabData[key] };
   };
 
+  /** 탐색기의 디스크 이미지 (키나 파일 이름, 하나뿐이면 생략 가능) */
+  /** 이름이나 키가 이 이미지를 가리키는지 (이름은 대소문자 무시) */
+  const matches = (image: DiskImage, name: string) =>
+    image.key === name || image.file.name.toLowerCase() === name.toLowerCase();
+
+  const resolveImage = (image: unknown) => {
+    const { images } = state().disk;
+    if (!images.length)
+      throw new Error(
+        'No disk image is in the explorer. Use ice_disk_add with the tab of an open disk image file (raw/dd/img or E01).'
+      );
+    const name = typeof image === 'string' ? image : '';
+    // 이름이 같은 이미지가 여럿이면 (다른 사건의 image.E01 등) 아무거나 고르지 않고 키를 받음
+    const named = name ? images.filter((i) => matches(i, name)) : [];
+    if (named.length > 1)
+      throw new Error(
+        `Several disk images are named "${name}"; pass the image key instead (see ice_disk_list).`
+      );
+    const found = name ? named[0] : images.length === 1 ? images[0] : undefined;
+    if (!found)
+      throw new Error(
+        name
+          ? `No disk image matches "${name}". Use ice_disk_list.`
+          : 'Several disk images are open; pass "image" (see ice_disk_list).'
+      );
+    if (found.missing)
+      throw new Error(
+        `${found.file.name} is a split E01 image and its other files (E02, E03…) are missing. Ask the user to click "add remaining files" in the ICE explorer.`
+      );
+    if (!found.info)
+      throw new Error(
+        `${found.file.name} is still opening. Try again shortly.`
+      );
+    return { image: found, info: found.info };
+  };
+
+  /** 파티션 (생략하면 읽을 수 있는 첫 파티션) */
+  const resolvePartition = (
+    info: NonNullable<ReturnType<typeof resolveImage>['info']>,
+    partition: unknown
+  ) => {
+    // 번호는 숫자 문자열("2")도 받되, 정수가 아니면 다른 파티션으로 넘어가지 않고 오류
+    const given =
+      partition !== undefined && partition !== null && partition !== '';
+    const index = Number(partition);
+    if (given && !Number.isInteger(index))
+      throw new Error(
+        '"partition" must be a partition index from ice_disk_list.'
+      );
+    const part = given
+      ? info.partitions.find((p) => p.index === index)
+      : info.partitions.find((p) => p.fs);
+    if (!part)
+      throw new Error(
+        given
+          ? `No partition ${index}. Use ice_disk_list.`
+          : 'No partition with a supported filesystem (FAT12/16/32, NTFS).'
+      );
+    if (!part.fs)
+      throw new Error(
+        `Partition ${part.index} has an unsupported filesystem (${part.kind || part.type || 'unknown'}).`
+      );
+    return part;
+  };
+
+  /**
+   * 이미지 안 경로를 실제 항목으로 (폴더마다 대소문자 무시로 맞춤)
+   * 엔진도 대소문자를 무시하지만 돌려주는 경로는 부른 쪽 표기를 따르므로,
+   * 항목이 가진 실제 경로로 바꿔야 트리·탭과 같은 자리로 다뤄짐 (중복 탭·캐시가 생기지 않게)
+   * 루트("/")는 null, 없으면 undefined
+   */
+  const resolveEntry = async (
+    image: DiskImage,
+    partition: number,
+    path: string
+  ): Promise<DiskEntry | null | undefined> => {
+    let entry: DiskEntry | null = null;
+    let dir = '/';
+    for (const name of path.split('/').filter(Boolean)) {
+      const list = await state().disk.listFolder({
+        imageKey: image.key,
+        partition,
+        path: dir,
+      });
+      // 정확히 같은 이름을 먼저 (NTFS는 대소문자만 다른 이름이 함께 있을 수 있음)
+      const lower = name.toLowerCase();
+      const found =
+        list?.find((e) => e.name === name) ??
+        list?.find((e) => e.name.toLowerCase() === lower);
+      if (!found) return undefined;
+      entry = found;
+      dir = found.path;
+    }
+    return entry;
+  };
+
+  /** 탐색기의 디스크 이미지 목록 (파티션, 파일시스템, 상태) */
+  const imagesJson = (image?: unknown) => {
+    const { disk } = state();
+    const name = typeof image === 'string' ? image : '';
+    return disk.images
+      .filter((i) => !name || matches(i, name))
+      .map((i) => ({
+        image: i.key,
+        name: i.file.name,
+        files: [i.file, ...i.segments].map((f) => f.name),
+        status: i.info ? 'open' : i.missing ? 'missingSegments' : 'opening',
+        ...(i.info && {
+          format: i.info.format,
+          diskSize: i.info.size,
+          partitionTable: i.info.table,
+          partitions: i.info.partitions.map((p) => ({
+            index: p.index,
+            name: state().partitionName(p),
+            filesystem: p.fs || null,
+            ...(p.kind && { unsupportedFilesystem: p.kind }),
+            type: p.type,
+            start: p.start,
+            size: p.size,
+            ...(p.label && { label: p.label }),
+          })),
+        }),
+      }));
+  };
+
+  /** 이미지 안 경로 정리 ("DCIM/" → "/DCIM") */
+  // (\는 바꾸지 않음: NTFS에는 \가 든 이름이 있을 수 있음)
+  const diskPath = (path: unknown) =>
+    '/' +
+    String(path ?? '')
+      .split('/')
+      .filter(Boolean)
+      .join('/');
+
   return [
     {
       name: 'ice_list_files',
       description:
-        'List the files the user has opened in ICE (a browser-based forensic hex viewer). Shows each tab key, file name, size, the type detected from the file content, and which analysis results are available. Call this first.',
+        'List the files the user has opened in ICE (a browser-based forensic hex viewer). Shows each tab key, file name, size, the type detected from the file content, which analysis results are available, and for files taken out of a disk image, where they came from. Call this first.',
       inputSchema: { type: 'object', properties: {} },
       annotations: READ_ONLY,
       async execute() {
@@ -133,9 +320,12 @@ function createTools(state: () => AppState): ToolDefinition[] {
           ...Object.keys(tabData).filter((k) => !tabOrder.includes(k)),
         ];
         if (!keys.length) return noFileMessage();
+        const { disk } = state();
         return json(
           keys.map((key) => {
-            const { fileInfo, exifInfo, textChunkData, peData } = tabData[key];
+            const { fileInfo, exifInfo, textChunkData, peData, diskSource } =
+              tabData[key];
+            const explorerImage = disk.imageFor({ file: tabData[key].file });
             return {
               tab: key,
               name: fileInfo.name,
@@ -148,6 +338,17 @@ function createTools(state: () => AppState): ToolDefinition[] {
                 pngText: Boolean(textChunkData),
                 pe: Boolean(peData),
               },
+              // 디스크 이미지 안에서 꺼낸 파일이면 그 위치
+              ...(diskSource && {
+                fromDiskImage: {
+                  image: diskSource.imageName,
+                  partition: diskSource.partition,
+                  path: diskSource.entry.path,
+                  ...(diskSource.entry.deleted && { deleted: true }),
+                },
+              }),
+              // 탐색기에 추가된 디스크 이미지 (ice_disk_list로 둘러봄)
+              ...(explorerImage && { diskImageInExplorer: explorerImage.key }),
             };
           })
         );
@@ -265,14 +466,41 @@ function createTools(state: () => AppState): ToolDefinition[] {
     {
       name: 'ice_get_metadata',
       description:
-        'Get the analysis results ICE already computed for an open file: EXIF tags with their file offsets and GPS location (images), PNG text chunks, or a Windows PE summary.',
+        "Get the analysis results ICE already computed for an open file: EXIF tags with their file offsets and GPS location (images), PNG text chunks, a Windows PE summary, and for disk images or files taken out of them, the partitions, E01 acquisition details and the file's path and timestamps inside the image.",
       inputSchema: { type: 'object', properties: { tab: tabArg } },
       annotations: READ_ONLY,
       async execute(args) {
         const { data } = resolveTab(args.tab);
-        const { exifInfo, textChunkData, peData, fileInfo } = data;
+        const { exifInfo, textChunkData, peData, fileInfo, diskSource } = data;
+        const { disk } = state();
+        const image = disk.imageFor({ file: data.file });
         return json({
           file: fileInfo,
+          // 디스크 이미지 안에서 꺼낸 파일: 이미지 안 위치와 파일시스템의 시각
+          fromDiskImage: diskSource
+            ? {
+                image: diskSource.imageName,
+                partition: state().partitionName(diskSource.partitionInfo),
+                ...entryJson(diskSource.entry),
+              }
+            : null,
+          // 탐색기에 추가된 디스크 이미지: 형식, 파티션, E01 취득 정보
+          diskImage: image?.info
+            ? {
+                format: image.info.format,
+                diskSize: image.info.size,
+                partitionTable: image.info.table,
+                partitions: image.info.partitions,
+                acquisition: Object.fromEntries(
+                  ewfDetails(image.info.info).map(({ key, value }) => [
+                    key,
+                    typeof value === 'number'
+                      ? new Date(value).toISOString()
+                      : value,
+                  ])
+                ),
+              }
+            : null,
           // 썸네일(base64)은 크기만 남김
           exif: exifInfo
             ? {
@@ -433,6 +661,146 @@ function createTools(state: () => AppState): ToolDefinition[] {
       },
     },
     {
+      name: 'ice_disk_list',
+      description: `Browse disk images (raw/dd/img or E01) in ICE's explorer, like FTK Imager's evidence tree. Without "image" (or with an image but no "path"), lists the images with their partitions and filesystems. With "path", lists that folder of a partition: name, size, timestamps, MFT record, and deleted files (FAT deleted entries, NTFS records no longer in use; NTFS orphans are under "/$OrphanFiles"). At most ${MAX_DISK_ENTRIES} entries per call.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          image: imageArg,
+          partition: partitionArg,
+          path: {
+            type: 'string',
+            description:
+              'Folder inside the partition, such as "/" or "/Windows/System32"',
+          },
+          start: {
+            type: 'integer',
+            minimum: 0,
+            description: 'Skip this many entries (for folders with many files)',
+          },
+        },
+      },
+      annotations: READ_ONLY,
+      async execute(args) {
+        const { disk } = state();
+        if (args.path === undefined || args.path === '') {
+          if (!disk.images.length) resolveImage(undefined);
+          const list = imagesJson(args.image);
+          if (!list.length)
+            throw new Error(
+              `No disk image matches "${args.image}". Use ice_disk_list without arguments.`
+            );
+          return json(list);
+        }
+        const { image, info } = resolveImage(args.image);
+        const part = resolvePartition(info, args.partition);
+        const asked = diskPath(args.path);
+        const folder = await resolveEntry(image, part.index, asked);
+        if (folder === undefined || (folder && !folder.dir))
+          throw new Error(
+            `Cannot read folder "${asked}" (not found or not a folder).`
+          );
+        const path = folder?.path ?? '/';
+        const entries = await disk.listFolder({
+          imageKey: image.key,
+          partition: part.index,
+          path,
+        });
+        if (!entries) throw new Error(`Cannot read folder "${path}".`);
+        const start = num(args.start, 0, 0, Number.MAX_SAFE_INTEGER);
+        const page = entries.slice(start, start + MAX_DISK_ENTRIES);
+        return json({
+          image: image.file.name,
+          partition: part.index,
+          path,
+          total: entries.length,
+          deleted: entries.filter((e) => e.deleted).length,
+          ...(start + page.length < entries.length && {
+            next: `Call again with start=${start + page.length} for more.`,
+          }),
+          entries: page.map(entryJson),
+        });
+      },
+    },
+    {
+      name: 'ice_disk_add',
+      description:
+        "Add an open file that is a disk image (raw/dd/img with MBR/GPT/FAT/NTFS, or E01) to ICE's explorer so ice_disk_list and ice_disk_open can browse it. Waits until the image is open. For a split E01, other open tabs of the same image (E02, E03…) are included.",
+      inputSchema: { type: 'object', properties: { tab: tabArg } },
+      annotations: { readOnlyHint: false, consequentialHint: false },
+      async execute(args) {
+        const { data } = resolveTab(args.tab);
+        if (!(await looksLikeDiskImage(data.file)))
+          throw new Error(
+            `${data.fileInfo.name} does not look like a disk image (no partition table, FAT/NTFS boot sector or E01 header).`
+          );
+        const key = state().disk.addImage(data.file);
+        for (let waited = 0; waited < DISK_OPEN_WAIT_MS; waited += 250) {
+          const image = state().disk.images.find((i) => i.key === key);
+          if (!image && waited > 0)
+            throw new Error(
+              `ICE could not open ${data.fileInfo.name}: either no partition table or supported filesystem (FAT12/16/32, NTFS) was found, or the disk engine failed to load (ICE shows the reason to the user).`
+            );
+          if (image?.missing)
+            return `${image.file.name} is a split E01 image and its other files (E02, E03…) are missing. Ask the user to open them in ICE, or to click "add remaining files" in the explorer.`;
+          if (image?.info) return json(imagesJson(key));
+          await sleep(250);
+        }
+        throw new Error(
+          'The disk image is still opening. Check ice_disk_list shortly.'
+        );
+      },
+    },
+    {
+      name: 'ice_disk_open',
+      description: `Open a file from inside a disk image as a new ICE tab (or switch to it if it is already open), so ice_read_hex, ice_search, ice_strings, ice_hash and ice_get_metadata can analyze it. Deleted files can be opened too; their content is recovered from where it was stored and may be partly overwritten. Files inside E01 images and NTFS-compressed files are limited to ${DISK_OPEN_LIMIT / 1024 / 1024 / 1024} GB.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          image: imageArg,
+          partition: partitionArg,
+          path: {
+            type: 'string',
+            description: 'File path inside the partition, from ice_disk_list',
+          },
+        },
+        required: ['path'],
+      },
+      annotations: { readOnlyHint: false, consequentialHint: false },
+      async execute(args) {
+        const { disk } = state();
+        const { image, info } = resolveImage(args.image);
+        const part = resolvePartition(info, args.partition);
+        const path = diskPath(args.path);
+        const entry = await resolveEntry(image, part.index, path);
+        if (!entry)
+          throw new Error(
+            `No file "${path}" in partition ${part.index}. Use ice_disk_list.`
+          );
+        if (entry.dir)
+          throw new Error(
+            `"${path}" is a folder. Use ice_disk_list to list it.`
+          );
+        const tab = await disk.openFile(
+          { imageKey: image.key, partition: part.index, path: entry.path },
+          entry
+        );
+        if (!tab)
+          throw new Error(
+            `ICE could not read "${path}"${entry.size > DISK_OPEN_LIMIT ? ' (too large to open from this image)' : ''}.`
+          );
+        return json({
+          tab,
+          name: entry.name,
+          size: entry.size,
+          ...(entry.deleted && {
+            deleted: true,
+            note: 'Recovered from a deleted entry; the content may be partly overwritten.',
+          }),
+        });
+      },
+    },
+    {
       name: 'ice_show_offset',
       description:
         "Show a byte range to the user: switch ICE's hex viewer to the file and scroll to and highlight the range. Changes only what is displayed, never the file.",
@@ -475,6 +843,8 @@ export default function WebMcpTools() {
   const { analysisManager, hashManager } = useWorker();
   const { hexViewerRef } = useRefs();
   const { isAnalysisProcessing } = useProcess();
+  const disk = useDisk();
+  const partitionName = usePartitionName();
 
   const stateRef = useRef<AppState | null>(null);
   // 도구는 한 번만 등록하고, 실행할 때마다 최신 상태를 읽음
@@ -489,6 +859,8 @@ export default function WebMcpTools() {
       isAnalyzing: isAnalysisProcessing,
       scrollTo: (offset, length) =>
         hexViewerRef.current?.scrollToIndex(offset, length),
+      disk,
+      partitionName,
     };
   });
 

@@ -19,6 +19,14 @@ export const TOAST_DEFAULTS: Record<
   // 파일
   FILE_PROCESSING_FAILED: { type: 'error', duration: 10000 },
 
+  // 디스크 이미지 탐색
+  DISK_ENGINE_FAILED: { type: 'error', duration: 10000 },
+  DISK_OPEN_FAILED: { type: 'warning', duration: 8000 },
+  DISK_LIST_FAILED: { type: 'error', duration: 8000 },
+  DISK_READ_FAILED: { type: 'error', duration: 8000 },
+  DISK_FILE_TOO_LARGE: { type: 'warning', duration: 8000 },
+  DISK_EWF_SEGMENTS: { type: 'warning', duration: 10000 },
+
   // 분석
   ANALYSIS_ERROR: { type: 'error', duration: 10000 },
   ANALYSIS_TIMEOUT: { type: 'error', duration: 10000 },

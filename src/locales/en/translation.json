@@ -345,7 +345,8 @@
       "enable": "Enable Analysis",
       "imageMetadata": "Image Metadata Analysis",
       "textChunks": "Text Chunk Analysis",
-      "locationTracking": "Allow Location Data Transmission (for map services)"
+      "locationTracking": "Allow Location Data Transmission (for map services)",
+      "diskExplorer": "Add disk images to the Explorer automatically"
     },
     "engines": {
       "title": "Analysis Engines (WASM)",
@@ -384,5 +385,52 @@
         "KO": "KO (YYYY년 MM월 DD일)"
       }
     }
+  },
+  "diskExplorer": {
+    "title": "Explorer",
+    "open": "Add to Explorer",
+    "openHint": "Browse files inside partitions and filesystems (FAT, NTFS)",
+    "loading": "Loading...",
+    "created": "Created",
+    "empty": "Empty folder",
+    "unknownFs": "Unsupported filesystem",
+    "download": "Download",
+    "volume": "Volume",
+    "partition": "Partition {index}",
+    "noTable": "No partition table",
+    "pathInImage": "Path in Image",
+    "accessed": "Accessed",
+    "mftId": "MFT Number",
+    "close": "Close in Explorer",
+    "more": "Show more ({count} left)",
+    "deleted": "deleted",
+    "filter": "Find by name (loaded folders)",
+    "collapseAll": "Collapse All",
+    "noMatch": "No matches",
+    "resize": "Resize Explorer",
+    "size": "Size",
+    "modified": "Modified",
+    "ewf": "E01",
+    "ewfMissing": "Remaining files (E02…) needed · {count} received",
+    "addSegments": "Add Remaining Files",
+    "caseNumber": "Case Number",
+    "evidenceNumber": "Evidence Number",
+    "examiner": "Examiner",
+    "description": "Description",
+    "acquired": "Acquired",
+    "model": "Model",
+    "serial": "Serial Number",
+    "notes": "Notes",
+    "md5": "MD5 (at acquisition)",
+    "sha1": "SHA1 (at acquisition)",
+    "segments": "{count} files",
+    "name": "Name",
+    "items": "{count} items",
+    "deletedCount": "{count} deleted",
+    "closeList": "Close File List",
+    "parentFolder": "Parent Folder",
+    "fileList": "File List",
+    "resizeList": "Resize File List",
+    "detected": "This looks like a disk image"
   }
 }

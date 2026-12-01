@@ -345,7 +345,8 @@
       "enable": "분석 활성화",
       "imageMetadata": "이미지 메타데이터 분석",
       "textChunks": "텍스트 청크 분석",
-      "locationTracking": "위치 정보 전송 허용 (지도 서비스용)"
+      "locationTracking": "위치 정보 전송 허용 (지도 서비스용)",
+      "diskExplorer": "디스크 이미지를 열면 탐색기에 자동으로 추가"
     },
     "engines": {
       "title": "분석엔진 (WASM)",
@@ -384,5 +385,52 @@
         "KO": "KO (YYYY년 MM월 DD일)"
       }
     }
+  },
+  "diskExplorer": {
+    "title": "탐색기",
+    "open": "탐색기에 추가",
+    "openHint": "파티션과 파일시스템(FAT, NTFS) 안의 파일을 탐색합니다",
+    "loading": "불러오는 중...",
+    "created": "만든 시각",
+    "empty": "빈 폴더",
+    "unknownFs": "지원하지 않는 파일시스템",
+    "download": "내려받기",
+    "volume": "볼륨",
+    "partition": "파티션 {index}",
+    "noTable": "파티션 표 없음",
+    "pathInImage": "이미지 안 경로",
+    "accessed": "접근 시각",
+    "mftId": "MFT 번호",
+    "close": "탐색기에서 닫기",
+    "more": "더 보기 ({count}개 남음)",
+    "deleted": "삭제됨",
+    "filter": "이름으로 찾기 (읽은 폴더 안)",
+    "collapseAll": "모두 접기",
+    "noMatch": "찾은 항목 없음",
+    "resize": "탐색기 높이 조절",
+    "size": "크기",
+    "modified": "수정 시각",
+    "ewf": "E01",
+    "ewfMissing": "나머지 파일(E02…)이 필요합니다 · {count}개 받음",
+    "addSegments": "나머지 파일 추가",
+    "caseNumber": "사건 번호",
+    "evidenceNumber": "증거 번호",
+    "examiner": "조사관",
+    "description": "설명",
+    "acquired": "취득 시각",
+    "model": "모델",
+    "serial": "일련번호",
+    "notes": "메모",
+    "md5": "MD5 (취득 시)",
+    "sha1": "SHA1 (취득 시)",
+    "segments": "파일 {count}개",
+    "name": "이름",
+    "items": "{count}개 항목",
+    "deletedCount": "삭제됨 {count}개",
+    "closeList": "파일 목록 닫기",
+    "parentFolder": "상위 폴더",
+    "fileList": "파일 목록",
+    "resizeList": "파일 목록 높이 조절",
+    "detected": "디스크 이미지로 보입니다"
   }
 }

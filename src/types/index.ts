@@ -1,3 +1,4 @@
+import type { DiskEntry, DiskPartition } from './worker/analysis.worker.types';
 // EXIF 메타데이터 열 타입
 export interface ExifRow {
   tag: string;
@@ -200,6 +201,18 @@ export type AnalysisStatus =
   | 'engineOff'
   | 'loading';
 
+/**
+ * 디스크 이미지 탐색기에서 연 파일의 출처 (탭 위 경로 표시, 파일 정보 칸, 트리 강조에 씀)
+ */
+export interface DiskSource {
+  imageKey: string; // 탐색기에 열린 이미지 구분값
+  imageName: string;
+  partition: number;
+  // 파티션 정보 (이름은 보여 줄 때 지금 언어로 만듦: 언어를 바꿔도 예전 언어로 남지 않게)
+  partitionInfo: DiskPartition;
+  entry: DiskEntry; // 이미지 안 경로, 크기, 시각, MFT 번호
+}
+
 export interface TabData {
   [key: TabKey]: {
     window: TabWindow;
@@ -210,5 +223,6 @@ export interface TabData {
     peData?: PeInfo;
     engines?: AnalysisEngines;
     analysis?: AnalysisStatus;
+    diskSource?: DiskSource;
   };
 }

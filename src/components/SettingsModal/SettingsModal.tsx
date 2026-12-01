@@ -413,6 +413,23 @@ const SettingsModal: React.FC = () => {
                           </SettingsRow>
                         </>
                       )}
+
+                      {/* 디스크 이미지 탐색기 (분석과 따로 동작) */}
+                      <SettingsRow style={{ marginTop: '8px' }}>
+                        <SettingsLabel>
+                          {t('analysis.diskExplorer')}
+                        </SettingsLabel>
+                        <ToggleSwitch
+                          checked={config.analysis.diskExplorer}
+                          onChange={() =>
+                            updateConfig({
+                              analysis: {
+                                diskExplorer: !config.analysis.diskExplorer,
+                              },
+                            })
+                          }
+                        />
+                      </SettingsRow>
                     </SettingsSection>
                   </div>
 

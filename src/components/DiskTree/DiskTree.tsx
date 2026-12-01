@@ -1,0 +1,710 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import Collapse from '@/components/common/Collapse/Collapse';
+import { useTab } from '@/contexts/TabDataContext/TabDataContext';
+import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
+import {
+  isSourceOf,
+  placeKey,
+  useDisk,
+  usePartitionName,
+  type DiskImage,
+  type DiskPlace,
+} from '@/contexts/DiskContext/DiskContext';
+import { formatBytes, getBytes, getDate } from '@/utils/formatters';
+import {
+  ancestors,
+  entryLabel,
+  ewfDetails,
+  mftNumber,
+  parentPath,
+} from '@/utils/diskImage';
+import { useResizableHeight } from '@/hooks/useResizableHeight';
+import type {
+  DiskEntry,
+  DiskPartition,
+} from '@/types/worker/analysis.worker.types';
+import {
+  ChevronIcon,
+  CloseIcon,
+  CollapseAllIcon,
+  DiskIcon,
+  DownloadIcon,
+  FileIcon,
+  FolderIcon,
+  PartitionIcon,
+  fileKind,
+} from '@/components/DiskIcons/DiskIcons';
+import {
+  Chevron,
+  FilterInput,
+  Guide,
+  Hint,
+  HintBtn,
+  IconBox,
+  Meta,
+  Name,
+  ResizeHandle,
+  RowBtn,
+  ToolBtn,
+  Toolbar,
+  TreeContainer,
+  TreeRow,
+} from './DiskTree.styles';
+
+/** 한 폴더에서 처음 그리는 항목 수 (큰 폴더도 트리가 느려지지 않게, 나머지는 '더 보기') */
+const PAGE = 300;
+/** 트리 높이 (아래 끝을 끌어 바꾸고 브라우저에 기억, 정하지 않으면 최대 40vh) */
+const HEIGHT_KEY = 'ice_disk_tree_height';
+const MIN_HEIGHT = 80;
+
+/** 화면에 그릴 한 줄 (펼친 트리를 위에서부터 늘어놓은 것) */
+type Row =
+  | {
+      kind: 'image';
+      key: string;
+      depth: number;
+      image: DiskImage;
+      open: boolean;
+    }
+  | {
+      kind: 'partition';
+      key: string;
+      depth: number;
+      place: DiskPlace;
+      part: DiskPartition;
+      open: boolean;
+    }
+  | {
+      kind: 'folder';
+      key: string;
+      depth: number;
+      place: DiskPlace;
+      entry: DiskEntry;
+      open: boolean;
+    }
+  | {
+      kind: 'file';
+      key: string;
+      depth: number;
+      place: DiskPlace;
+      entry: DiskEntry;
+    }
+  | { kind: 'more'; key: string; depth: number; folder: string; left: number }
+  | {
+      kind: 'hint';
+      key: string;
+      depth: number;
+      text: string;
+      // 안내 옆 단추 (나뉜 E01의 나머지 파일 추가)
+      action?: { label: string; run: () => void };
+    };
+
+type ItemRow = Exclude<Row, { kind: 'hint' }>;
+
+/**
+ * 왼쪽 사이드바 탐색기 (VS Code 탐색기처럼): 디스크 이미지 → 파티션 → 폴더 → 파일
+ * 폴더는 펼칠 때 읽고, 파일을 누르면 새 헥스 탭으로 엶 (지금 탭의 파일은 강조)
+ * 키보드: ↑↓ 이동, → 펼치기/첫 항목, ← 접기/상위, Enter 열기, Home/End
+ * 찾기는 이미 읽은 폴더 안에서만 (맞는 항목과 그 상위 폴더만 보임)
+ * 디스크 이미지를 하나도 열지 않았으면 보이지 않음
+ */
+const DiskTree: React.FC = () => {
+  const t = useTranslations('diskExplorer');
+  // 폴더마다 지금까지 펼쳐 보인 항목 수
+  const [shown, setShown] = useState<Record<string, number>>({});
+  // 접어 둔 이미지
+  const [closedImages, setClosedImages] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState('');
+  // 키보드로 고른 줄 (한 줄만 Tab으로 들어올 수 있게)
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const { height, startResize } = useResizableHeight(
+    HEIGHT_KEY,
+    MIN_HEIGHT,
+    null
+  );
+  const treeRef = useRef<HTMLDivElement>(null);
+  // 나머지 E01 파일을 고르는 창 (어느 이미지에 더할지)
+  const segmentInput = useRef<HTMLInputElement>(null);
+  const segmentTarget = useRef<string | null>(null);
+  const { activeData } = useTab();
+  const {
+    images,
+    folders,
+    expanded,
+    toggle,
+    collapseAll,
+    openFile,
+    download,
+    removeImage,
+    addSegments,
+    busy,
+    revealed,
+    selected,
+    select,
+  } = useDisk();
+  const { config } = useConfig();
+  const partitionName = usePartitionName();
+  // 보여 달라고 한 줄 (폴더를 읽어 그 줄이 그려지면 스크롤)
+  const pending = useRef<string | null>(null);
+
+  // 탐색기 칸을 접어 두었어도 탭 위 경로를 누르면 다시 열린 채로 그림 (Collapse는 열림 상태를 스스로 가짐)
+  const [shownCount, setShownCount] = useState(0);
+
+  // 탭 위 경로를 눌렀을 때: 찾기를 비우고 이미지를 펼친 뒤 그 줄이 그려지기를 기다림
+  useEffect(() => {
+    if (!revealed) return;
+    setShownCount((n) => n + 1);
+    setQuery('');
+    setClosedImages((prev) => {
+      const next = new Set(prev);
+      next.delete(revealed.imageKey);
+      return next;
+    });
+    pending.current = placeKey(revealed);
+    setFocusKey(pending.current);
+  }, [revealed]);
+
+  // 이미지를 새로 추가하면 그 줄을 맨 위로 (아래 안내·단추까지 보이게)
+  const imageCount = useRef(images.length);
+  const pendingBlock = useRef<ScrollLogicalPosition>('nearest');
+  useEffect(() => {
+    if (images.length > imageCount.current) {
+      pending.current = images[images.length - 1].key;
+      pendingBlock.current = 'start';
+    }
+    imageCount.current = images.length;
+  }, [images]);
+
+  useEffect(() => {
+    if (!pending.current) return;
+    const row = treeRef.current?.querySelector<HTMLElement>(
+      `[data-key="${CSS.escape(pending.current)}"]`
+    );
+    if (!row) {
+      if (!revealed) return;
+      // 큰 폴더에서 '더 보기' 뒤에 있으면 그 항목까지 펼쳐 보임
+      // (보여 줄 항목뿐 아니라 그 위의 폴더들도 각자 상위 폴더에서 '더 보기' 뒤에 있을 수 있음)
+      // (루트 '/'는 파티션 줄 자체라 펼칠 상위 목록이 없음)
+      const chain =
+        revealed.path === '/'
+          ? []
+          : [...ancestors(revealed.path).slice(1), revealed.path];
+      const more: Record<string, number> = {};
+      for (const path of chain) {
+        const parent = placeKey({ ...revealed, path: parentPath(path) });
+        const at = folders[parent]?.findIndex((e) => e.path === path);
+        if (at === undefined) break; // 아직 읽는 중
+        // 폴더를 읽었는데 그 항목이 없으면 기다리지 않음 (나중에 엉뚱하게 스크롤하지 않게)
+        if (at === -1) {
+          pending.current = null;
+          return;
+        }
+        if (at >= (shown[parent] ?? PAGE))
+          more[parent] = Math.ceil((at + 1) / PAGE) * PAGE;
+      }
+      if (Object.keys(more).length > 0)
+        setShown((prev) => ({ ...prev, ...more }));
+      return;
+    }
+    pending.current = null;
+    row.scrollIntoView({ block: pendingBlock.current });
+    pendingBlock.current = 'nearest';
+  });
+
+  const focusRow = useCallback((key: string) => {
+    setFocusKey(key);
+    treeRef.current
+      ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
+      ?.focus();
+  }, []);
+
+  if (images.length === 0) return null;
+
+  // ---- 보이는 줄 만들기 ----
+  const q = query.trim().toLowerCase();
+  const hit = (name: string) => name.toLowerCase().includes(q);
+  // 읽어 둔 하위 폴더까지 찾아 맞는 항목이 있는지
+  const found = new Map<string, boolean>();
+  const hasHit = (place: DiskPlace): boolean => {
+    const key = placeKey(place);
+    if (found.has(key)) return found.get(key)!;
+    found.set(key, false);
+    const result = (folders[key] ?? []).some(
+      (e) => hit(e.name) || (e.dir && hasHit({ ...place, path: e.path }))
+    );
+    found.set(key, result);
+    return result;
+  };
+  const isOpen = (place: DiskPlace) =>
+    expanded.has(placeKey(place)) || (!!q && hasHit(place));
+
+  const rows: Row[] = [];
+  const pushFolder = (place: DiskPlace, depth: number) => {
+    const key = placeKey(place);
+    const entries = folders[key];
+    if (!entries) {
+      rows.push({
+        kind: 'hint',
+        key: `${key}#hint`,
+        depth,
+        text: t('loading'),
+      });
+      return;
+    }
+    const list = q
+      ? entries.filter(
+          (e) => hit(e.name) || (e.dir && hasHit({ ...place, path: e.path }))
+        )
+      : entries;
+    if (list.length === 0 && !q)
+      rows.push({ kind: 'hint', key: `${key}#hint`, depth, text: t('empty') });
+    const limit = shown[key] ?? PAGE;
+    for (const entry of list.slice(0, limit)) {
+      const child = { ...place, path: entry.path };
+      const childKey = placeKey(child);
+      if (entry.dir) {
+        const open = isOpen(child);
+        rows.push({
+          kind: 'folder',
+          key: childKey,
+          depth,
+          place: child,
+          entry,
+          open,
+        });
+        if (open) pushFolder(child, depth + 1);
+      } else {
+        rows.push({ kind: 'file', key: childKey, depth, place: child, entry });
+      }
+    }
+    if (list.length > limit)
+      rows.push({
+        kind: 'more',
+        key: `${key}#more`,
+        depth,
+        folder: key,
+        left: list.length - limit,
+      });
+  };
+
+  for (const image of images) {
+    const open = !closedImages.has(image.key);
+    rows.push({ kind: 'image', key: image.key, depth: 0, image, open });
+    if (!open) continue;
+    if (!image.info) {
+      rows.push({
+        kind: 'hint',
+        key: `${image.key}#hint`,
+        depth: 1,
+        ...(image.missing
+          ? {
+              text: t('ewfMissing', { count: image.segments.length + 1 }),
+              action: {
+                label: t('addSegments'),
+                run: () => {
+                  segmentTarget.current = image.key;
+                  segmentInput.current?.click();
+                },
+              },
+            }
+          : { text: t('loading') }),
+      });
+      continue;
+    }
+    for (const part of image.info.partitions) {
+      const place = { imageKey: image.key, partition: part.index, path: '/' };
+      const partOpen = !!part.fs && isOpen(place);
+      rows.push({
+        kind: 'partition',
+        key: placeKey(place),
+        depth: 1,
+        place,
+        part,
+        open: partOpen,
+      });
+      if (partOpen) pushFolder(place, 2);
+    }
+  }
+
+  const items = rows.filter((r): r is ItemRow => r.kind !== 'hint');
+  const tabStop = items.some((r) => r.key === focusKey)
+    ? focusKey
+    : items[0]?.key;
+
+  // ---- 동작 ----
+  const source = activeData?.diskSource;
+  const isActive = (place: DiskPlace) => isSourceOf(source, place);
+
+  const selectedKey = selected && placeKey(selected);
+  // 화살표를 누르면 고르지 않고 접고 펼치기만
+  const chevron = (row: ItemRow, open?: boolean, hidden?: boolean) => (
+    <Chevron
+      $open={open}
+      $hidden={hidden}
+      onClick={(e) => {
+        if (hidden || !expandable(row)) return;
+        e.stopPropagation();
+        setFocusKey(row.key);
+        setOpen(row, !open);
+      }}
+    >
+      <ChevronIcon />
+    </Chevron>
+  );
+
+  const expandable = (row: ItemRow) =>
+    row.kind === 'image' ||
+    row.kind === 'folder' ||
+    (row.kind === 'partition' && !!row.part.fs);
+
+  const setOpen = (row: ItemRow, open: boolean) => {
+    if (row.kind === 'image')
+      setClosedImages((prev) => {
+        const next = new Set(prev);
+        if (open) next.delete(row.image.key);
+        else next.add(row.image.key);
+        return next;
+      });
+    // 펼침 상태(expanded)를 기준으로: 찾기 중에는 맞는 항목이 있어 펼쳐 보이는 폴더도 있으므로
+    // 보이는 상태(row.open)로 비교하면 접으려다 오히려 펼침에 넣게 됨
+    else if (
+      (row.kind === 'folder' || row.kind === 'partition') &&
+      expanded.has(row.key) !== open
+    )
+      toggle(row.place);
+  };
+
+  const activate = (row: ItemRow) => {
+    if (row.kind === 'file') {
+      openFile(row.place, row.entry);
+    } else if (row.kind === 'more') {
+      setShown((prev) => ({
+        ...prev,
+        [row.folder]: (prev[row.folder] ?? PAGE) + PAGE,
+      }));
+    } else if (row.kind === 'folder' || row.kind === 'partition') {
+      if (!expandable(row)) return;
+      // 처음 누르면 골라서(파일 목록 창) 펼치고, 고른 폴더를 다시 누르면 접고 펼침
+      if (row.key !== selectedKey) {
+        select(row.place);
+        if (!row.open) setOpen(row, true);
+      } else setOpen(row, !row.open);
+    } else if (expandable(row)) {
+      setOpen(row, !row.open);
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    // 줄 안의 단추(내려받기·닫기)에서 누른 키는 단추가 처리
+    if ((e.target as HTMLElement).getAttribute('role') !== 'treeitem') return;
+    const i = items.findIndex((r) => r.key === focusKey);
+    if (i < 0) return;
+    const row = items[i];
+    const go = (j: number) => {
+      const target = items[Math.max(0, Math.min(items.length - 1, j))];
+      if (target) focusRow(target.key);
+    };
+    switch (e.key) {
+      case 'ArrowDown':
+        go(i + 1);
+        break;
+      case 'ArrowUp':
+        go(i - 1);
+        break;
+      case 'Home':
+        go(0);
+        break;
+      case 'End':
+        go(items.length - 1);
+        break;
+      case 'ArrowRight':
+        if (!expandable(row)) return;
+        if ('open' in row && !row.open) setOpen(row, true);
+        else if (items[i + 1]?.depth > row.depth) go(i + 1);
+        break;
+      case 'ArrowLeft':
+        // 접을 수 있으면 접고, 아니면 상위 줄로 (찾기 중에 맞는 항목 때문에 펼쳐 보이는 폴더는 접을 수 없음)
+        if (
+          expandable(row) &&
+          (row.kind === 'image' ? row.open : expanded.has(row.key))
+        )
+          setOpen(row, false);
+        else {
+          const parent = items
+            .slice(0, i)
+            .findLastIndex((r) => r.depth < row.depth);
+          if (parent >= 0) go(parent);
+        }
+        break;
+      case 'Enter':
+      case ' ':
+        activate(row);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  };
+
+  // 마우스를 올리면 보이는 자세한 정보
+  const tooltip = (entry: DiskEntry) =>
+    [
+      entryLabel(entry, t('deleted')),
+      entry.path,
+      !entry.dir && `${t('size')}: ${getBytes(entry.size)}`,
+      entry.modified &&
+        `${t('modified')}: ${getDate(entry.modified, config.ui.dateFormat)}`,
+      entry.created &&
+        `${t('created')}: ${getDate(entry.created, config.ui.dateFormat)}`,
+      entry.accessed &&
+        `${t('accessed')}: ${getDate(entry.accessed, config.ui.dateFormat)}`,
+      entry.id && `${t('mftId')}: ${mftNumber(entry)}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+  const renderRow = (row: Row) => {
+    if (row.kind === 'hint')
+      return (
+        <Hint key={row.key} $depth={row.depth} role="none">
+          {row.text}
+          {row.action && (
+            <HintBtn type="button" onClick={row.action.run}>
+              {row.action.label}
+            </HintBtn>
+          )}
+        </Hint>
+      );
+
+    const guides = Array.from({ length: row.depth }, (_, i) => (
+      <Guide key={i} />
+    ));
+    const open = 'open' in row ? row.open : undefined;
+    const common = {
+      'data-key': row.key,
+      role: 'treeitem',
+      'aria-level': row.depth + 1,
+      'aria-expanded': expandable(row) ? open : undefined,
+      tabIndex: row.key === tabStop ? 0 : -1,
+      onClick: () => {
+        setFocusKey(row.key);
+        activate(row);
+      },
+    };
+    const btnTab = row.key === tabStop ? 0 : -1;
+
+    switch (row.kind) {
+      case 'image': {
+        const { image } = row;
+        const info = image.info;
+        const table = info
+          ? info.table === 'none'
+            ? t('noTable')
+            : info.table.toUpperCase()
+          : image.missing
+            ? t('ewf')
+            : t('loading');
+        // E01은 압축을 푼 디스크 크기, 날 이미지는 파일 크기
+        const size = info?.size ?? image.file.size;
+        const tip = [
+          image.file.name,
+          image.segments.length > 0 &&
+            t('segments', { count: image.segments.length + 1 }),
+          `${table} · ${getBytes(size)}`,
+          ...ewfDetails(info?.info).map(
+            ({ key, value }) =>
+              `${t(key)}: ${typeof value === 'number' ? getDate(value, config.ui.dateFormat) : value}`
+          ),
+        ]
+          .filter(Boolean)
+          .join('\n');
+        return (
+          <TreeRow
+            key={row.key}
+            {...common}
+            aria-label={image.file.name}
+            title={tip}
+            $muted={!info}
+          >
+            {chevron(row, open)}
+            <IconBox $kind="disk">
+              <DiskIcon />
+            </IconBox>
+            <Name>{image.file.name}</Name>
+            <Meta>
+              {info?.format === 'ewf' && `${t('ewf')} · `}
+              {table} · {formatBytes(size)}
+            </Meta>
+            <RowBtn
+              aria-label={t('close')}
+              title={t('close')}
+              tabIndex={btnTab}
+              onClick={(e) => {
+                e.stopPropagation();
+                removeImage(image.key);
+              }}
+            >
+              <CloseIcon />
+            </RowBtn>
+          </TreeRow>
+        );
+      }
+      case 'partition': {
+        const name = partitionName(row.part);
+        return (
+          <TreeRow
+            key={row.key}
+            {...common}
+            aria-label={name}
+            aria-disabled={!row.part.fs || undefined}
+            title={`${name}\n${getBytes(row.part.size)} · ${row.part.type}`}
+            $muted={!row.part.fs}
+            $selected={row.key === selectedKey}
+          >
+            {guides}
+            {chevron(row, open, !row.part.fs)}
+            <IconBox $kind="disk">
+              <PartitionIcon />
+            </IconBox>
+            <Name>{name}</Name>
+            <Meta>{formatBytes(row.part.size)}</Meta>
+          </TreeRow>
+        );
+      }
+      case 'folder':
+      case 'file': {
+        const { entry } = row;
+        const label = entryLabel(entry, t('deleted'));
+        const kind = fileKind(entry.name);
+        return (
+          <TreeRow
+            key={row.key}
+            {...common}
+            aria-label={label}
+            aria-selected={
+              row.kind === 'file' ? isActive(row.place) : undefined
+            }
+            title={tooltip(entry)}
+            $active={row.kind === 'file' && isActive(row.place)}
+            $selected={row.key === selectedKey}
+            $busy={row.kind === 'file' && busy}
+          >
+            {guides}
+            {chevron(row, open, row.kind === 'file')}
+            {row.kind === 'folder' ? (
+              <IconBox $kind="folder">
+                <FolderIcon open={open} />
+              </IconBox>
+            ) : (
+              <IconBox $kind={kind}>
+                <FileIcon kind={kind} />
+              </IconBox>
+            )}
+            <Name $deleted={entry.deleted} $dim={kind === 'system'}>
+              {entry.name}
+            </Name>
+            {row.kind === 'file' && (
+              <>
+                <Meta>{formatBytes(entry.size)}</Meta>
+                <RowBtn
+                  aria-label={t('download')}
+                  title={t('download')}
+                  tabIndex={btnTab}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    download(row.place, entry);
+                  }}
+                >
+                  <DownloadIcon />
+                </RowBtn>
+              </>
+            )}
+          </TreeRow>
+        );
+      }
+      case 'more':
+        return (
+          <TreeRow key={row.key} {...common} $muted>
+            {guides}
+            <Chevron $hidden />
+            <Name>{t('more', { count: row.left })}</Name>
+          </TreeRow>
+        );
+    }
+  };
+
+  return (
+    // 열고 닫은 상태는 탭과 상관없이 하나 (탭을 바꿀 때마다 저절로 열리고 닫히지 않게)
+    <Collapse key={shownCount} title={t('title')} open removePadding>
+      <Toolbar>
+        <FilterInput
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setQuery('');
+            if (e.key === 'ArrowDown' && items[0]) {
+              e.preventDefault();
+              focusRow(items[0].key);
+            }
+          }}
+          placeholder={t('filter')}
+          aria-label={t('filter')}
+        />
+        <ToolBtn
+          type="button"
+          title={t('collapseAll')}
+          aria-label={t('collapseAll')}
+          onClick={() => {
+            collapseAll();
+            setQuery('');
+          }}
+        >
+          <CollapseAllIcon />
+        </ToolBtn>
+      </Toolbar>
+      <TreeContainer
+        ref={treeRef}
+        role="tree"
+        aria-label={t('title')}
+        onKeyDown={onKeyDown}
+        onFocus={(e) => {
+          const key = (e.target as HTMLElement).dataset.key;
+          if (key) setFocusKey(key);
+        }}
+        style={{ maxHeight: height ?? '40vh', height: height ?? undefined }}
+      >
+        {rows.map(renderRow)}
+        {q &&
+          items.every((r) => r.kind === 'image' || r.kind === 'partition') && (
+            <Hint $depth={0} role="none">
+              {t('noMatch')}
+            </Hint>
+          )}
+      </TreeContainer>
+      <input
+        ref={segmentInput}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = '';
+          if (segmentTarget.current && files.length > 0)
+            addSegments(segmentTarget.current, files);
+        }}
+      />
+      <ResizeHandle
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t('resize')}
+        onPointerDown={(e) => startResize(e, treeRef.current)}
+      />
+    </Collapse>
+  );
+};
+
+export default DiskTree;

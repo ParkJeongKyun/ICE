@@ -12,12 +12,16 @@ import {
   FIXTURES,
   PNG_TEXT,
   openFile,
+  presetConfig,
   selectedOffset,
 } from './helpers';
 
 test.use({ launchOptions: { args: ['--enable-features=WebMCP'] } });
 
 const TOOLS = [
+  'ice_disk_add',
+  'ice_disk_list',
+  'ice_disk_open',
   'ice_get_metadata',
   'ice_get_pe',
   'ice_hash',
@@ -65,7 +69,9 @@ test.describe('WebMCP 도구', () => {
     test.skip(!supported, 'WebMCP 미지원 브라우저');
   });
 
-  test('도구 8개 등록, 화면 이동 외에는 읽기 전용', async ({ page }) => {
+  test('도구 11개 등록, 화면 이동·디스크 추가·열기 외에는 읽기 전용', async ({
+    page,
+  }) => {
     const tools = await page.evaluate(async () =>
       (
         await (
@@ -80,8 +86,10 @@ test.describe('WebMCP 도구', () => {
       ).map((t) => ({ name: t.name, readOnly: t.annotations?.readOnlyHint }))
     );
     expect(tools.map((t) => t.name).sort()).toEqual(TOOLS);
+    // 파일은 바꾸지 않지만 화면(헥스 뷰어 위치, 탐색기, 새 탭)을 바꾸는 도구
+    const changesView = ['ice_show_offset', 'ice_disk_add', 'ice_disk_open'];
     for (const tool of tools)
-      expect(tool.readOnly, tool.name).toBe(tool.name !== 'ice_show_offset');
+      expect(tool.readOnly, tool.name).toBe(!changesView.includes(tool.name));
   });
 
   test('파일이 없으면 열어 달라고 안내', async ({ page }) => {
@@ -146,6 +154,116 @@ test.describe('WebMCP 도구', () => {
     await expect.poll(() => selectedOffset(page)).toBe(offset);
   });
 
+  test('디스크 이미지: 탐색기에 추가, 폴더 목록(지워진 파일 포함), 안의 파일 열어 분석', async ({
+    page,
+  }) => {
+    // 에이전트가 직접 추가하는 흐름 (자동 추가는 끔)
+    await presetConfig(page, { analysis: { diskExplorer: false } });
+    await page.goto('/ko');
+    await openFile(page, FIXTURES.disk);
+    // 탐색기에 아무것도 없으면 추가하라고 안내
+    await expect
+      .poll(() => runTool(page, 'ice_disk_list'))
+      .toContain('ice_disk_add');
+
+    const images = await runJson(page, 'ice_disk_add', { tab: 'disk.img' });
+    expect(images).toMatchObject([
+      {
+        name: 'disk.img',
+        status: 'open',
+        format: 'raw',
+        partitionTable: 'mbr',
+        partitions: [
+          { filesystem: 'fat12', label: 'ICETEST' },
+          { filesystem: null, unsupportedFilesystem: 'exFAT' },
+        ],
+      },
+    ]);
+
+    const root = await runJson(page, 'ice_disk_list', { path: '/' });
+    expect(root).toMatchObject({ path: '/', deleted: 1 });
+    expect(root.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'DCIM', type: 'folder' }),
+        expect.objectContaining({ name: 'readme.txt', type: 'file' }),
+        expect.objectContaining({ name: '_LD.TXT', deleted: true }),
+      ])
+    );
+    // FAT 시각은 시간대가 없으므로 Z 없이 적힌 그대로 (브라우저 시간대에 따라 바뀌지 않음)
+    const readme = root.entries.find(
+      (e: { name: string }) => e.name === 'readme.txt'
+    );
+    expect(readme.modified).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/);
+    expect(readme.timeZone).toContain('none');
+
+    // 안의 사진을 탭으로 열면 다른 도구로 분석 (EXIF, 출처)
+    const opened = await runJson(page, 'ice_disk_open', {
+      path: 'DCIM/IMG_0001.JPG',
+    });
+    expect(opened).toMatchObject({ name: 'IMG_0001.JPG', size: 990 });
+    await expect
+      .poll(() => runTool(page, 'ice_get_metadata', { tab: opened.tab }))
+      .toContain(EXIF_MAKE);
+    expect(
+      await runJson(page, 'ice_get_metadata', { tab: opened.tab })
+    ).toMatchObject({
+      fromDiskImage: { image: 'disk.img', path: '/DCIM/IMG_0001.JPG' },
+    });
+    // 해시는 원본 사진과 같음 (이미지 안 위치대로 잘라 만든 파일)
+    expect(
+      JSON.parse(await runTool(page, 'ice_hash', { tab: opened.tab })).hash
+    ).toBe(
+      createHash('sha256').update(readFileSync(FIXTURES.jpeg)).digest('hex')
+    );
+
+    // 대소문자가 달라도 같은 파일 (새 탭을 만들지 않고 실제 경로로), 파티션 번호는 문자열도
+    expect(
+      await runJson(page, 'ice_disk_open', {
+        path: '/dcim/img_0001.jpg',
+        partition: '1',
+      })
+    ).toMatchObject({ tab: opened.tab, name: 'IMG_0001.JPG' });
+    expect(
+      await runJson(page, 'ice_disk_list', { path: '/dcim' })
+    ).toMatchObject({
+      path: '/DCIM',
+      entries: [{ path: '/DCIM/IMG_0001.JPG' }],
+    });
+    expect(
+      await runTool(page, 'ice_disk_list', { path: '/', partition: 'x' })
+    ).toContain('must be a partition index');
+    expect(
+      await runTool(page, 'ice_disk_list', { image: 'nope.img' })
+    ).toContain('No disk image matches');
+
+    // 잘못된 경로는 이유를 알려줌
+    expect(
+      await runTool(page, 'ice_disk_open', { path: '/nope.bin' })
+    ).toContain('No file');
+    expect(await runTool(page, 'ice_disk_open', { path: '/DCIM' })).toContain(
+      'is a folder'
+    );
+  });
+
+  test('E01 이미지: 취득 정보와 압축을 푼 디스크', async ({ page }) => {
+    await openFile(page, FIXTURES.ewf);
+    await expect
+      .poll(() => runJson(page, 'ice_disk_add'))
+      .toMatchObject([{ format: 'ewf', diskSize: 10485760 }]);
+    expect(await runJson(page, 'ice_get_metadata')).toMatchObject({
+      diskImage: {
+        format: 'ewf',
+        acquisition: { caseNumber: '12', examiner: 'foobar' },
+      },
+    });
+    const root = await runJson(page, 'ice_disk_list', { path: '/' });
+    expect(root.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'ones.bin', size: 2949120 }),
+      ])
+    );
+  });
+
   test('잘못된 요청은 이유를 결과로 알려줌', async ({ page }) => {
     await openFile(page, FIXTURES.jpeg);
     await expect
@@ -156,6 +274,9 @@ test.describe('WebMCP 도구', () => {
     ).toContain('pairs of hex digits');
     expect(await runTool(page, 'ice_get_pe')).toContain(
       'not a Windows executable'
+    );
+    expect(await runTool(page, 'ice_disk_add')).toContain(
+      'does not look like a disk image'
     );
   });
 });

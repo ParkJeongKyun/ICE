@@ -2,6 +2,7 @@
 
 import React, {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   useState,
@@ -12,7 +13,7 @@ import { WorkerManager } from '@/utils/WorkerManager';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import eventBus from '@/types/eventBus';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
-import { WASM_MANIFEST } from '@/constants/wasm';
+import { DISK_WORKER_NAME, WASM_MANIFEST } from '@/constants/wasm';
 import { EngineType } from '@/types/worker/analysis.worker.types';
 
 interface WorkerContextType {
@@ -21,7 +22,20 @@ interface WorkerContextType {
   chunkWorker: Worker | null;
   isWasmReady: boolean;
   restartAnalysisWorker: () => void;
+  /**
+   * 디스크 이미지 탐색 전용 워커 (탐색기를 처음 쓸 때 만듦)
+   * 분석 워커와 같은 스크립트지만 core 엔진은 받지 않고 disk 엔진만 씀
+   * 진행 중 상태를 보고하지 않아 폴더를 펼치는 동안에도 파일 열기·검색·탭 닫기가 막히지 않음
+   */
+  getDiskManager: () => WorkerManager;
 }
+
+// 디스크 워커 오류 중 이 자리에서 알리지 않는 것 (탐색기가 상황을 보고 알림)
+const SILENT_DISK_ERRORS = [
+  'DISK_SESSION_LOST',
+  'DISK_EWF_SEGMENTS',
+  'DISK_OPEN_FAILED',
+];
 
 const WorkerContext = createContext<WorkerContextType | undefined>(undefined);
 
@@ -202,6 +216,34 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const diskManagerRef = useRef<WorkerManager | null>(null);
+  const getDiskManager = useCallback(() => {
+    if (!diskManagerRef.current) {
+      const manager = new WorkerManager(
+        () =>
+          new Worker(
+            new URL('../../workers/analysis.worker.ts', import.meta.url),
+            { name: DISK_WORKER_NAME }
+          )
+      );
+      // 세션이 사라진 것은 탐색기가 이미지를 다시 열어 알아서 이어가므로 알리지 않음
+      // 이미지 열기 실패는 탐색기가 그 결과를 쓸 때만 알림 (조각을 더해 다시 연 뒤 버리는 앞선 결과 등)
+      manager.events.on('ERROR', (err) => {
+        if (!SILENT_DISK_ERRORS.includes(err.code))
+          eventBus.emit('toast', { code: err.code });
+      });
+      diskManagerRef.current = manager;
+    }
+    return diskManagerRef.current;
+  }, []);
+  useEffect(
+    () => () => {
+      diskManagerRef.current?.terminate();
+      diskManagerRef.current = null;
+    },
+    []
+  );
+
   const restartAnalysisWorker = () => {
     if (managers.analysisManager) {
       setIsWasmReady(false);
@@ -217,8 +259,9 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
       chunkWorker: managers.chunkWorker,
       isWasmReady,
       restartAnalysisWorker,
+      getDiskManager,
     }),
-    [managers, isWasmReady]
+    [managers, isWasmReady, getDiskManager]
   );
 
   return (

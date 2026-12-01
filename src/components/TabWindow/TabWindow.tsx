@@ -18,6 +18,8 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { TabKey } from '@/types';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import { useTranslations } from 'next-intl';
+import DiskBreadcrumb from '@/components/DiskBreadcrumb/DiskBreadcrumb';
+import DiskFileList from '@/components/DiskFileList/DiskFileList';
 
 const TabWindow: React.FC = () => {
   const { isProcessing } = useProcess();
@@ -276,9 +278,12 @@ const TabWindow: React.FC = () => {
 
   return (
     <TabWindowContainer onDragOver={handleGlobalDragOver} onDrop={handleDrop}>
+      {/* 탐색기에서 고른 폴더의 파일 목록 (FTK처럼 목록 아래에 연 파일) */}
+      <DiskFileList />
       <TabsContainer ref={tabsContainerRef} role="tablist" $empty={isEmpty}>
         {tabContents}
       </TabsContainer>
+      <DiskBreadcrumb />
       <TabContentContainer ref={contentContainerRef}>
         {activeData?.window.contents}
       </TabContentContainer>

@@ -2,9 +2,14 @@ export const WASM_MANIFEST = {
   core: '/wasm/ice_core_260616.wasm',
   image: '/wasm/ice_image_260616.wasm',
   pe: '/wasm/ice_pe_260616.wasm',
+  // 디스크 이미지 탐색 (탐색기를 열 때만 내려받음)
+  disk: '/wasm/ice_disk_261201.wasm',
 } as const;
 
 export type WasmType = keyof typeof WASM_MANIFEST;
+
+/** 디스크 탐색 전용으로 띄운 분석 워커의 이름 (이 워커는 core 엔진을 받지 않고 disk 엔진만 씀) */
+export const DISK_WORKER_NAME = 'ice-disk';
 
 /**
  * Go WASM 런타임 (wasm_exec.js)

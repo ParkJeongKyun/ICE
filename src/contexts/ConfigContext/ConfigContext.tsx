@@ -18,6 +18,8 @@ export interface IceConfig {
   analysis: {
     enabled: boolean;
     locationTracking: boolean;
+    // 디스크 이미지를 열면 탐색기에 자동으로 추가
+    diskExplorer: boolean;
   };
   engines: {
     image: {
@@ -59,6 +61,7 @@ export const DEFAULT_CONFIG: IceConfig = {
   analysis: {
     enabled: true,
     locationTracking: true,
+    diskExplorer: true,
   },
   engines: {
     image: {
@@ -187,6 +190,9 @@ function validateConfig(config: IceConfig): IceConfig {
   if (typeof config.analysis.locationTracking !== 'boolean') {
     validated.analysis.locationTracking =
       DEFAULT_CONFIG.analysis.locationTracking;
+  }
+  if (typeof config.analysis.diskExplorer !== 'boolean') {
+    validated.analysis.diskExplorer = DEFAULT_CONFIG.analysis.diskExplorer;
   }
 
   // engines 검증

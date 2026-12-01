@@ -4,6 +4,7 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import FileInfoCollapse from '@/components/InfoCollapse/FileInfoCollapse/FileInfoCollapse';
 import ImageInfoCollapse from '@/components/InfoCollapse/ImageInfoCollapse/ImageInfoCollapse';
 import PeInfoCollapse from '@/components/InfoCollapse/PeInfoCollapse/PeInfoCollapse';
+import DiskTree from '@/components/DiskTree/DiskTree';
 
 const InfoPanel: React.FC = () => {
   const { config } = useConfig();
@@ -17,6 +18,7 @@ const InfoPanel: React.FC = () => {
 
   return (
     <div>
+      <DiskTree />
       {v.fileInfo && <FileInfoCollapse />}
       {v.imageInfo && engines?.image && <ImageInfoCollapse />}
       {v.peInfo && engines?.pe && <PeInfoCollapse />}

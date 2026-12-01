@@ -1,0 +1,133 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import styled from 'styled-components';
+import { useTranslations } from 'next-intl';
+import { useTab } from '@/contexts/TabDataContext/TabDataContext';
+import { useDisk, usePartitionName } from '@/contexts/DiskContext/DiskContext';
+import { looksLikeDiskImage, pathCrumbs } from '@/utils/diskImage';
+
+const Bar = styled.nav`
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  color: var(--main-color-reverse);
+  border-bottom: 1px solid var(--main-line-color);
+  white-space: nowrap;
+  overflow-x: auto;
+`;
+
+const Crumb = styled.button`
+  border: none;
+  background: none;
+  padding: 0 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ice-main-color);
+  }
+
+  &:last-child {
+    color: var(--main-color);
+  }
+`;
+
+const AddBtn = styled.button`
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--ice-main-color);
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  color: var(--ice-main-color);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--main-hover-color);
+  }
+`;
+
+/**
+ * 탭 위 줄 (헥스 뷰어 바로 위)
+ * - 디스크 이미지에서 연 파일: 경로 (VS Code 경로 표시처럼) 이미지 › 파티션 › 폴더 › 파일,
+ *   누르면 왼쪽 탐색기에서 그 자리까지 펼침
+ * - 디스크 이미지 파일인데 탐색기에 없으면: '탐색기에 추가' 단추
+ *   (자동 추가를 끈 경우, 탐색기에서 닫은 경우, 이미지 안에서 꺼낸 디스크 이미지는 경로 끝에)
+ */
+const DiskBreadcrumb: React.FC = () => {
+  const t = useTranslations('diskExplorer');
+  const { activeData } = useTab();
+  const { reveal, addImage, imageFor, autoAdd, autoHandled } = useDisk();
+  const partitionName = usePartitionName();
+  const source = activeData?.diskSource;
+
+  // 디스크 이미지처럼 보이는지 (앞 1KB만 확인)
+  const file = activeData?.file;
+  const [isDiskImage, setIsDiskImage] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setIsDiskImage(false);
+    if (file)
+      looksLikeDiskImage(file)
+        .then((yes) => !cancelled && setIsDiskImage(yes))
+        .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+
+  // 탐색기에 없는 디스크 이미지 (이미지 안에서 꺼낸 디스크 이미지는 자동으로 넣지 않으므로 늘 단추)
+  // 자동 추가가 곧 넣을 파일이면 잠깐 보였다 사라지지 않게 기다림
+  const canAdd =
+    isDiskImage &&
+    !!file &&
+    !imageFor({ file }) &&
+    !(autoAdd && !source && !autoHandled(file));
+  const addBtn = canAdd && (
+    <AddBtn type="button" title={t('openHint')} onClick={() => addImage(file)}>
+      {t('open')}
+    </AddBtn>
+  );
+
+  if (!source) {
+    if (!canAdd) return null;
+    return (
+      <Bar aria-label={t('detected')}>
+        <span>{t('detected')}</span>
+        {addBtn}
+      </Bar>
+    );
+  }
+
+  const place = (path: string) => ({
+    imageKey: source.imageKey,
+    partition: source.partition,
+    path,
+  });
+  const crumbs = pathCrumbs(
+    source.imageName,
+    partitionName(source.partitionInfo),
+    source.entry.path
+  );
+
+  return (
+    <Bar aria-label={source.entry.path}>
+      {crumbs.map((c, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <span aria-hidden>›</span>}
+          {/* 마지막 칸은 파일: 그 파일이 든 폴더까지만 펼침 */}
+          <Crumb onClick={() => reveal(place(c.path), i < crumbs.length - 1)}>
+            {c.label}
+          </Crumb>
+        </React.Fragment>
+      ))}
+      {addBtn}
+    </Bar>
+  );
+};
+
+export default DiskBreadcrumb;

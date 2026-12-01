@@ -167,5 +167,29 @@
   "CHUNK_WORKER_ERROR": {
     "title": "청크 워커 오류",
     "message": "파일 읽기 워커를 시작하지 못했습니다.\n페이지를 새로고침해주세요."
+  },
+  "DISK_ENGINE_FAILED": {
+    "title": "디스크 엔진 로드 실패",
+    "message": "디스크 이미지 탐색 엔진을 불러오지 못했습니다."
+  },
+  "DISK_OPEN_FAILED": {
+    "title": "디스크 이미지를 열 수 없음",
+    "message": "파티션 표나 지원하는 파일시스템(FAT, NTFS)을 찾지 못했습니다."
+  },
+  "DISK_LIST_FAILED": {
+    "title": "폴더를 읽을 수 없음",
+    "message": "이 폴더의 목록을 읽지 못했습니다."
+  },
+  "DISK_READ_FAILED": {
+    "title": "파일을 읽을 수 없음",
+    "message": "디스크 이미지 안의 파일을 읽지 못했습니다."
+  },
+  "DISK_FILE_TOO_LARGE": {
+    "title": "파일이 너무 큼",
+    "message": "압축된 파일이나 E01 이미지 안의 파일은 1GB까지만 열거나 내려받을 수 있습니다."
+  },
+  "DISK_EWF_SEGMENTS": {
+    "title": "E01 파일이 더 필요함",
+    "message": "나뉜 E01 이미지의 나머지 파일(E02, E03…)이 필요합니다. 탐색기에서 '나머지 파일 추가'를 눌러 함께 선택하세요."
   }
 }

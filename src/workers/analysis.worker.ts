@@ -1,7 +1,10 @@
 /// <reference lib="webworker" />
 import {
   AnalysisWorkerRequest,
+  DiskEntry,
+  DiskImageInfo,
   EngineType,
+  WasmResponse,
   SearchOptions,
   WasmDetectTypeFunction,
   WasmExifFunction,
@@ -18,8 +21,17 @@ import {
   WASM_NOT_FOUND,
 } from './utils/wasmLoader';
 import { parseExifDataInWorker } from '@/workers/utils/exifParser';
-import { GO_RUNTIME_PATH, WASM_MANIFEST } from '@/constants/wasm';
+import {
+  DISK_WORKER_NAME,
+  GO_RUNTIME_PATH,
+  WASM_MANIFEST,
+} from '@/constants/wasm';
 import { isPeFile } from '@/utils/fileType';
+
+/** ice_disk.wasm이 세션 번호를 모를 때 주는 오류 (워커가 다시 시작된 뒤 옛 번호) */
+const DISK_NO_SESSION = 'disk image is not open';
+/** 나뉜 E01 이미지의 일부 파일이 없을 때 주는 오류 */
+const DISK_EWF_MISSING = 'ewf: missing segments';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -39,6 +51,8 @@ type FileCategory = (typeof FILE_CATEGORY)[keyof typeof FILE_CATEGORY];
  * (PROCESS_ANALYSIS 최소 타임아웃 30초보다 충분히 짧아야 함)
  */
 const ENGINE_WAIT_MS = 15000;
+// 디스크 엔진(7MB)은 탐색기를 처음 쓸 때 받으므로 느린 회선에서도 기다림 (DISK_OPEN 시간 제한 5분 안에서)
+const DISK_ENGINE_WAIT_MS = 270_000;
 
 /** Go WASM이 self에 등록하는 전역 함수 이름 */
 type WasmFunctionName =
@@ -46,7 +60,12 @@ type WasmFunctionName =
   | 'detectTypeFunc'
   | 'exifFunc'
   | 'textChunkFunc'
-  | 'peFunc';
+  | 'peFunc'
+  | 'diskOpenFunc'
+  | 'diskListFunc'
+  | 'diskExtentsFunc'
+  | 'diskReadFunc'
+  | 'diskCloseFunc';
 
 /**
  * 분석 워커 클래스
@@ -74,6 +93,7 @@ class AnalysisWorker {
   private engineReady: Record<EngineType, boolean> = {
     image: false,
     pe: false,
+    disk: false,
   };
   // 엔진별 로딩 Promise (중복 요청 시 같은 로딩을 함께 대기)
   private engineLoading: Partial<Record<EngineType, Promise<void>>> = {};
@@ -342,6 +362,17 @@ class AnalysisWorker {
       await this.runGoWasm(path, ['exifFunc', 'textChunkFunc']);
       this.wasmExifFunc = self.exifFunc!;
       this.wasmTextChunkFunc = self.textChunkFunc!;
+    } else if (engineType === 'disk') {
+      // 디스크 전용 워커는 core를 띄우지 않으므로 Go 런타임을 여기서 불러옴
+      if (typeof self.Go !== 'function') self.importScripts(GO_RUNTIME_PATH);
+      // 디스크 함수는 self에서 바로 불러 씀 (diskOpenFunc 등)
+      await this.runGoWasm(path, [
+        'diskOpenFunc',
+        'diskListFunc',
+        'diskExtentsFunc',
+        'diskReadFunc',
+        'diskCloseFunc',
+      ]);
     } else {
       await this.runGoWasm(path, ['peFunc']);
       this.wasmPeFunc = self.peFunc!;
@@ -352,9 +383,12 @@ class AnalysisWorker {
   /**
    * 분석 직전 엔진 준비 (로딩 중이면 잠시 기다림, 첫 방문 직후 파일을 연 경우 등)
    */
-  private async prepareEngine(engineType: EngineType): Promise<boolean> {
+  private async prepareEngine(
+    engineType: EngineType,
+    waitMs = ENGINE_WAIT_MS
+  ): Promise<boolean> {
     if (!this.engineReady[engineType]) {
-      await this.waitWithTimeout(this.ensureEngine(engineType), ENGINE_WAIT_MS);
+      await this.waitWithTimeout(this.ensureEngine(engineType), waitMs);
     }
     return this.engineReady[engineType];
   }
@@ -660,6 +694,104 @@ class AnalysisWorker {
   }
 
   /**
+   * 디스크 이미지 탐색 (ice_disk.wasm)
+   * 엔진은 탐색기를 처음 열 때 받아 오고, 열린 이미지는 Go 쪽 세션으로 보관됨
+   * (워커가 재시작되면 세션이 사라지므로 DISK_SESSION_LOST를 받은 화면이 이미지를 다시 엶)
+   */
+  private async disk(data: AnalysisWorkerRequest): Promise<void> {
+    const {
+      type,
+      id,
+      file,
+      files,
+      session,
+      partition,
+      diskPath,
+      offset,
+      length,
+    } = data;
+    const fail = (errorCode: string) =>
+      self.postMessage({ id, status: 'ERROR', taskType: type, errorCode });
+    const ok = (result: unknown, transfer: Transferable[] = []) =>
+      self.postMessage(
+        { id, status: 'SUCCESS', taskType: type, data: result },
+        transfer
+      );
+    // Go가 돌려준 { success, data, error } (실패 이유는 개발 중에만 콘솔에)
+    // 세션이 없다는 오류면 화면이 이미지를 다시 열도록 따로 알림
+    let lost = false;
+    const unwrap = <T>(res: WasmResponse<T> | undefined): T | undefined => {
+      if (res?.success) return res.data;
+      lost = res?.error === DISK_NO_SESSION;
+      console.warn(`[Worker] ${type} failed:`, res?.error);
+      return undefined;
+    };
+    const failRead = (errorCode: string) =>
+      fail(lost ? 'DISK_SESSION_LOST' : errorCode);
+
+    if (type === 'DISK_OPEN') {
+      if (!this.engineReady.disk) {
+        // 배포 뒤 오래 열려 있던 페이지라 엔진 파일 이름이 바뀌었으면 새로고침 안내 (다른 엔진과 같게)
+        let notFound = false;
+        await this.waitWithTimeout(
+          this.ensureEngine('disk').catch((error) => {
+            notFound = this.isNotFound(error);
+            throw error;
+          }),
+          DISK_ENGINE_WAIT_MS
+        );
+        if (!this.engineReady.disk)
+          return fail(notFound ? 'APP_UPDATED' : 'DISK_ENGINE_FAILED');
+      }
+      let missing = false;
+      const res = self.diskOpenFunc!(files?.length ? files : file!);
+      if (!res?.success) missing = res?.error === DISK_EWF_MISSING;
+      const json = unwrap(res);
+      if (!json)
+        return fail(missing ? 'DISK_EWF_SEGMENTS' : 'DISK_OPEN_FAILED');
+      const { id: sessionId, ...info } = JSON.parse(json);
+      return ok({ session: sessionId, ...info } satisfies DiskImageInfo);
+    }
+    // 닫기는 늘 성공 (워커가 다시 시작돼 세션이 이미 없어도 알림을 띄우지 않게)
+    if (type === 'DISK_CLOSE') {
+      if (this.engineReady.disk) self.diskCloseFunc!(session!);
+      return ok(undefined);
+    }
+    if (!this.engineReady.disk) return fail('DISK_SESSION_LOST');
+
+    switch (type) {
+      case 'DISK_LIST': {
+        const json = unwrap(
+          self.diskListFunc!(session!, partition!, diskPath ?? '/')
+        );
+        if (json === undefined) return failRead('DISK_LIST_FAILED');
+        return ok(JSON.parse(json) as DiskEntry[]);
+      }
+      case 'DISK_EXTENTS': {
+        const json = unwrap(
+          self.diskExtentsFunc!(session!, partition!, diskPath ?? '/')
+        );
+        if (json === undefined) return failRead('DISK_READ_FAILED');
+        return ok(JSON.parse(json));
+      }
+      case 'DISK_READ': {
+        const bytes = unwrap(
+          self.diskReadFunc!(
+            session!,
+            partition!,
+            diskPath!,
+            offset ?? 0,
+            length ?? 0
+          )
+        );
+        if (!bytes) return failRead('DISK_READ_FAILED');
+        // 큰 조각은 복사하지 않고 넘김
+        return ok(bytes, [bytes.buffer]);
+      }
+    }
+  }
+
+  /**
    * 메시지 핸들러
    */
   async handle(data: AnalysisWorkerRequest): Promise<void> {
@@ -691,6 +823,14 @@ class AnalysisWorker {
           await this.processAnalysis(id, file, options);
         }
         break;
+
+      case 'DISK_OPEN':
+      case 'DISK_LIST':
+      case 'DISK_EXTENTS':
+      case 'DISK_READ':
+      case 'DISK_CLOSE':
+        await this.disk(data);
+        break;
     }
   }
 }
@@ -718,7 +858,8 @@ self.addEventListener('message', (e: MessageEvent<AnalysisWorkerRequest>) => {
 });
 
 // 워커 생성 직후 자동으로 Core WASM 초기화
-analysisWorker.ensureCore();
-
-// 현재 버전에 없는 구버전 WASM 캐시 정리 (백그라운드)
-cleanupOldWasmCache();
+// (디스크 탐색 전용 워커는 disk 엔진만 쓰므로 core를 받지 않음, 캐시 정리도 분석 워커에서만)
+if (self.name !== DISK_WORKER_NAME) {
+  analysisWorker.ensureCore();
+  cleanupOldWasmCache();
+}

@@ -1,11 +1,11 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last Updated: November 18, 2026",
+  "lastUpdated": "Last Updated: December 1, 2026",
   "sections": [
     {
       "id": "overview",
       "title": "1. Overview",
-      "content": "ICE Forensic provides web-based Hex Viewer and EXIF analysis tools, prioritizing user privacy and data security. This Privacy Policy explains what information we collect, how it is used, and how it is protected when you use our services."
+      "content": "ICE Forensic provides a web-based Hex Viewer and file analysis tools (EXIF, PNG and PE analysis, disk image browsing, and more), prioritizing user privacy and data security. This Privacy Policy explains what information we collect, how it is used, and how it is protected when you use our services."
     },
     {
       "id": "collection",
@@ -25,22 +25,22 @@
           "subList": [
             {
               "bold": "IP Address:",
-              "text": " When you explicitly use the 'Check My IP' feature (by clicking the button), your real-time IP address is transmitted to the external API service ipinfo.io to retrieve the relevant information."
+              "text": " When you use the 'Show My IP' menu, your real-time IP address is transmitted to the external API service ipinfo.io to retrieve the relevant information."
             },
             {
               "bold": "Location Data (Latitude/Longitude):",
-              "text": " When you request location information from a photo, the coordinate data is transmitted to Nominatim (OpenStreetMap) and Leaflet linked servers for map visualization and address conversion (Reverse Geocoding). This feature can be disabled at any time through the 'Allow Location Search' option in the service settings."
+              "text": " When you open a photo that contains location (GPS) data, its coordinates are transmitted to Nominatim (OpenStreetMap) for map display and address conversion (Reverse Geocoding), and the surrounding map area is requested from the OpenStreetMap tile servers (tile.openstreetmap.org) to load the map images. The same applies to photos opened from inside a disk image. This feature is on by default; turning off the 'Allow Location Data Transmission (for map services)' option in the settings stops coordinates from being sent."
             },
             {
               "bold": "Analysis Results When You Connect an AI Agent:",
-              "text": " If you connect an AI agent to your own browser (e.g., Claude Code with Chrome DevTools MCP, or an AI browser extension) and let it use ICE's analysis tools (WebMCP), the analysis results the agent requests (hex data, metadata, extracted strings, hashes, etc.) are passed to the agent you chose and its AI service provider. This does not happen unless you connect an agent, and the data passed is governed by the privacy policies of that agent and AI service provider."
+              "text": " If you connect an AI agent to your own browser (e.g., Claude Code with Chrome DevTools MCP, or an AI browser extension) and let it use ICE's analysis tools (WebMCP), the analysis results the agent requests (hex data, metadata, extracted strings, hashes, names of open files, file and folder listings inside disk images (names, paths, sizes, timestamps), E01 acquisition details such as case number and examiner, etc.) are passed to the agent you chose and its AI service provider. This does not happen unless you connect an agent, and the data passed is governed by the privacy policies of that agent and AI service provider."
             }
           ]
         }
       ],
       "important": {
         "prefix": "※ Information We DO NOT Collect or Transmit:",
-        "text": " The original contents, filenames, unrequested metadata of the files you load into the browser for analysis, and personally identifiable information (PII) such as your name or email, are NEVER collected or transmitted to our servers."
+        "text": " The original contents, filenames and metadata of the files you load into the browser for analysis (including disk images and the files inside them), and personally identifiable information (PII) such as your name or email, are NEVER collected by us or transmitted to our servers. (Information passed to external services through features you turn on or connect, such as location data and AI agents above, is limited to what is described above.)"
       }
     },
     {
@@ -60,19 +60,19 @@
       "list": [
         {
           "bold": "100% Local Browser Processing:",
-          "text": " File data (Hex, EXIF, etc.) analysis is executed entirely and exclusively within your device's browser using WebAssembly (Wasm) and browser APIs. Under no circumstances are the original files transmitted or shared externally."
+          "text": " File analysis (Hex, EXIF, PE, etc.) and disk image (dd, E01) browsing run entirely within your device's browser using WebAssembly (Wasm) and browser APIs. The analysis engines (Wasm files) are only downloaded from this site and run locally; your files are never uploaded to us or to any external server (if you connect an AI agent, only the analysis results it requests are passed to it, as described in Section 2). The contents of the files and disk images you open are not stored on your device and are gone when you close the tab or page."
         },
         {
-          "bold": "External API Calls by Explicit Consent:",
-          "text": " Features like IP lookup and location (address) conversion operate only when you explicitly request them (e.g., by clicking a button). We do not arbitrarily transmit your location or IP information in the background without your action."
+          "bold": "Scope of External Service Calls:",
+          "text": " IP lookup runs only when you use its menu, and the location (map and address) feature runs only when you open a photo with location data and it is allowed in the settings. Otherwise we never transmit your location or IP information in the background."
         },
         {
           "bold": "AI Agent Integration (Optional):",
-          "text": " ICE only provides analysis tools in your browser for AI agents to use (they never modify your files; at most they move the position shown in the hex viewer); we never send your data to any AI service ourselves. Analysis runs on your device, and only the results requested by the agent you connected are passed to that agent. Whole original files are never sent automatically, and nothing is passed if you do not connect an agent."
+          "text": " ICE only provides analysis tools in your browser for AI agents to use; we never send your data to any AI service ourselves. These tools never modify your files and can only change what is displayed (moving the position shown in the hex viewer, adding an open disk image to the explorer, opening a file inside an image as a tab). Analysis runs on your device, and only the results requested by the agent you connected are passed to that agent. Whole original files are never sent automatically, and nothing is passed if you do not connect an agent."
         },
         {
           "bold": "Third-Party Protection Policies:",
-          "text": " Temporary data (IP, coordinates, etc.) transmitted externally (to ipinfo.io, OpenStreetMap, etc.) to perform these functions is subject to the privacy policies of the respective service providers. We do not separately store, process, or combine this data with other data."
+          "text": " Temporary data (IP, coordinates, etc.) transmitted to external services (ipinfo.io, OpenStreetMap's Nominatim and tile servers, etc.) to perform these functions is subject to the privacy policies of the respective service providers. We do not separately store, process, or combine this data with other data."
         },
         {
           "bold": "Anonymized Statistics Collection:",
@@ -87,12 +87,16 @@
     },
     {
       "id": "cookies",
-      "title": "6. Use of Cookies and Local Storage",
-      "content": "ICE Forensic uses cookies and local storage to provide a customized environment and improve service quality.",
+      "title": "6. Use of Cookies and Browser Storage",
+      "content": "ICE Forensic uses cookies and browser storage (local storage and cache storage) to provide a customized environment and improve service quality.",
       "list": [
         {
           "bold": "Local Storage:",
-          "text": " Used to save your browser preferences (e.g., dark mode, UI layout settings). This data is stored locally on your device and is not transmitted to our servers."
+          "text": " Used to keep your preferences (e.g., dark mode, language, analysis options) and screen layout (e.g., the height of the explorer and file list panels). This data is stored locally on your device and is not transmitted to our servers."
+        },
+        {
+          "bold": "Cache Storage:",
+          "text": " Stores the analysis engines (Wasm files) in your browser so they load faster on your next visit. Your files and analysis results are not stored."
         },
         {
           "bold": "Cookies:",
@@ -101,7 +105,7 @@
       ],
       "footer": {
         "bold": "Opting Out:",
-        "text": " You can configure your web browser to block cookies or manually clear your local storage data. However, doing so may reset your environment preferences or limit the availability of certain convenience features."
+        "text": " You can configure your web browser to block cookies or manually clear your local storage and cache data. However, doing so may reset your preferences or limit certain convenience features, for example by requiring the analysis engines to be downloaded again."
       }
     },
     {

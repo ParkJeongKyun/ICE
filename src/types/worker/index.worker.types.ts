@@ -7,6 +7,9 @@ import type {
   SearchResult,
   AnalysisResult,
   AnalysisWorkerRequest,
+  DiskEntry,
+  DiskFileExtents,
+  DiskImageInfo,
   EngineType,
 } from './analysis.worker.types';
 
@@ -51,6 +54,33 @@ export type TaskMap = {
   };
   LOAD_ENGINE: {
     req: { engineType: EngineType; path: string };
+    res: void;
+  };
+  // 디스크 이미지 탐색
+  DISK_OPEN: {
+    req: { file: File; files?: File[] };
+    res: DiskImageInfo;
+  };
+  DISK_LIST: {
+    req: { session: number; partition: number; diskPath: string };
+    res: DiskEntry[];
+  };
+  DISK_EXTENTS: {
+    req: { session: number; partition: number; diskPath: string };
+    res: DiskFileExtents;
+  };
+  DISK_READ: {
+    req: {
+      session: number;
+      partition: number;
+      diskPath: string;
+      offset: number;
+      length: number;
+    };
+    res: Uint8Array;
+  };
+  DISK_CLOSE: {
+    req: { session: number };
     res: void;
   };
 };
