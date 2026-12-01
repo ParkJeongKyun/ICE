@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslations } from 'next-intl';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
@@ -65,6 +65,19 @@ const DiskBreadcrumb: React.FC = () => {
   const partitionName = usePartitionName();
   const source = activeData?.diskSource;
 
+  // 경로가 넘치면 끝(지금 파일)이 보이게 (앞의 이미지·파티션 이름이 가려짐)
+  const barRef = useRef<HTMLElement>(null);
+  const path = source?.entry.path;
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || !path) return;
+    const toEnd = () => (bar.scrollLeft = bar.scrollWidth);
+    toEnd();
+    const observer = new ResizeObserver(toEnd);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [path]);
+
   // 디스크 이미지처럼 보이는지 (앞 1KB만 확인)
   const file = activeData?.file;
   const [isDiskImage, setIsDiskImage] = useState(false);
@@ -115,7 +128,7 @@ const DiskBreadcrumb: React.FC = () => {
   );
 
   return (
-    <Bar aria-label={source.entry.path}>
+    <Bar ref={barRef} aria-label={source.entry.path}>
       {crumbs.map((c, i) => (
         <React.Fragment key={i}>
           {i > 0 && <span aria-hidden>›</span>}

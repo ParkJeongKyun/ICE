@@ -47,6 +47,14 @@ const source = {
 };
 
 beforeEach(() => {
+  // jsdom에는 없음 (경로 줄이 넘칠 때 끝으로 스크롤하는 데 씀)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
   state.autoAdd = true;
   state.handled = false;
   state.inExplorer = false;

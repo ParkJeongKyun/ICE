@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 
 export {
   IconBox,
@@ -13,6 +14,8 @@ export const HEAD_HEIGHT = 27;
 /** 이름 · 크기 · 수정 · 만든 · 접근 · 번호 · (단추) */
 const COLUMNS = 'minmax(160px, 3fr) 76px 132px 132px 132px 64px 24px';
 const NARROW_COLUMNS = 'minmax(120px, 1fr) 70px 132px 24px';
+/** 아주 좁으면 이름 · 크기만 (수정 시각은 파일을 열면 파일 정보에) */
+const TINY_COLUMNS = 'minmax(100px, 1fr) 64px 24px';
 
 export const ListContainer = styled.section`
   /* 열 수는 화면 폭이 아니라 이 창의 폭으로 정함 (옆 칸을 열면 좁아짐) */
@@ -23,6 +26,10 @@ export const ListContainer = styled.section`
   flex-shrink: 1;
   min-height: 0;
   max-height: 60%;
+  /* 휴대폰은 화면이 작아 헥스 뷰어 자리를 더 남김 */
+  @media (max-width: ${BREAKPOINTS.mobile}) {
+    max-height: 45%;
+  }
   /* 붙어 있는 열 머리 줄이 옆 칸 크기 조절 막대를 덮지 않게 이 안에서만 쌓음 */
   isolation: isolate;
   border-bottom: 1px solid var(--main-line-color);
@@ -116,6 +123,13 @@ const columns = `
   @container (max-width: 760px) {
     grid-template-columns: ${NARROW_COLUMNS};
     & > [data-wide] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 400px) {
+    grid-template-columns: ${TINY_COLUMNS};
+    & > [data-mid] {
       display: none;
     }
   }

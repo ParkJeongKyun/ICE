@@ -428,6 +428,34 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect.poll(() => height(list)).toBeGreaterThan(listBefore + 60);
   });
 
+  test('양쪽 칸 사이가 좁으면 파일 목록은 이름·크기만, 긴 경로는 끝(지금 폴더)이 보임', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/ko');
+    await openFile(page, FIXTURES.disk);
+    await node(page, 'ICETEST · FAT12').click({ timeout: 60_000 });
+    await node(page, 'MANY').click();
+    const list = page.getByRole('grid', { name: t.fileList });
+    await expect(
+      list.getByRole('columnheader', { name: t.size })
+    ).toBeVisible();
+    // 잘린 날짜 대신 열을 숨김
+    await expect(
+      list.getByRole('columnheader', { name: t.modified })
+    ).toBeHidden();
+    // 경로가 넘치면 끝으로 스크롤되어 있음 (MANY가 보임)
+    const atEnd = () =>
+      page.evaluate(() => {
+        const nav = document.querySelector('section nav')!;
+        return (
+          nav.scrollWidth > nav.clientWidth &&
+          nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 1
+        );
+      });
+    await expect.poll(atEnd).toBe(true);
+  });
+
   test('나뉜 E01: E01 다음에 E02를 열면 같은 이미지에 자동으로 붙음', async ({
     page,
   }) => {

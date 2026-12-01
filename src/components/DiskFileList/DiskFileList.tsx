@@ -100,6 +100,7 @@ const DiskFileList: React.FC = () => {
     DEFAULT_HEIGHT
   );
   const gridRef = useRef<HTMLDivElement>(null);
+  const crumbsRef = useRef<HTMLElement>(null);
 
   const key = selected && placeKey(selected);
   const entries = key ? folders[key] : undefined;
@@ -136,6 +137,17 @@ const DiskFileList: React.FC = () => {
       return sort.desc ? -order : order;
     });
   }, [entries, sort]);
+
+  // 경로가 넘치면 끝(지금 폴더)이 보이게 (앞의 이미지·파티션 이름이 가려짐)
+  useEffect(() => {
+    const crumbs = crumbsRef.current;
+    if (!visible || !crumbs) return;
+    const toEnd = () => (crumbs.scrollLeft = crumbs.scrollWidth);
+    toEnd();
+    const observer = new ResizeObserver(toEnd);
+    observer.observe(crumbs);
+    return () => observer.disconnect();
+  }, [key, visible]);
 
   // 다른 폴더로 가거나 정렬을 바꾸면 맨 위로 (같은 번호의 다른 항목이 골라져 있지 않게)
   useEffect(() => {
@@ -230,11 +242,14 @@ const DiskFileList: React.FC = () => {
     key: SortKey;
     label: string;
     right?: boolean;
+    /** 넓을 때만 보이는 열 */
     wide?: boolean;
+    /** 아주 좁으면 숨기는 열 */
+    mid?: boolean;
   }[] = [
     { key: 'name', label: t('name') },
     { key: 'size', label: t('size'), right: true },
-    { key: 'modified', label: t('modified') },
+    { key: 'modified', label: t('modified'), mid: true },
     { key: 'created', label: t('created'), wide: true },
     { key: 'accessed', label: t('accessed'), wide: true },
     { key: 'id', label: hasIds ? t('mftId') : '', right: true, wide: true },
@@ -259,7 +274,7 @@ const DiskFileList: React.FC = () => {
         >
           <UpIcon />
         </HeaderBtn>
-        <Crumbs aria-label={selected.path}>
+        <Crumbs ref={crumbsRef} aria-label={selected.path}>
           {crumbs.map((c, i) => (
             <React.Fragment key={i}>
               {i > 0 && <span aria-hidden>›</span>}
@@ -309,6 +324,7 @@ const DiskFileList: React.FC = () => {
               role="columnheader"
               $right={c.right}
               data-wide={c.wide || undefined}
+              data-mid={c.mid || undefined}
               disabled={!c.label}
               aria-sort={
                 sort.key === c.key
@@ -376,7 +392,7 @@ const DiskFileList: React.FC = () => {
                     <Cell role="gridcell" $right $muted>
                       {e.dir ? '' : formatBytes(e.size)}
                     </Cell>
-                    <Cell role="gridcell" $muted>
+                    <Cell role="gridcell" $muted data-mid>
                       {date(e.modified)}
                     </Cell>
                     <Cell role="gridcell" $muted data-wide>
