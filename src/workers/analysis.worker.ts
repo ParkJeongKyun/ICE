@@ -9,6 +9,7 @@ import {
   WasmSearchFunction,
   WasmTextChunkFunction,
 } from '@/types/worker/analysis.worker.types';
+import type { AnalysisStatus } from '@/types';
 import { createStats, calculateProgressInterval } from './utils';
 import {
   cleanupOldWasmCache,
@@ -501,14 +502,22 @@ class AnalysisWorker {
 
       // 활성화된 엔진이 아직 로딩 중이라 분석을 건너뛴 경우
       let engineNotReady = false;
+      // 분석을 어떻게 했는지 (건너뛰었다면 그 이유, 화면 정보 패널에 보임)
+      let analysis: AnalysisStatus = 'unsupported';
 
       // 분석 기능 자체가 꺼져있으면 기본 정보만 반환
-      if (options?.enabled !== false) {
+      if (options?.enabled === false) {
+        analysis = 'off';
+      } else {
         switch (category) {
           case FILE_CATEGORY.IMAGE:
-            if (options?.image?.enabled === false) break;
+            if (options?.image?.enabled === false) {
+              analysis = 'engineOff';
+              break;
+            }
             if (!(await this.prepareEngine('image'))) {
               engineNotReady = true;
+              analysis = 'loading';
               break;
             }
             analysisResult = {
@@ -516,12 +525,17 @@ class AnalysisWorker {
               ...this.analyzeImage(file, mimeType, extension, options),
             };
             engines.image = true;
+            analysis = 'done';
             break;
 
           case FILE_CATEGORY.PE:
-            if (options?.pe === false) break;
+            if (options?.pe === false) {
+              analysis = 'engineOff';
+              break;
+            }
             if (!(await this.prepareEngine('pe'))) {
               engineNotReady = true;
+              analysis = 'loading';
               break;
             }
             analysisResult = {
@@ -529,6 +543,7 @@ class AnalysisWorker {
               ...this.analyzePe(file, mimeType, extension),
             };
             engines.pe = true;
+            analysis = 'done';
             break;
 
           default:
@@ -556,6 +571,7 @@ class AnalysisWorker {
           ...analysisResult,
           engines,
           engineNotReady,
+          analysis,
         },
       });
     } catch (error: any) {

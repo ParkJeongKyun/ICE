@@ -4,7 +4,7 @@
  */
 
 import { WorkerStats } from './index.worker.types';
-import { ExifInfo, TextChunkInfo, PeInfo } from '@/types';
+import { AnalysisStatus, ExifInfo, TextChunkInfo, PeInfo } from '@/types';
 
 // ============================================================================
 // Request
@@ -71,6 +71,8 @@ export interface AnalysisResult {
     };
     // 활성화된 엔진이 아직 로딩 중이라 해당 분석을 건너뛰었는지 여부
     engineNotReady?: boolean;
+    // 분석을 어떻게 했는지 (건너뛰었다면 그 이유)
+    analysis: AnalysisStatus;
   };
   stats?: WorkerStats; // optional로 변경 (ExecuteResponse와 일치)
 }

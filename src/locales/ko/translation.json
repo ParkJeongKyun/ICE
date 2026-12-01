@@ -228,7 +228,14 @@
     "mimeTypeMessage": "파일 내용 기반 MIME 타입",
     "appropriateExtension": "적절한 확장자",
     "appropriateExtensionMessage": "시그니처/푸터 기반 확장자",
-    "analyzers": "사용된 분석엔진"
+    "analyzers": "사용된 분석엔진",
+    "analysis": "분석",
+    "analysisDone": "완료",
+    "analysisEmpty": "찾은 정보 없음",
+    "analysisUnsupported": "분석 대상 아님 (이미지, EXE/DLL)",
+    "analysisOff": "설정에서 꺼져 있음",
+    "analysisEngineOff": "이 형식의 분석이 설정에서 꺼져 있음",
+    "analysisLoading": "엔진 준비 중이라 건너뜀"
   },
   "exifThumbnail": {
     "title": "썸네일"

@@ -2,3 +2,8 @@
 nextjs-portal {
   display: none !important;
 }
+
+/* 알림 (분석이 1초 넘게 걸릴 때만 뜨는 등 실행 환경에 따라 달라짐) */
+[data-toasts] {
+  visibility: hidden !important;
+}

@@ -28,7 +28,7 @@ const MessageModal: React.FC = () => {
   if (currentMessages.length === 0) return null;
 
   return (
-    <MessageModalContainer>
+    <MessageModalContainer data-toasts>
       {currentMessages.map((message) => {
         const Icon = MESSAGE_TYPE_ICONS[message.type];
         const { stats } = message;

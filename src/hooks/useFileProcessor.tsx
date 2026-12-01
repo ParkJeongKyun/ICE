@@ -6,6 +6,9 @@ import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import eventBus from '@/types/eventBus';
 import HexViewer from '@/components/HexViewer/HexViewer';
 
+/** 이보다 오래 걸린 분석만 완료 알림을 띄움 */
+const SLOW_ANALYSIS_MS = 1000;
+
 /**
  * 파일 분석 및 탭 생성을 담당하는 재사용 가능한 훅
  * 파일을 받아서 EXIF 분석하고 새로운 탭을 생성합니다.
@@ -63,22 +66,25 @@ export const useFileProcessor = () => {
             textChunkData: result.data.textChunkData,
             peData: result.data.peData,
             engines: result.data.engines,
+            analysis: result.data.analysis,
           },
         }));
 
-        // 새 탭을 활성화하고 성공 토스트 띄우기
+        // 새 탭을 활성화 (탭이 열리는 것 자체가 결과라 따로 알리지 않음)
+        // 분석 상태(완료, 찾은 정보 없음, 분석 대상 아님, 꺼짐)는 파일 정보 패널에 보임
         setActiveKey(newActiveKey);
 
-        // 분석이 수행되었는지 여부 판단
-        const isAnalysisPerformed =
+        // 찾은 정보가 있고 오래 걸렸을 때만 완료 알림 (기다린 사람에게만)
+        const found =
           !!result.data.exifInfo ||
           !!result.data.textChunkData ||
           !!result.data.peData;
-
-        eventBus.emit('toast', {
-          code: isAnalysisPerformed ? 'ANALYSIS_SUCCESS' : 'TAB_CREATED',
-          stats: result.stats,
-        });
+        if (found && (result.stats?.durationMs ?? 0) >= SLOW_ANALYSIS_MS) {
+          eventBus.emit('toast', {
+            code: 'ANALYSIS_SUCCESS',
+            stats: result.stats,
+          });
+        }
 
         // 엔진이 아직 로딩 중이라 분석이 생략된 경우 안내
         if (result.data.engineNotReady) {

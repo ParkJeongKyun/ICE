@@ -23,6 +23,19 @@ const FileInfoCollapse: React.FC = () => {
   const fileInfo = activeData?.fileInfo;
   const engines = activeData?.engines;
 
+  // 분석 상태: 완료면 찾은 정보가 있는지까지 (탭을 열 때 알림 대신 여기에 보임)
+  const found =
+    !!activeData?.exifInfo ||
+    !!activeData?.textChunkData ||
+    !!activeData?.peData;
+  const analysisKey = {
+    done: found ? 'analysisDone' : 'analysisEmpty',
+    unsupported: 'analysisUnsupported',
+    off: 'analysisOff',
+    engineOff: 'analysisEngineOff',
+    loading: 'analysisLoading',
+  }[activeData?.analysis ?? 'done'];
+
   const analyzers = [
     { key: 'Core', active: !!engines?.core },
     { key: 'Image', active: !!engines?.image },
@@ -89,6 +102,12 @@ const FileInfoCollapse: React.FC = () => {
                 </AnalyzerBadgeContainer>
               </CellBodyDiv>
             </ContentDiv>
+            {activeData?.analysis && (
+              <ContentDiv>
+                <CellHeaderDiv>{t('fileInfo.analysis')}</CellHeaderDiv>
+                <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
+              </ContentDiv>
+            )}
           </>
         ) : (
           <NoDataMessage>{t('common.noData')}</NoDataMessage>

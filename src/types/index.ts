@@ -185,6 +185,21 @@ export interface AnalysisEngines {
   pe: boolean;
 }
 
+/**
+ * 파일을 열 때 분석을 어떻게 했는지
+ * - done: 엔진이 분석함 (찾은 정보가 없을 수도 있음)
+ * - unsupported: 분석하는 형식이 아님 (이미지, PE만 분석)
+ * - off: 설정에서 분석 전체를 꺼 둠
+ * - engineOff: 설정에서 이 형식의 엔진을 꺼 둠
+ * - loading: 엔진이 아직 로딩 중이라 건너뜀
+ */
+export type AnalysisStatus =
+  | 'done'
+  | 'unsupported'
+  | 'off'
+  | 'engineOff'
+  | 'loading';
+
 export interface TabData {
   [key: TabKey]: {
     window: TabWindow;
@@ -194,5 +209,6 @@ export interface TabData {
     textChunkData?: TextChunkInfo;
     peData?: PeInfo;
     engines?: AnalysisEngines;
+    analysis?: AnalysisStatus;
   };
 }

@@ -228,7 +228,14 @@
     "mimeTypeMessage": "MIME type based on file content",
     "appropriateExtension": "Appropriate Extension",
     "appropriateExtensionMessage": "Extension based on signature/footer",
-    "analyzers": "Used Analysis Engines"
+    "analyzers": "Used Analysis Engines",
+    "analysis": "Analysis",
+    "analysisDone": "Done",
+    "analysisEmpty": "Nothing found",
+    "analysisUnsupported": "Not an analyzed type (images, EXE/DLL)",
+    "analysisOff": "Turned off in settings",
+    "analysisEngineOff": "Turned off in settings for this type",
+    "analysisLoading": "Skipped while the engine was loading"
   },
   "exifThumbnail": {
     "title": "Thumbnail"

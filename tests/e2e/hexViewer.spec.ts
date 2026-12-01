@@ -10,7 +10,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { getLayoutConfig } from '../../src/components/HexViewer/hexViewerConstants';
 import ko from '../../src/locales/ko/translation.json';
 import { openFile, patternFile, selectedOffset } from './helpers';
-import messages from '../../src/locales/ko/messages/messages.json';
 
 const FILE_SIZE = 64 * 1024 * 1024;
 const BYTES_PER_ROW = 16;
@@ -147,11 +146,6 @@ test('파일 끝부분 화면 @visual', async ({ page }, testInfo) => {
   );
   await jumpTo(page, FILE_SIZE - 16);
   await expect.poll(() => inspectedUInt32(page)).toBe(FILE_SIZE - 16);
-
-  // 처리 속도 등 매번 달라지는 탭 생성 토스트가 사라진 뒤
-  await expect(
-    page.getByText(messages.TAB_CREATED.title).filter({ visible: true })
-  ).toHaveCount(0, { timeout: 15_000 });
 
   await expect(page.getByTestId('hex-viewer')).toHaveScreenshot('hex-end.png');
 });
