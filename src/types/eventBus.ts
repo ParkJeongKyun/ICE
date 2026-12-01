@@ -15,6 +15,8 @@ export type HexSelectionPreviewEvent = {
 
 export type Events = {
   toast: ToastEvent;
+  // 떠 있는 이 코드의 알림을 닫음 (알림 내역에는 남김), 알린 상황이 이미 풀렸을 때
+  toastDismiss: { code: string };
   hashProgress: WorkerStats | null; // 해시 전용 채널 (null: 비움)
   analysisProgress: WorkerStats | null; // 검색 전용 채널 (null: 비움)
   hexSelectionPreview: HexSelectionPreviewEvent;

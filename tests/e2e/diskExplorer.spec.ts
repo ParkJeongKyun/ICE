@@ -368,12 +368,19 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(
       tree(page).getByRole('button', { name: t.addSegments })
     ).toBeVisible({ timeout: 60_000 });
+    // E01만으로는 열 수 없다는 알림
+    const missing = page
+      .getByText(messages.DISK_EWF_SEGMENTS.title)
+      .filter({ visible: true });
+    await expect(missing).toBeVisible();
     await openFile(page, FIXTURES.splitE02);
     await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
       timeout: 60_000,
     });
     // 이미지는 하나 (E02가 따로 들어가지 않음)
     await expect(tree(page).getByRole('treeitem', { level: 1 })).toHaveCount(1);
+    // 다 모여 열렸으면 '파일이 더 필요함' 알림은 닫힘 (10초 동안 남아 있지 않음)
+    await expect(missing).toHaveCount(0, { timeout: 3_000 });
   });
 
   test('디스크 이미지가 아닌 파일에는 추가 단추가 없음', async ({ page }) => {

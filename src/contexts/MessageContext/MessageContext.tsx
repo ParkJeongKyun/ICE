@@ -59,6 +59,9 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [currentMessages, setCurrentMessages] = useState<MessageItem[]>([]);
   const [messageHistory, setMessageHistory] = useState<MessageItem[]>([]);
+  // 닫기 이벤트가 지금 떠 있는 알림을 찾도록
+  const currentRef = useRef(currentMessages);
+  currentRef.current = currentMessages;
   const timeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
   const t = useTranslations();
   const { config } = useConfig();
@@ -164,6 +167,16 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({
     eventBus.on('toast', handler);
     return () => eventBus.off('toast', handler);
   }, [showMessage]);
+
+  // 알린 상황이 풀리면 떠 있는 알림을 닫음 (예: 나뉜 E01의 나머지 파일을 받아 열림)
+  useEffect(() => {
+    const dismiss = ({ code }: { code: string }) =>
+      currentRef.current
+        .filter((msg) => msg.code === code)
+        .forEach((msg) => hideMessage(msg.id));
+    eventBus.on('toastDismiss', dismiss);
+    return () => eventBus.off('toastDismiss', dismiss);
+  }, [hideMessage]);
 
   const clearHistory = useCallback(() => {
     setMessageHistory([]);

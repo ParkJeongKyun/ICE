@@ -208,6 +208,9 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             i.key === key ? { ...i, info: data, missing: false } : i
           )
         );
+        // 나머지 E01 파일을 받아 열렸으면 '파일이 더 필요함' 알림을 닫음 (다른 이미지가 아직 기다리면 그대로)
+        if (!imagesRef.current.some((i) => i.key !== key && i.missing))
+          eventBus.emit('toastDismiss', { code: 'DISK_EWF_SEGMENTS' });
         // 처음 열면 읽을 수 있는 첫 파티션의 루트를 펼침
         const root = data.partitions.find((p) => p.fs);
         if (first && root)
