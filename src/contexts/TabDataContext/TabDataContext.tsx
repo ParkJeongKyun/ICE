@@ -225,7 +225,16 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setTabOrder,
       reorderTabs,
     }),
-    [tabData, activeKey, tabOrder, getNewKey, deleteTab, reorderTabs]
+    [
+      tabData,
+      activeKey,
+      tabOrder,
+      getNewKey,
+      deleteTab,
+      reorderTabs,
+      activeData,
+      isEmpty,
+    ]
   );
 
   // === AddressCache Context ===

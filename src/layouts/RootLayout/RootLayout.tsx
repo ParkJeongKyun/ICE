@@ -211,7 +211,7 @@ const RootLayout: React.FC = () => {
               rel="noopener noreferrer"
             >
               <InfoCircleIcon width={14} height={14} />
-              Don't see your language? Let us know
+              Don&apos;t see your language? Let us know
             </a>
           </LangFeedbackHint>
 

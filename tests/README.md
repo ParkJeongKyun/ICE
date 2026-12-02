@@ -34,6 +34,7 @@
 - `analysis.spec.ts`: 파일 분석(EXIF, PNG 텍스트), 엔진 로딩/캐시, 페이지 이탈 확인
 - `hexViewer.spec.ts`: 가상 스크롤 (오프셋 이동, 휠, 스크롤바 드래그, 64MB 파일), 탭 전환 시 스크롤·선택 위치 복원
 - `tools.spec.ts`: 검색(Hex/ASCII), 해시 계산 (Node에서 계산한 값과 비교)
+- `dataInspector.spec.ts`: 데이터 검사 패널이 설정 변경(날짜 형식)을 선택을 다시 하지 않아도 바로 반영하는지
 - `pages.spec.ts`: 주요 페이지가 콘솔 오류 없이 열리는지
 - `webmcp.spec.ts`: AI 에이전트용 WebMCP 도구를 에이전트처럼 직접 호출해 결과 확인 (Chromium에서 WebMCP를 켜고 실행)
 - `diskExplorer.spec.ts`: 디스크 이미지 탐색기. 자동 추가, 폴더·파일 열기, 지운 파일, 나뉜 E01, 이미지 두 개, 좁은 화면, 높이 조절

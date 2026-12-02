@@ -260,6 +260,7 @@ const TabWindow: React.FC = () => {
     handleTabClick,
     handleTabClose,
     isProcessing,
+    t,
   ]);
 
   // 활성화된 탭에 포커스 적용

@@ -26,6 +26,10 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # React 훅 의존성 등 (.eslintrc.json: Next.js 기본 규칙)
+      - name: Lint
+        run: npm run lint
+
       - name: Unit tests
         run: npm test
 

@@ -11,6 +11,16 @@ import {
 } from '@/components/HexViewer/hexViewerConstants';
 import type { LayoutConfig } from '@/components/HexViewer/hexViewerConstants';
 
+/** 아직 선택이 없는 탭의 선택 (그릴 때마다 새로 만들지 않게 하나만 둠: 콜백이 매번 다시 만들어지지 않도록) */
+const EMPTY_SELECTION: SelectionState = {
+  cursor: null,
+  start: null,
+  end: null,
+  isDragging: false,
+  dragStart: null,
+  selectedBytes: undefined,
+};
+
 interface ContextMenuState {
   x: number;
   y: number;
@@ -54,14 +64,7 @@ export const useHexViewerSelection = ({
   const previewRafRef = useRef<number | null>(null);
 
   // Get current state from context
-  const selection = selectionStates[activeKey] || {
-    cursor: null,
-    start: null,
-    end: null,
-    isDragging: false,
-    dragStart: null,
-    selectedBytes: undefined,
-  };
+  const selection = selectionStates[activeKey] || EMPTY_SELECTION;
 
   // --- State Updater (Optimized) ---
   const updateSelectionState = useCallback(
@@ -116,7 +119,17 @@ export const useHexViewerSelection = ({
 
       return null;
     },
-    [fileSize, rowCount, firstRowRef, layoutConfig]
+    [
+      fileSize,
+      rowCount,
+      firstRowRef,
+      bytesPerRow,
+      rowHeight,
+      HEX_START_X,
+      hexByteWidth,
+      ASCII_START_X,
+      asciiCharWidth,
+    ]
   );
 
   // --- Effect: Read Selected Bytes ---
@@ -424,7 +437,8 @@ export const useHexViewerSelection = ({
         });
       }
     },
-    [fileSize, selection, updateSelectionState]
+    // 한 줄 바이트 수는 창 폭에 따라 바뀜
+    [fileSize, selection, updateSelectionState, bytesPerRow]
   );
 
   // API Wrapper

@@ -226,20 +226,22 @@ const Searcher: React.FC = () => {
       findAllByHex,
       findAllByAsciiText,
       hexViewerRef,
+      t,
     ]
   );
 
-  const getResultsForActiveKey = () => {
+  // 돌려주는 결과는 이 함수가 만들어질 때의 상태라 방금 검색한 결과가 아닐 수 있음 (지금은 쓰는 곳 없음, 결과는 화면 상태로 보여 줌)
+  const getResultsForActiveKey = useCallback(() => {
     const result = searchResults[activeKey];
     return result && !(result instanceof Map) ? result.results : null;
-  };
+  }, [searchResults, activeKey]);
 
   const findAllByHexLocal = React.useCallback(
     async (hex: string, shouldScroll = true) => {
       await search(hex, 'hex', shouldScroll);
       return getResultsForActiveKey();
     },
-    [search, activeKey, searchResults]
+    [search, getResultsForActiveKey]
   );
 
   const findAllByAsciiTextLocal = React.useCallback(
@@ -248,7 +250,7 @@ const Searcher: React.FC = () => {
       await search(text, 'ascii', shouldScroll);
       return getResultsForActiveKey();
     },
-    [search, activeKey, searchResults]
+    [search, getResultsForActiveKey]
   );
 
   // Register into context for other components to use

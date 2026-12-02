@@ -77,7 +77,10 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
         eventBus.emit('toast', { code: 'ADDRESS_FETCH_ERROR' });
       }
     })();
-  }, [latitude, longitude, locale]);
+    // 위치 정보 전송을 다시 켜면 주소도 다시 불러옴 (빠져 있으면 지도만 나오고 주소는 빈 채로 남음)
+    // 주소 캐시는 일부러 뺌: 캐시가 바뀔 때마다 다시 돌 필요는 없고, 그때의 캐시를 보면 됨
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latitude, longitude, locale, config.analysis.locationTracking]);
 
   // 지도 초기화 및 렌더링
   useLayoutEffect(() => {

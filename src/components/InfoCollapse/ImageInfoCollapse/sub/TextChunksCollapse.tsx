@@ -33,7 +33,7 @@ const TextChunksCollapse: React.FC = () => {
         // ignore
       }
     },
-    [searcherRef, config.ui.numberBase]
+    [searcherRef]
   );
 
   // exifExamples 방식과 동일하게, 번역된 값과 원본을 툴팁으로 출력하는 함수

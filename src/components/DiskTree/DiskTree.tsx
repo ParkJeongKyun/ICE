@@ -179,6 +179,9 @@ const DiskTree: React.FC = () => {
     imageCount.current = images.length;
   }, [images]);
 
+  // 일부러 의존성 없이 그릴 때마다: 펼친 줄이 실제로 그려진 뒤에 스크롤해야 함 (pending은 ref)
+  // setShown은 '더 보기'를 늘릴 때만 부르고, 늘린 뒤에는 조건이 다시 맞지 않아 반복되지 않음
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!pending.current) return;
     const row = treeRef.current?.querySelector<HTMLElement>(

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import DocsLayout from '@/layouts/DocsLayout/DocsLayout';
 import { getMarkdownData } from '@/utils/getMarkdown';
 import { type Locale } from '@/locales/routing';
-import { SITE_URL, pageUrl } from '@/constants/site';
+import { pageUrl } from '@/constants/site';
 
 type Props = {
   params: Promise<{ locale: Locale }>;

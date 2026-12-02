@@ -44,6 +44,9 @@ import {
 import { byteToChar } from '@/utils/encoding';
 import { formatOffset } from '@/utils/formatters';
 
+/** 선택이 없을 때의 빈 바이트 (그릴 때마다 새로 만들면 값 계산이 매번 다시 돌아감) */
+const NO_BYTES = new Uint8Array();
+
 const DataInspector: React.FC = () => {
   const t = useTranslations();
   const { config } = useConfig();
@@ -52,7 +55,7 @@ const DataInspector: React.FC = () => {
   const { activeSelectionState } = useSelection();
   const [endian, setEndian] = useState<'le' | 'be'>('le');
 
-  const bytes = activeSelectionState?.selectedBytes ?? new Uint8Array();
+  const bytes = activeSelectionState?.selectedBytes ?? NO_BYTES;
   const fileSize = activeData?.file?.size ?? 0;
 
   // 상대 오프셋 이동 핸들러
@@ -301,7 +304,8 @@ const DataInspector: React.FC = () => {
       timet64,
       guid,
     };
-  }, [bytes, endian]);
+    // 날짜 형식 (설정)·언어가 바뀌어도 다시 계산 (빠져 있으면 다른 바이트를 고를 때까지 예전 형식으로 보임)
+  }, [bytes, endian, config.ui.dateFormat, t]);
 
   return (
     <Collapse

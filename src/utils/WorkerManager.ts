@@ -115,7 +115,7 @@ export class WorkerManager {
   private setupListener() {
     // 1️⃣ 메시지 수신 리스너
     this.worker.onmessage = (e: MessageEvent<StandardWorkerResponse>) => {
-      const { status, taskType, data, stats, errorCode, id } = e.data;
+      const { status, data, stats, errorCode, id } = e.data;
       const targetId = id ?? stats?.id ?? '';
 
       switch (status) {

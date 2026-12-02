@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
-import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import type { HashType } from '@/types/hash';
 import type { HashResult } from '@/types/worker/hash.worker.types';
 
