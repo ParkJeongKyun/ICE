@@ -228,8 +228,8 @@ const DOG_COLORS = ['o', 'w', 'k', 't'];
 
 const SECRET_CLICKS = 5;
 const SECRET_WINDOW = 2500;
-const SECRET_URL =
-  process.env.NODE_ENV === 'development' ? '/0x1ce/index.html' : '/0x1ce/';
+/** 숨은 게임 ICE BOARD (따로 배포: github.com/ParkJeongKyun/ICE-BOARD) */
+const SECRET_URL = 'https://board.ice-forensic.com/';
 
 function PixelDog() {
   const clicks = useRef<number[]>([]);
