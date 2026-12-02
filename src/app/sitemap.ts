@@ -5,7 +5,7 @@ export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const locales = ['en', 'ko'];
-  const routes = ['', 'about', 'docs', 'linknote', 'privacy'];
+  const routes = ['', 'about', 'docs', 'privacy'];
 
   // 1. 다국어 경로 리스트 생성 (/en, /ko, /en/about 등)
   const sitemapList: MetadataRoute.Sitemap = routes.flatMap((route) => {

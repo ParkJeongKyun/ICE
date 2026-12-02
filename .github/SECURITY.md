@@ -35,7 +35,6 @@ ICE Forensic analyzes files entirely in the browser; files are never uploaded. W
 - 조작된 파일로 스크립트를 실행시키는 문제 (XSS via crafted files)
 - 파일 내용이 외부로 전송되는 문제 (file data leaking to third parties)
 - 콘텐츠 보안 정책(CSP) 우회 (Content Security Policy bypass)
-- 링크 노트(LinkNote) URL 공유 기능의 데이터 노출 (data exposure through LinkNote URLs)
 
 범위 밖 (Out of scope): 서비스 거부를 위한 대량 요청, 사회공학, 사용자 기기가 이미 감염된 경우
 (volumetric DoS, social engineering, already-compromised devices).

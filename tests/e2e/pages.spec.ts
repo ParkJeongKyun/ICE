@@ -19,7 +19,6 @@ test.describe('주요 페이지', () => {
     '/en/about',
     '/ko/docs',
     '/ko/privacy',
-    '/ko/linknote',
   ]) {
     test(`${path} 콘솔 오류 없이 로드`, async ({ page }) => {
       const errors = collectErrors(page);

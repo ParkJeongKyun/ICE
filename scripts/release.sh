@@ -4,11 +4,21 @@
 # 화면에 표시되는 버전도 이 태그 이름이 됨
 #
 # 같은 날 다시 배포하면 오늘 태그를 새 커밋으로 옮겨 다시 배포 (버전 이름은 항상 날짜 하나)
+# 가장 최근 태그를 덮어쓰려면 npm run release -- last, 특정 태그면 npm run release -- v2026.12.01
 # 배포만 실패했다면 새 태그를 만들지 말고 실패한 Actions 실행을 다시 돌리면 됨 (gh run rerun)
 #
 # 릴리즈 노트: 배포 전에 RELEASE_NOTES.md에 이번 변경 사항을 적고 커밋
 # 배포가 끝나면 Actions가 그 내용으로 GitHub Release를 만듦
 set -euo pipefail
+
+# 옵션 확인 (없음 · last · vYYYY.MM.DD)
+case "${1:-}" in
+  "" | last | v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]) ;;
+  *)
+    echo "사용법: npm run release [-- last | -- v2026.12.01]"
+    exit 1
+    ;;
+esac
 
 branch=$(git branch --show-current)
 if [ "$branch" != "devel" ]; then
@@ -50,8 +60,19 @@ if [ -n "$last" ] && git cat-file -e "$last:RELEASE_NOTES.md" 2>/dev/null &&
   [ "$answer" = "y" ] || { echo "취소했습니다."; exit 0; }
 fi
 
-# 오늘 날짜 태그 (오늘 이미 배포했으면 그 태그를 옮김)
-tag="v$(date +%Y.%m.%d)"
+# 태그: 기본은 오늘 날짜, `last`면 가장 최근 태그를 새 커밋으로 옮겨 덮어씀, vYYYY.MM.DD를 주면 그 태그로
+case "${1:-}" in
+  "") tag="v$(date +%Y.%m.%d)" ;;
+  last)
+    [ -n "$last" ] || { echo "덮어쓸 태그가 없습니다."; exit 1; }
+    tag="$last"
+    ;;
+  v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]) tag="$1" ;;
+  *)
+    echo "사용법: npm run release [-- last | -- v2026.12.01]"
+    exit 1
+    ;;
+esac
 old=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
 
 echo "배포 전에 단위 테스트를 실행합니다."
@@ -59,7 +80,7 @@ npm test --silent
 
 echo
 echo "devel → main 병합 후 $tag 태그로 배포합니다."
-[ -n "$old" ] && echo "오늘 이미 ${tag}로 배포했습니다. 태그를 새 커밋으로 옮겨 다시 배포합니다."
+[ -n "$old" ] && echo "이미 ${tag} 태그가 있습니다. 태그를 새 커밋으로 옮겨 덮어씁니다."
 [ -n "$last" ] && echo "지난 배포: $last"
 read -r -p "계속할까요? [y/N] " answer
 [ "$answer" = "y" ] || { echo "취소했습니다."; exit 0; }

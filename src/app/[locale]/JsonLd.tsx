@@ -20,7 +20,6 @@ export default function JsonLd({ locale }: JsonLdProps) {
     '@type': 'Person',
     '@id': PERSON_ID,
     name: 'Park Jeong Kyun',
-    birthDate: '2001-02-23',
     nationality: 'South Korea',
     email: 'dbzoseh84@gmail.com',
     jobTitle: [

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Bio,
   Content,
@@ -40,7 +40,6 @@ const PROFILE_LINKS = [
     href: 'https://www.linkedin.com/in/%EC%A0%95%EA%B7%A0-%EB%B0%95-6180553b8/',
   },
 ];
-const BIRTH_YEAR = 2001;
 const INTERVIEW_IMAGE = '/images/articles/article_1.webp';
 
 type EducationItem = {
@@ -49,7 +48,6 @@ type EducationItem = {
   status: string;
   year: string;
 };
-type MilitaryData = { service: string; position: string; period: string };
 type TrainingItem = {
   name: string;
   org: string;
@@ -77,8 +75,10 @@ const formatPeriod = (period: string) =>
 
 const About: React.FC = () => {
   const t = useTranslations('about');
+  const locale = useLocale();
+  // 문서 모음 (ICE·ICE BOARD·클립보드 매니저 가이드, 메모): 같은 언어로
+  const docsUrl = `https://docs.ice-forensic.com/${locale}/`;
   const education = t.raw('educationData') as EducationItem[];
-  const military = t.raw('militaryData') as MilitaryData;
   const training = t.raw('trainingData') as TrainingItem[];
   const certificates = t.raw('certificatesData') as CertificateItem[];
   const skillsExpert = t.raw('skillsExpertData') as string[];
@@ -113,16 +113,18 @@ const About: React.FC = () => {
           <Bio>{t('heroIntro')}</Bio>
           <Links>
             <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-            {PROFILE_LINKS.map(({ label, href }) => (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {label}
-              </a>
-            ))}
+            {[...PROFILE_LINKS, { label: 'Docs', href: docsUrl }].map(
+              ({ label, href }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {label}
+                </a>
+              )
+            )}
           </Links>
         </Intro>
 
@@ -255,37 +257,12 @@ const About: React.FC = () => {
           </Row>
         </Section>
 
-        <Section>
-          <SectionTitle>{t('personalInfo')}</SectionTitle>
-          <Row>
-            <Key>{t('dateOfBirth')}</Key>
-            <Value>
-              {t('dateOfBirthValue')} ({new Date().getFullYear() - BIRTH_YEAR}
-              {t('age')})
-            </Value>
-          </Row>
-          <Row>
-            <Key>{t('military')}</Key>
-            <Value>
-              {military.service}
-              <small>
-                {military.position} · {formatPeriod(military.period)}
-              </small>
-            </Value>
-          </Row>
-          <Row>
-            <Key>{t('residence')}</Key>
-            <Value>{t('residenceValue')}</Value>
-          </Row>
-          <Row>
-            <Key>{t('birthplace')}</Key>
-            <Value>{t('birthplaceValue')}</Value>
-          </Row>
-        </Section>
-
         <Footer>
           <p>{t('copyright')}</p>
           <Link href="/">ICE Forensic</Link>
+          <a href={docsUrl} target="_blank" rel="noopener noreferrer">
+            Docs
+          </a>
           <Link href="/privacy" target="_blank" rel="noopener noreferrer">
             {t('privacyPolicy')}
           </Link>

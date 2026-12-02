@@ -1,13 +1,7 @@
 {
-  "personalInfo": "Personal Information",
-  "dateOfBirth": "Date of Birth",
-  "age": " years old",
-  "residence": "Residence",
-  "birthplace": "Birthplace",
   "certificates": "Certificates",
   "education": "Education",
   "training": "Training",
-  "military": "Military Service",
   "languages": "Languages",
   "career": "Career",
   "projects": "Projects",
@@ -25,9 +19,6 @@
   "interviewCardSourceIconAlt": "Forensic Focus icon",
   "interviewCardImageAlt": "Interview with JeongKyun Park",
   "nameValue": "Park Jeong Kyun",
-  "dateOfBirthValue": "Feb 23, 2001",
-  "residenceValue": "Seoul, South Korea",
-  "birthplaceValue": "Daegu, South Korea",
   "educationData": [
     {
       "school": "Korea Cyber University",
@@ -42,11 +33,6 @@
       "year": "2020"
     }
   ],
-  "militaryData": {
-    "service": "Republic of Korea Navy 3rd Fleet Command",
-    "position": "Sergeant, Computer Emergency Response Team(CERT)",
-    "period": "Nov 2020 – Jul 2022"
-  },
   "trainingData": [
     {
       "name": "Best of the Best (BoB) 15th — Next-Generation Security Leader Program",

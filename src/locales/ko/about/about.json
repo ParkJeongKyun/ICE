@@ -1,13 +1,7 @@
 {
-  "personalInfo": "인적사항",
-  "dateOfBirth": "생년월일",
-  "age": "세",
-  "residence": "거주지",
-  "birthplace": "출생지",
   "certificates": "자격증",
   "education": "학력",
   "training": "교육",
-  "military": "병역",
   "languages": "언어",
   "career": "경력",
   "projects": "프로젝트",
@@ -25,9 +19,6 @@
   "interviewCardSourceIconAlt": "포렌식 포커스 아이콘",
   "interviewCardImageAlt": "박정균 인터뷰 카드 이미지",
   "nameValue": "박정균",
-  "dateOfBirthValue": "2001년 2월 23일",
-  "residenceValue": "서울특별시",
-  "birthplaceValue": "대구광역시",
   "educationData": [
     {
       "school": "고려사이버대학교",
@@ -42,11 +33,6 @@
       "year": "2020"
     }
   ],
-  "militaryData": {
-    "service": "대한민국 해군 3함대사령부",
-    "position": "CERT 정보보호병 병장",
-    "period": "2020.11.23 ~ 2022.07.22"
-  },
   "trainingData": [
     {
       "name": "BoB 15기 (차세대 보안리더 양성 프로그램)",

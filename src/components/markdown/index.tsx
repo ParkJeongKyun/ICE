@@ -76,6 +76,13 @@ export const MarkDownDiv = styled.div`
     border-bottom: 1.5px solid var(--main-line-color);
   }
 
+  /* 구분선: 브라우저 기본 (두꺼운 입체 선) 대신 제목 밑줄과 같은 얇은 선 */
+  hr {
+    border: none;
+    border-top: 1px solid var(--main-line-color);
+    margin: 10px 0;
+  }
+
   /* Styling for links */
   a {
     color: var(--ice-main-color);

@@ -160,6 +160,8 @@ const LOGO_CELLS = [
  * - 가끔 눈을 깜빡이고 꼬리를 흔듦
  * - 마우스를 올리면 눈을 감고 혀를 내밀며 꼬리를 빠르게 흔들고,
  *   클릭하면 폴짝 뛰며 하트를 띄움
+ * - 비밀이 있는 듯하게: 가끔 머리 옆에 '?'가 떠오르고 (올려도), 연달아 누를수록 '!' → '!!'로 바뀜
+ *   (빠르게 다섯 번 누르면 숨은 게임 ICE BOARD로)
  * 'o' 짙은 갈색 털, 'w' 흰 털, 'k' 눈·코, 't' 혀, '.' 빈칸
  */
 const DOG = [
@@ -187,6 +189,17 @@ const DOG_TAILS: Record<number, string>[] = [
   { 4: 'w', 5: 'w' },
 ];
 const HEART = ['##.##', '#####', '.###.', '..#..'];
+// 머리 옆 말풍선 글자 (로고와 같은 픽셀 크기)
+const HINT_GLYPHS = {
+  '?': ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..'],
+  '!': ['..#..', '..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
+  '!!': ['.#.#.', '.#.#.', '.#.#.', '.#.#.', '.#.#.', '.....', '.#.#.'],
+};
+type Hint = keyof typeof HINT_GLYPHS;
+// 말풍선 글자는 강아지 픽셀의 0.6배, 머리 (4번째 칸) 한가운데 위에
+const HINT_SCALE = 0.6;
+const HINT_X = (4 - (5 * HINT_SCALE) / 2) * CELL_W;
+const HINT_Y = -(7 * HINT_SCALE + 1) * (CELL_H / 2);
 
 const PX_W = CELL_W;
 const PX_H = CELL_H / 2;
@@ -239,6 +252,41 @@ function PixelDog() {
   const [hearts, setHearts] = useState<number[]>([]);
   const [jumps, setJumps] = useState(0);
   const heartId = useRef(0);
+  // 가끔 떠오르는 '?' (비밀이 있는 듯하게), 연달아 누른 횟수 (2번부터 '!', 4번부터 '!!')
+  const [peek, setPeek] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const streakTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // 7~12초마다 '?'를 2초쯤 띄움 (움직임 줄이기 설정이면 올렸을 때만)
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(
+        () => {
+          setPeek(true);
+          timer = setTimeout(() => {
+            setPeek(false);
+            schedule();
+          }, 2000);
+        },
+        7000 + Math.random() * 5000
+      );
+    };
+    // 페이지에 들어오고 조금 뒤 처음 한 번
+    timer = setTimeout(() => {
+      setPeek(true);
+      timer = setTimeout(() => {
+        setPeek(false);
+        schedule();
+      }, 2000);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => () => clearTimeout(streakTimer.current), []);
+
+  const hint: Hint | null =
+    streak >= 4 ? '!!' : streak >= 2 ? '!' : peek || hovered ? '?' : null;
 
   // 가끔 눈 깜빡임 (3~6초마다)
   useEffect(() => {
@@ -290,6 +338,9 @@ function PixelDog() {
           ...clicks.current.filter((at) => now - at < SECRET_WINDOW),
           now,
         ];
+        setStreak(clicks.current.length);
+        clearTimeout(streakTimer.current);
+        streakTimer.current = setTimeout(() => setStreak(0), SECRET_WINDOW);
         if (clicks.current.length >= SECRET_CLICKS) {
           clicks.current = [];
           window.location.assign(SECRET_URL);
@@ -308,9 +359,21 @@ function PixelDog() {
         {DOG_COLORS.map((ch) => (
           <path key={ch} className={ch} d={pixelPath(rows, ch)} />
         ))}
+        {/* 단서도 강아지와 함께 뜀 (점프 중에 귀와 겹치지 않게) */}
+        {hint && (
+          // 머리 바로 위 (귀 위 한 칸), 강아지 픽셀보다 작게: 글자가 바뀔 때마다 다시 떠오름
+          <g transform={`translate(${HINT_X} ${HINT_Y}) scale(${HINT_SCALE})`}>
+            <path
+              key={hint}
+              className="hint"
+              d={pixelPath(HINT_GLYPHS[hint], '#')}
+            />
+          </g>
+        )}
       </g>
       {hearts.map((id) => (
-        <g key={id} transform={`translate(${3 * PX_W} ${-5 * PX_H})`}>
+        // 하트는 등 위에서 (머리 위 '?'와 겹치지 않게)
+        <g key={id} transform={`translate(${9 * PX_W} ${-3 * PX_H})`}>
           <path className="heart" d={pixelPath(HEART, '#')} />
         </g>
       ))}

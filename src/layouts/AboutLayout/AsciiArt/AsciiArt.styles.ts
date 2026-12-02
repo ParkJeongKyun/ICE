@@ -80,9 +80,30 @@ export const LogoArt = styled.svg`
     animation: dog-heart 0.9s ease-out forwards;
   }
 
+  /* 머리 옆 '?' · '!': 강조색으로 톡 떠오른 뒤 살짝 둥실 */
+  .dog .hint {
+    fill: var(--ice-main-color);
+    animation:
+      dog-hint-pop 0.35s ease-out,
+      dog-hint-bob 1.2s ease-in-out 0.35s infinite;
+  }
+
   @keyframes dog-jump {
     40% {
       transform: translateY(-150px);
+    }
+  }
+
+  @keyframes dog-hint-pop {
+    from {
+      transform: translateY(60px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes dog-hint-bob {
+    50% {
+      transform: translateY(-40px);
     }
   }
 
@@ -95,7 +116,8 @@ export const LogoArt = styled.svg`
 
   @media (prefers-reduced-motion: reduce) {
     .dog .jump,
-    .dog .heart {
+    .dog .heart,
+    .dog .hint {
       animation: none;
     }
   }
