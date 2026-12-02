@@ -191,7 +191,6 @@ export const Footer = styled.footer`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 16px;
   margin-top: 56px;
   padding-top: 16px;
@@ -199,7 +198,8 @@ export const Footer = styled.footer`
   font-size: 0.75rem;
   color: var(--main-color-reverse);
 
+  /* 저작권은 왼쪽, 링크는 오른쪽에 모아서 */
   p {
-    margin: 0;
+    margin: 0 auto 0 0;
   }
 `;

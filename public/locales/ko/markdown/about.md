@@ -2,8 +2,6 @@
 
 # 소개
 
----
-
 ✨ 이 웹앱은 **설치 없이 바로 사용**할 수 있으며,
 **개인정보나 파일이 서버에 업로드되지 않는**
 **정적 디지털 포렌식 웹 애플리케이션**입니다.
@@ -20,8 +18,6 @@
 상단의 "사용법" 링크를 클릭해 자세한 사용법을 확인하세요.
 
 ## 👨‍💻 [개발자](/ko/about)
-
----
 
 사이트 개발자 **균**입니다.
 사이트를 방문해주셔서 진심으로 감사합니다.
@@ -102,12 +98,8 @@ Claude Code를 다시 시작한 뒤 "www.ice-forensic.com 열고 사진.jpg 올�
 - [react-resizable-layout - React 리사이즈 가능한 레이아웃 라이브러리](https://www.npmjs.com/package/react-resizable-layout)
 - [Floating UI - 툴팁 및 팝오버 포지셔닝 라이브러리](https://floating-ui.com/)
 - [React Markdown - 마크다운 렌더러](https://github.com/remarkjs/react-markdown)
-- [TipTap - 확장 가능한 리치 텍스트 에디터 프레임워크](https://tiptap.dev/)
-- [tiptap-markdown - TipTap 마크다운 확장](https://github.com/aguingand/tiptap-markdown)
 - [mitt - 경량 이벤트 에미터](https://github.com/developit/mitt)
 - [Day.js - 날짜/시간 처리 라이브러리](https://day.js.org/)
-- [pako - zlib/deflate 압축 라이브러리](https://github.com/nodeca/pako)
-- [base64-js - Base64 인코딩/디코딩 라이브러리](https://github.com/beatgammit/base64-js)
 - [Google Analytics - 웹 로그 분석 서비스](https://analytics.google.com/analytics/web/)
 - [ipinfo.io - IP 주소 정보 조회 API](https://ipinfo.io)
 

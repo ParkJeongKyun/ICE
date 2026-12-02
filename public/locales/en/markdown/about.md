@@ -2,8 +2,6 @@
 
 # Introduction
 
----
-
 ✨ This web app **works without installation**,
 and is a **static digital forensics web application**
 that **does not upload files or personal information to the server**.
@@ -20,8 +18,6 @@ that **does not upload files or personal information to the server**.
 Click the "How to Use" link above to see detailed instructions.
 
 ## 👨‍💻 [Developer](/en/about)
-
----
 
 I'm **Kyun**, the developer of this site.
 Thank you so much for visiting!
@@ -102,12 +98,8 @@ Sites and libraries that helped with site development. Thank you!
 - [react-resizable-layout - Resizable Layout Components for React](https://www.npmjs.com/package/react-resizable-layout)
 - [Floating UI - Tooltip and Popover Positioning Library](https://floating-ui.com/)
 - [React Markdown - Markdown Renderer](https://github.com/remarkjs/react-markdown)
-- [TipTap - Extensible Rich Text Editor Framework](https://tiptap.dev/)
-- [tiptap-markdown - Markdown Extension for TipTap](https://github.com/aguingand/tiptap-markdown)
 - [mitt - Lightweight Event Emitter](https://github.com/developit/mitt)
 - [Day.js - Date and Time Library](https://day.js.org/)
-- [pako - zlib/deflate Compression Library](https://github.com/nodeca/pako)
-- [base64-js - Base64 Encoding/Decoding Library](https://github.com/beatgammit/base64-js)
 - [Google Analytics - Web Analytics Service](https://analytics.google.com/analytics/web/)
 - [ipinfo.io - IP Address Information Lookup API](https://ipinfo.io)
 

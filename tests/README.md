@@ -18,7 +18,6 @@
 - `config.test.ts`: 저장된 설정 복원, 잘못된 값 보정, 구버전 설정 이관
 - `dataInspector.test.ts`, `encoding.test.ts`: 데이터 검사 패널의 값 변환(FILETIME, DOS 날짜, GUID, LEB128 등)과
   헥스 뷰어 글자 인코딩. 시간 값은 `TZ=UTC`로 고정해 비교
-- `noteCompress.test.ts`: 링크 노트 공유 URL 압축/복원, 예전에 공유된 링크 호환성
 - `webMcp.test.ts`: AI 에이전트용 도구의 헥스 표시, 검색어 변환, 문자열 추출 (아주 긴 문자열, 홀수 위치 UTF-16 포함)
 
 ## E2E 테스트 (`tests/e2e`)

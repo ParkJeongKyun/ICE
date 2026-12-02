@@ -16,7 +16,6 @@ import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useRefs } from '@/contexts/RefContext/RefContext';
 import { useFileProcessor } from '@/hooks/useFileProcessor';
 import { useShowIp } from '@/hooks/useShowIp';
-import { Link } from '@/locales/routing';
 import SettingsModal from '@/components/SettingsModal/SettingsModal';
 
 export interface MenuBtnZoneRef {
@@ -151,7 +150,7 @@ const MenuBtnZone: React.FC = () => {
 
               <ToolsMenuItem style={{ padding: 0 }}>
                 <StyledLink
-                  href="/linknote"
+                  href={`https://docs.ice-forensic.com/${locale}/linknote`}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setShowToolsMenu(false)}
@@ -243,7 +242,8 @@ const ToolsMenuItem = styled.li`
   }
 `;
 
-const StyledLink = styled(Link)`
+// 링크노트는 문서 사이트 (docs.ice-forensic.com)로 옮김: 바깥 주소라 일반 링크
+const StyledLink = styled.a`
   display: block;
   width: 100%;
   height: 100%;
