@@ -7,7 +7,10 @@ A web application for forensic analysis, including hex viewers and image EXIF me
 Visit the official website for more details:  
 [www.ice-forensic.com](https://www.ice-forensic.com)
 
-© 2022 Park Jeong-Kyun (dbzoseh84@gmail.com). All rights reserved.
+- Docs: [docs.ice-forensic.com](https://docs.ice-forensic.com) ([ICE-DOCS](https://github.com/ParkJeongKyun/ICE-DOCS))
+- ICE BOARD: [board.ice-forensic.com](https://board.ice-forensic.com) ([ICE-BOARD](https://github.com/ParkJeongKyun/ICE-BOARD))
+
+© 2022 Park Jeong-Kyun (dbzoseh84@gmail.com). [MIT License](LICENSE).
 
 ## [Developer](https://www.ice-forensic.com/en/about)
 
