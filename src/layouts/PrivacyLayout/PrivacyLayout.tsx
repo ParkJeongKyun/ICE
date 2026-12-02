@@ -22,6 +22,7 @@ import {
 } from './PrivacyLayout.styles';
 import Logo from '@/components/common/Icons/Logo/Logo';
 import LocaleSwitcher from '@/components/LocaleSwitcher/LocaleSwitcher';
+import { COPYRIGHT } from '@/constants/site';
 
 const PrivacyLayout: React.FC = () => {
   const t = useTranslations('privacy');
@@ -234,7 +235,7 @@ const PrivacyLayout: React.FC = () => {
                 {renderSectionContent(section)}
               </Section>
             ))}
-            <Copyright>{messages.copyright || '© ICE Forensic'}</Copyright>
+            <Copyright>{COPYRIGHT}</Copyright>
           </MainContent>
         </ContentWrapper>
       </Card>

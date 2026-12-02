@@ -18,6 +18,7 @@ import {
 } from '@/layouts/MainLayout/MainLayout.styles';
 import SelectionEditorModal from '@/components/SelectionDisplay/SelectionEditorModal';
 import { formatOffset } from '@/utils/formatters';
+import { COPYRIGHT } from '@/constants/site';
 
 const SelectionDisplay: React.FC = React.memo(() => {
   const t = useTranslations();
@@ -132,7 +133,7 @@ const SelectionDisplay: React.FC = React.memo(() => {
   };
 
   if (!selectionInfo) {
-    return <IceCopyRight>{t('copyright')}</IceCopyRight>;
+    return <IceCopyRight>{COPYRIGHT}</IceCopyRight>;
   }
 
   return (

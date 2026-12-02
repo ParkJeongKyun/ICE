@@ -25,6 +25,7 @@ import {
   InterviewJsonLd,
 } from './ForensicInterviewCard/ForensicInterviewCard';
 import { Link } from '@/locales/routing';
+import { COPYRIGHT } from '@/constants/site';
 import PixelLocaleSwitch from './PixelLocaleSwitch/PixelLocaleSwitch';
 import SponsorButton from '@/components/SponsorButton/SponsorButton';
 import {
@@ -258,7 +259,7 @@ const About: React.FC = () => {
         </Section>
 
         <Footer>
-          <p>{t('copyright')}</p>
+          <p>{COPYRIGHT}</p>
           <Link href="/">ICE Forensic</Link>
           <a href={docsUrl} target="_blank" rel="noopener noreferrer">
             Docs
