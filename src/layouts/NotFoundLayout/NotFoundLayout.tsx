@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Logo from '@/components/common/Icons/Logo/Logo';
+import { COPYRIGHT } from '@/constants/site';
 import CoffeeIcon from '@/components/common/Icons/CoffeeIcon';
 import IssueIcon from '@/components/common/Icons/IssueIcon';
 import HeartIcon from '@/components/common/Icons/HeartIcon';
@@ -115,9 +116,7 @@ const NotFoundLayout: React.FC = () => {
 
       <PageFooter>
         <CopyrightWrap>
-          <Copyright>
-            © 2022 ParkJeong-kyun (dbzoseh84@gmail.com). All rights reserved.
-          </Copyright>
+          <Copyright>{COPYRIGHT}</Copyright>
         </CopyrightWrap>
         <FooterDivider />
         <FooterLinks>

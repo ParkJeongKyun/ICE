@@ -19,6 +19,7 @@ import { Link } from '@/locales/routing';
 import Logo from '@/components/common/Icons/Logo/Logo';
 import ICEMarkDown from '@/components/markdown';
 import LocaleSwitcher from '@/components/LocaleSwitcher/LocaleSwitcher';
+import { COPYRIGHT } from '@/constants/site';
 
 interface DocsLayoutProps {
   markdownData?: { [key: string]: string };
@@ -65,7 +66,7 @@ const DocsLayout: React.FC<DocsLayoutProps> = ({ markdownData = {} }) => {
             <ICEMarkDown defaultText={markdownData.about || ''} />
           </TabContent>
         </TabContents>
-        <Copyright>{t('copyright')}</Copyright>
+        <Copyright>{COPYRIGHT}</Copyright>
       </Card>
     </Container>
   );

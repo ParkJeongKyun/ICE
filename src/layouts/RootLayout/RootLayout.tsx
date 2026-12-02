@@ -11,6 +11,7 @@ import PlayCircleIcon from '@/components/common/Icons/PlayCircleIcon';
 import ShieldCheckIcon from '@/components/common/Icons/ShieldCheckIcon';
 import ClockIcon from '@/components/common/Icons/ClockIcon';
 import InfoCircleIcon from '@/components/common/Icons/InfoCircleIcon';
+import { COPYRIGHT } from '@/constants/site';
 import ForensicInterviewCard from '@/layouts/AboutLayout/ForensicInterviewCard/ForensicInterviewCard';
 import {
   PageLayout,
@@ -270,9 +271,7 @@ const RootLayout: React.FC = () => {
 
       <PageFooter>
         <CopyrightWrap>
-          <Copyright>
-            © 2022 ParkJeong-kyun (dbzoseh84@gmail.com). All rights reserved.
-          </Copyright>
+          <Copyright>{COPYRIGHT}</Copyright>
         </CopyrightWrap>
         <FooterDivider />
         <FooterLinks>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRefs } from '@/contexts/RefContext/RefContext';
+import { COPYRIGHT } from '@/constants/site';
 import {
   Btn,
   HomeDiv,
@@ -71,7 +72,7 @@ const Home: React.FC = () => {
                 </PrivacyLink>
               </div>
               <div>{t('home.noServerUpload')}</div>
-              <div>{t('copyright')}</div>
+              <div>{COPYRIGHT}</div>
             </InfoDiv>
           </ContientDiv>
         </ContentWrapper>
