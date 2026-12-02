@@ -11,7 +11,8 @@ export interface Props {
 const ICEMarkDown: React.FC<Props> = ({ defaultText }) => {
   // 이미지 태그 커스텀 랜더링 (react-markdown v7+ 호환)
   const ImageRenderer: React.FC<React.ComponentProps<'img'>> = (props) => {
-    return <img {...props} />;
+    // 대체 글은 마크다운의 ![대체 글](주소)에서 옴 (없으면 꾸밈 그림으로 빈 글)
+    return <img {...props} alt={props.alt ?? ''} />;
   };
 
   // 링크 태그 커스텀 랜더링 (react-markdown v7+ 호환)

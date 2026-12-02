@@ -1,0 +1,20 @@
+{
+  // Next.js 기본 규칙 (React 훅 규칙 포함). 포맷은 Prettier가 따로 검사함
+  "root": true,
+  "extends": "next/core-web-vitals",
+  "ignorePatterns": [
+    ".next/",
+    "out/",
+    "coverage/",
+    "playwright-report/",
+    "test-results/",
+    "public/",
+    "mcp/"
+  ],
+  "rules": {
+    // 정적 배포 (output: 'export', images.unoptimized)라 next/image 최적화를 쓸 수 없음
+    "@next/next/no-img-element": "off",
+    // 접기 칸 (Collapse)에 내용을 children 속성으로 넘기는 것을 일부러 같은 모양으로 씀 (동작에는 차이 없음)
+    "react/no-children-prop": "off"
+  }
+}

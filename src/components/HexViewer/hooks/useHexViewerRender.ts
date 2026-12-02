@@ -140,8 +140,6 @@ export const useHexViewerRender = ({
   }, [
     headerCanvasRef,
     colorsRef,
-    canvasSizeRef,
-    layoutConfig,
     baseInfo,
     offsetWidth,
     bytesPerRow,
@@ -332,7 +330,6 @@ export const useHexViewerRender = ({
     activeSelectionState,
     encoding,
     canvasSizeRef,
-    layoutConfig,
     font,
     headerHeight,
     rowHeight,
@@ -343,6 +340,10 @@ export const useHexViewerRender = ({
     ASCII_START_X,
     asciiCharWidth,
     formatOffset,
+    OFFSET_START_X,
+    hasValidDataRef,
+    isInitialLoadingRef,
+    selectionPreviewRef,
   ]);
 
   return { directRender, renderHeader };

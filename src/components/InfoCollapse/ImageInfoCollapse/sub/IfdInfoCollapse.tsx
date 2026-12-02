@@ -36,7 +36,7 @@ const IfdInfoCollapse: React.FC = () => {
       const bn = String(b.ifdName ?? '');
       return an.localeCompare(bn);
     });
-  }, [activeData?.exifInfo?.ifdInfos]);
+  }, [activeData?.exifInfo]);
 
   const onJumpToIfdOffset = useCallback(
     async (ifdOffset?: number) => {

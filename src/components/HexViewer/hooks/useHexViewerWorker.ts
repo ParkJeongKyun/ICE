@@ -144,6 +144,7 @@ export const useHexViewerWorker = ({
       checkCacheSize,
       requestedChunksRef,
       chunkCacheRef,
+      isInitialLoadingRef,
     ]
   );
 

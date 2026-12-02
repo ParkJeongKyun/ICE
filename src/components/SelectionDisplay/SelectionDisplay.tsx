@@ -187,4 +187,6 @@ const SelectionButton = styled.div`
   }
 `;
 
+SelectionDisplay.displayName = 'SelectionDisplay';
+
 export default SelectionDisplay;

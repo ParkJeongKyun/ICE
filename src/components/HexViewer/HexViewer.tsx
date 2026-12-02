@@ -476,6 +476,9 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
           message: `Worker Init Failed: ${error.message}`,
         });
       });
+    // 일부러 탭·파일·워커가 바뀔 때만 초기화 (scrollPositions는 스크롤할 때마다 바뀌어 넣으면 다시 초기화됨,
+    // ref와 initializeWorker·handleDragRepaint는 그때의 것을 쓰면 됨)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, file, chunkWorker, activeData, handleChunkLoaded]);
 
   // Sync Header & Canvas Size

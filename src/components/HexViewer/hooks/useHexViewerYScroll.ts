@@ -140,6 +140,7 @@ export const useHexViewerYScroll = ({
       file,
       fileSize,
       visibleRows,
+      rowHeight,
     ]
   );
 
@@ -266,7 +267,6 @@ export const useHexViewerYScroll = ({
     scrollbarDragging,
     scrollbarStartY,
     scrollbarStartRow,
-    rowCount,
     visibleRows,
     maxFirstRow,
     canvasHeight,

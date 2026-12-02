@@ -60,14 +60,17 @@ const MessageHistory: React.FC = () => {
 
   const handleClose = useCallback(() => setIsOpen(false), []);
 
-  const toggleExpand = useCallback((id: string) => {
-    setExpandedItems((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-    markAsRead(id);
-  }, []);
+  const toggleExpand = useCallback(
+    (id: string) => {
+      setExpandedItems((prev) => {
+        const next = new Set(prev);
+        next.has(id) ? next.delete(id) : next.add(id);
+        return next;
+      });
+      markAsRead(id);
+    },
+    [markAsRead]
+  );
 
   return (
     <>

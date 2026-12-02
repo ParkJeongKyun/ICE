@@ -68,11 +68,11 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Core WASM 초기화 중 표시 (WASM_READY 또는 실패 시 정확히 한 번만 해제)
   const coreInitPendingRef = useRef(false);
-  const beginCoreInit = () => {
+  const beginCoreInit = useCallback(() => {
     if (coreInitPendingRef.current) return;
     coreInitPendingRef.current = true;
     startAnalysisProcessing();
-  };
+  }, [startAnalysisProcessing]);
   const endCoreInit = () => {
     if (!coreInitPendingRef.current) return;
     coreInitPendingRef.current = false;
@@ -244,13 +244,14 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
-  const restartAnalysisWorker = () => {
+  // useCallback: 컨텍스트 값 (아래 useMemo)에 넣어도 그릴 때마다 값이 바뀌지 않게
+  const restartAnalysisWorker = useCallback(() => {
     if (managers.analysisManager) {
       setIsWasmReady(false);
       beginCoreInit();
       managers.analysisManager.restart();
     }
-  };
+  }, [managers, beginCoreInit]);
 
   const value = useMemo(
     () => ({
@@ -261,7 +262,7 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
       restartAnalysisWorker,
       getDiskManager,
     }),
-    [managers, isWasmReady, getDiskManager]
+    [managers, isWasmReady, getDiskManager, restartAnalysisWorker]
   );
 
   return (

@@ -90,10 +90,12 @@ const NotFoundLayout: React.FC = () => {
                 Page Not Found
               </Badge>
             </BadgeRow>
-            <ErrorTitle id="nf-title">We couldn't find that page.</ErrorTitle>
+            <ErrorTitle id="nf-title">
+              We couldn&apos;t find that page.
+            </ErrorTitle>
             <ErrorDesc>
-              The page you're looking for doesn't exist or may have been moved.
-              Try returning to the homepage.
+              The page you&apos;re looking for doesn&apos;t exist or may have
+              been moved. Try returning to the homepage.
             </ErrorDesc>
             <ErrorActions>
               <BtnPrimary onClick={() => (window.location.href = '/')}>
