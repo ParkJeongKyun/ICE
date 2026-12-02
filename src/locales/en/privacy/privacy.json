@@ -1,6 +1,6 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last Updated: December 2, 2026",
+  "lastUpdated": "Last Updated: December 3, 2026",
   "sections": [
     {
       "id": "overview",
@@ -115,7 +115,7 @@
       "list": [
         {
           "bold": "Visit statistics:",
-          "text": " ICE BOARD uses Google Analytics in the same way as this site (retention as in Section 5, cookies as in Section 6). The part of an invite link after '#' (room number, connection code) is not sent. ICE Docs uses no analytics or cookies."
+          "text": " ICE BOARD and ICE Docs also use Google Analytics in the same way as this site (each site is counted separately; retention as in Section 5, cookies as in Section 6). The part of an ICE BOARD invite link after '#' (room number, connection code) and the part of an ICE Docs LinkNote address after '?' (the note) are not sent."
         },
         {
           "bold": "Online play:",
@@ -128,6 +128,10 @@
         {
           "bold": "Browser storage:",
           "text": " Your name, settings, games in progress and Tetris high score are stored only in your device's local storage and are never sent to a server."
+        },
+        {
+          "bold": "LinkNote (ICE Docs):",
+          "text": " A note is compressed into the address (URL) only and is not stored on our servers or in browser storage. Anyone with the link can read it, so don't write sensitive information."
         }
       ]
     },
