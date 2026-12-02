@@ -15,7 +15,7 @@
 - 꾸준히 업데이트 예정이니 많은 관심 부탁드립니다!
 - 버그 발생시 [dbzoseh84@gmail.com](mailto:dbzoseh84@gmail.com)으로 연락해주시면 감사하겠습니다 :)
 
-# [사용법](https://docs.ice-forensic.com/guide)
+# [사용법](https://docs.ice-forensic.com/ko/guide)
 
 상단의 "사용법" 링크를 클릭해 자세한 사용법을 확인하세요.
 
@@ -71,7 +71,7 @@ Claude Code를 다시 시작한 뒤 "www.ice-forensic.com 열고 사진.jpg 올�
 
 ## 📝 [릴리즈 노트](https://github.com/ParkJeongKyun/ICE/releases)
 
-릴리즈 노트는 위 "릴리즈 노트" 링크에서 확인하실 수 있습니다. (v2026.03.18까지의 기록은 [문서 사이트](https://docs.ice-forensic.com/release))
+릴리즈 노트는 위 "릴리즈 노트" 링크에서 확인하실 수 있습니다. (v2026.03.18까지의 기록은 [문서 사이트](https://docs.ice-forensic.com/ko/release))
 
 ## 🛠️ 기술 스택
 
