@@ -60,7 +60,7 @@ npm run release
 
 - **버전**: 화면에 표시되는 버전은 태그 이름입니다. `.env`의 `NEXT_PUBLIC_APP_VERSION`은 로컬 실행용(`dev`)이라 바꿀 필요가 없습니다.
 - **같은 날 다시 배포**: 오늘 태그(`v2026.11.18`)를 새 커밋으로 옮겨 다시 배포합니다. 버전 이름은 항상 날짜 하나이고, 같은 Release의 내용이 갱신됩니다.
-- **릴리즈 노트**: v2026.03.18까지의 기록은 [위키](https://github.com/ParkJeongKyun/ICE/wiki/ko_release)에 있습니다.
+- **릴리즈 노트**: v2026.03.18까지의 기록은 [문서 사이트](https://docs.ice-forensic.com/release)에 있습니다.
 - **배포만 실패한 경우**: 새 태그를 만들지 말고 실패한 실행을 다시 돌립니다.
 
   ```bash
@@ -89,3 +89,7 @@ WebMCP를 지원하는 브라우저에서만 동작하고, 화면 이동(`ice_sh
 ## Security
 
 취약점은 공개 이슈가 아니라 [보안 정책](.github/SECURITY.md)에 따라 비공개로 제보해 주세요.
+
+## License
+
+[MIT](LICENSE). `public/js/wasm_exec.js` is from the Go project (BSD-3-Clause, its own notice kept in the file).

@@ -15,7 +15,7 @@ that **does not upload files or personal information to the server**.
 - We plan to keep updating, so please give us your support!
 - If you encounter any bugs, please contact [dbzoseh84@gmail.com](mailto:dbzoseh84@gmail.com) :)
 
-# [How to Use](https://github.com/ParkJeongKyun/ICE/wiki/en_howToUse)
+# [How to Use](https://docs.ice-forensic.com/en/guide)
 
 Click the "How to Use" link above to see detailed instructions.
 
@@ -71,7 +71,7 @@ Restart Claude Code, then ask something like "Open www.ice-forensic.com, upload 
 
 ## 📝 [Release Notes](https://github.com/ParkJeongKyun/ICE/releases)
 
-You can check the release notes at the "Release Notes" link above. (Notes up to v2026.03.18 are in the [wiki](https://github.com/ParkJeongKyun/ICE/wiki/en_release))
+You can check the release notes at the "Release Notes" link above. (Notes up to v2026.03.18 are in the [docs site](https://docs.ice-forensic.com/en/release))
 
 ## 🛠️ Tech Stack
 
