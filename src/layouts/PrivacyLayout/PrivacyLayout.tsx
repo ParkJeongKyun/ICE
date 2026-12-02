@@ -37,9 +37,6 @@ const PrivacyLayout: React.FC = () => {
 
     const handleResize = () => {
       const isMobile = window.innerWidth < 1024;
-      const rootElement = isMobile
-        ? contentWrapperRef.current
-        : mainContentRef.current;
 
       // 모바일 -> PC 전환 시 사이드바 및 컨테이너 스크롤 초기화 (짤림 방지)
       if (!isMobile) {

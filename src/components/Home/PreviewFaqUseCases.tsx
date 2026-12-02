@@ -12,7 +12,6 @@ import {
 } from './Home.styles';
 import SponsorButton from '@/components/SponsorButton/SponsorButton';
 import ReportButton from '@/components/ReportButton/ReportButton';
-import GitHubFilledIcon from '../common/Icons/GitHubFilledIcon';
 import ForensicInterviewCard from '@/layouts/AboutLayout/ForensicInterviewCard/ForensicInterviewCard';
 
 const PreviewFaqUseCases: React.FC = () => {

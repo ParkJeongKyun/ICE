@@ -299,10 +299,4 @@ const OutputArea = styled.pre`
   box-sizing: border-box;
 `;
 
-const ErrorText = styled.div`
-  color: var(--ice-main-color-error);
-  font-size: 0.68rem;
-  margin-top: 2px;
-`;
-
 export default React.memo(DataConverter);
