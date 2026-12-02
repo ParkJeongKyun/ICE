@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "💬 Questions & Ideas (질문·아이디어)"
+    url: https://github.com/ParkJeongKyun/ICE/discussions
+    about: "Ask how to use ICE or share an idea (사용법 질문이나 가벼운 아이디어는 Discussions에)"
+  - name: "📘 Docs (사용법 문서)"
+    url: https://docs.ice-forensic.com/
+    about: "Usage guide and earlier release notes (사용법과 이전 릴리즈 노트)"
+  - name: "🔒 Security (보안 취약점)"
+    url: https://github.com/ParkJeongKyun/ICE/security/policy
+    about: "Report vulnerabilities privately, not as an issue (취약점은 공개 이슈 말고 비공개로)"
