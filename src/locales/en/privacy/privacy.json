@@ -1,6 +1,6 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last Updated: December 1, 2026",
+  "lastUpdated": "Last Updated: December 2, 2026",
   "sections": [
     {
       "id": "overview",
@@ -109,13 +109,36 @@
       }
     },
     {
+      "id": "related",
+      "title": "7. ICE BOARD and ICE Docs",
+      "content": "This policy also applies to ICE BOARD (board.ice-forensic.com), a board game site, and ICE Docs (docs.ice-forensic.com), a documentation site, both run by the same operator. Both are static websites served by GitHub Pages, with no sign-up, and neither collects personally identifiable information such as names or email addresses.",
+      "list": [
+        {
+          "bold": "Visit statistics:",
+          "text": " ICE BOARD uses Google Analytics in the same way as this site (retention as in Section 5, cookies as in Section 6). The part of an invite link after '#' (room number, connection code) is not sent. ICE Docs uses no analytics or cookies."
+        },
+        {
+          "bold": "Online play:",
+          "text": " When you start an online game, connection details are passed to the public PeerJS server (0.peerjs.com) and STUN servers (Google, Cloudflare) to set up the first connection; after that, game data travels directly between the two browsers (WebRTC) without going through a server. In this process your IP address may be visible to your opponent and to the connection servers, and the name you set in the game is shown to your opponent."
+        },
+        {
+          "bold": "Camera and microphone (optional):",
+          "text": " The camera is used only to read a connection code from a QR code; the video is processed on your device and never stored or sent. The microphone permission requested when you turn on 'Same Wi-Fi mode' only lets the browser reveal your local network address; the microphone is turned off as soon as permission is granted, and nothing is heard or recorded."
+        },
+        {
+          "bold": "Browser storage:",
+          "text": " Your name, settings, games in progress and Tetris high score are stored only in your device's local storage and are never sent to a server."
+        }
+      ]
+    },
+    {
       "id": "rights",
-      "title": "7. User Rights",
+      "title": "8. User Rights",
       "content": "Users have the right to request access, correction, deletion, or suspension of processing regarding their personal data. However, since ICE Forensic does not collect personally identifiable information, requests pertaining to anonymized data (like access logs) will be handled within the scope of applicable laws. To exercise these rights, please contact us using the information below."
     },
     {
       "id": "contact",
-      "title": "8. Contact Information",
+      "title": "9. Contact Information",
       "content": "If you have any questions or concerns regarding our privacy practices or data security, please contact us:",
       "list": [
         {
@@ -131,7 +154,7 @@
     },
     {
       "id": "changes",
-      "title": "9. Changes to This Policy",
+      "title": "10. Changes to This Policy",
       "content": "We may update this Privacy Policy from time to time to reflect changes in legal requirements or our services. If we make significant changes, we will provide advance notice through announcements on our website."
     }
   ]
