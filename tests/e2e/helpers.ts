@@ -8,6 +8,8 @@ import fixtureValues from '../fixtures/values.json';
 /** tests/fixtures/generate.mjs로 만든 샘플 파일과 그 안에 넣은 값 */
 export const FIXTURES = {
   jpeg: join(__dirname, '../fixtures/sample.jpg'),
+  // sample.jpg에 GPS 좌표 (37.5665, 126.978)를 더한 것
+  jpegGps: join(__dirname, '../fixtures/sample-gps.jpg'),
   png: join(__dirname, '../fixtures/sample.png'),
   // MBR + FAT12 (readme.txt, DCIM/IMG_0001.JPG = sample.jpg, 지워진 OLD.TXT, MANY/ 320개) + exFAT 표시 파티션
   // 만들기: KyunTests ice_project에서 go run ./cmd/make_test_disk <disk.img> <sample.jpg>

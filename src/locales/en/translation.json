@@ -117,7 +117,8 @@
     "tabs": {
       "info": "Info",
       "tools": "Tools"
-    }
+    },
+    "resizePanel": "Resize the info/tools panel"
   },
   "selectionEditor": {
     "title": "Selection",

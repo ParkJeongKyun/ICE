@@ -54,4 +54,30 @@ export const ResizeHandle = styled.div`
   &:active::before {
     background: var(--ice-main-color);
   }
+
+  /* 손가락: 5px는 잡기 어려워 손잡이 줄을 따로 두고 가운데에 잡는 막대를 보임
+     (위 줄을 덮지 않게 겹치지 않고 자리를 차지함) */
+  @media (pointer: coarse) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 14px;
+    background: none;
+    border-bottom: 1px solid var(--main-line-color);
+
+    &::before {
+      position: static;
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--main-line-color);
+    }
+
+    &:hover::before {
+      background: var(--main-line-color);
+    }
+    &:active::before {
+      background: var(--ice-main-color);
+    }
+  }
 `;

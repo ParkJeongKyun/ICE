@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   IceContent,
@@ -19,6 +19,7 @@ import {
   IceHeaderLeftSider,
   IceMobileTabBar,
   IceMobileTabButton,
+  IceMobilePanelGrip,
 } from './MainLayout.styles';
 import MenuBtnZone from '@/components/MenuBtnZone/MenuBtnZone';
 import TabWindow from '@/components/TabWindow/TabWindow';
@@ -44,6 +45,7 @@ import ToolsPanel from './SidePanels/ToolsPanel';
 import { useProgress } from '@/hooks/useProgress';
 import PrivacyBtn from '@/components/common/Btn/PrivacyBtn';
 import WebMcpTools from '@/components/WebMcpTools/WebMcpTools';
+import { useMobilePanelShare } from '@/hooks/useMobilePanelShare';
 
 const MIN_SIDER_WIDTH = 100;
 
@@ -54,6 +56,12 @@ const MainLayout: React.FC = () => {
   const { isProcessing } = useProcess();
   const { progress } = useProgress();
   const [mobileTab, setMobileTab] = useState<'info' | 'tools'>('info');
+  // 휴대폰: 아래 패널 높이 (가운데 영역에서의 비율, 손잡이로 바꿈)
+  const layoutRef = useRef<HTMLElement>(null);
+  const mobilePanel = useMobilePanelShare();
+  const hasPanel =
+    config.ui.panelVisibility.info.enabled ||
+    config.ui.panelVisibility.tools.enabled;
 
   const {
     isDragging: isLeftSideDragging,
@@ -99,7 +107,15 @@ const MainLayout: React.FC = () => {
         )}
       </IceHeader>
 
-      <IceLayout as="main">
+      <IceLayout
+        as="main"
+        ref={layoutRef}
+        style={
+          {
+            '--mobile-panel-height': `${mobilePanel.share * 100}%`,
+          } as React.CSSProperties
+        }
+      >
         {config.ui.panelVisibility.info.enabled && (
           <>
             <IceLeftSider
@@ -141,6 +157,20 @@ const MainLayout: React.FC = () => {
               <ToolsPanel />
             </IceRightSider>
           </>
+        )}
+
+        {!isEmpty && hasPanel && (
+          <IceMobilePanelGrip
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label={t('mobile.resizePanel')}
+            aria-valuemin={20}
+            aria-valuemax={85}
+            aria-valuenow={Math.round(mobilePanel.share * 100)}
+            tabIndex={0}
+            onPointerDown={(e) => mobilePanel.startResize(e, layoutRef.current)}
+            onKeyDown={mobilePanel.onKeyDown}
+          />
         )}
 
         {!isEmpty &&
