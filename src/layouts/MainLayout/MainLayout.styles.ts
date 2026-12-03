@@ -279,7 +279,8 @@ export const IceLeftSider = styled.div<{
   @media (max-width: ${BREAKPOINTS.mobile}) {
     width: 100% !important;
     order: 3;
-    height: 65%;
+    /* 높이는 손잡이로 바꾼 비율 (IceLayout의 --mobile-panel-height) */
+    height: var(--mobile-panel-height, 65%);
     flex-shrink: 0;
     overflow: auto;
     border-top: 1px solid var(--main-line-color);
@@ -321,12 +322,47 @@ export const IceRightSider = styled.div<{
   @media (max-width: ${BREAKPOINTS.mobile}) {
     width: 100% !important;
     order: 3;
-    height: 65%;
+    /* 높이는 손잡이로 바꾼 비율 (IceLayout의 --mobile-panel-height) */
+    height: var(--mobile-panel-height, 65%);
     flex-shrink: 0;
     overflow: auto;
     border-top: 1px solid var(--main-line-color);
     display: ${(props) =>
       props.$mobileActive && !props.$isEmpty ? 'grid' : 'none'} !important;
+  }
+`;
+
+// 모바일 패널 높이 손잡이 (탭 바 바로 위, 위아래로 끌어 헥스 뷰어와 패널 사이를 나눔)
+export const IceMobilePanelGrip = styled.div`
+  display: none;
+
+  @media (max-width: ${BREAKPOINTS.mobile}) {
+    display: flex;
+    order: 2;
+    align-items: center;
+    justify-content: center;
+    height: 14px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--main-line-color);
+    cursor: row-resize;
+    /* 끄는 동안 화면이 스크롤되지 않게 */
+    touch-action: none;
+    outline: none;
+
+    &::before {
+      content: '';
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--main-line-color);
+      transition: background 0.12s ease;
+    }
+
+    &:hover::before,
+    &:active::before,
+    &:focus-visible::before {
+      background: var(--ice-main-color);
+    }
   }
 `;
 
@@ -342,7 +378,7 @@ export const IceMobileTabBar = styled.div`
     height: 25px;
     flex-shrink: 0;
     background-color: var(--main-bg-color);
-    border-top: 1px solid var(--main-line-color);
+    /* 위쪽 선은 바로 위 높이 손잡이가 그음 */
     align-items: stretch;
     justify-content: stretch;
   }

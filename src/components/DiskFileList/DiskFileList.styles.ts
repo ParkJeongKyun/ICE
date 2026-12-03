@@ -1,5 +1,4 @@
 import styled from 'styled-components';
-import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 
 export {
   IconBox,
@@ -25,11 +24,8 @@ export const ListContainer = styled.section`
   /* 좁은 화면에서도 탭과 헥스 뷰어 자리를 남김 (가운데 영역의 60% 이하) */
   flex-shrink: 1;
   min-height: 0;
+  /* 휴대폰도 같음: 위쪽 칸 자체는 아래 패널 손잡이로 키움 */
   max-height: 60%;
-  /* 휴대폰은 화면이 작아 헥스 뷰어 자리를 더 남김 */
-  @media (max-width: ${BREAKPOINTS.mobile}) {
-    max-height: 45%;
-  }
   /* 붙어 있는 열 머리 줄이 옆 칸 크기 조절 막대를 덮지 않게 이 안에서만 쌓음 */
   isolation: isolate;
   border-bottom: 1px solid var(--main-line-color);
