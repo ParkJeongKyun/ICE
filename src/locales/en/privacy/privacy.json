@@ -1,6 +1,6 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last Updated: December 3, 2026",
+  "lastUpdated": "Last Updated: December 5, 2026",
   "sections": [
     {
       "id": "overview",
@@ -116,6 +116,10 @@
         {
           "bold": "Visit statistics:",
           "text": " ICE BOARD and ICE Docs also use Google Analytics in the same way as this site (each site is counted separately; retention as in Section 5, cookies as in Section 6). The part of an ICE BOARD invite link after '#' (room number, connection code) and the part of an ICE Docs LinkNote address after '?' (the note) are not sent."
+        },
+        {
+          "bold": "Error and connection diagnostics (ICE BOARD):",
+          "text": " To fix online connections that fail or drop and screen errors, ICE BOARD sends only non-identifying diagnostic values through the Google Analytics above: the connection stage and error type, time taken, the kind of connection path (same Wi-Fi or direct), counts of connection candidates by type, network type (Wi-Fi or mobile data), whether an in-app browser is used, the app version, and a random number created fresh for each connection (unrelated to the room number). IP addresses and ports, raw connection details, room numbers and connection codes, names, chat and game content are not sent."
         },
         {
           "bold": "Online play:",

@@ -11,6 +11,7 @@
   - The "tab created" notice is gone. The analysis status now appears in the **Analysis** row of File Info, and a notice appears only when a slow analysis finds something.
 - **Privacy Policy updated** ([#25](https://github.com/ParkJeongKyun/ICE/issues/25))
   - It now states that, with the map setting on (the default), opening a photo with location data sends its coordinates to OpenStreetMap, and it covers disk images, AI agent tools and browser storage.
+  - It also describes the error and connection diagnostics ICE BOARD now sends to fix failed or dropped online games. Only non-identifying values are sent, never IP addresses, room numbers, names or chat.
 
 <details>
 <summary>한국어</summary>
@@ -28,6 +29,7 @@
   - "탭이 생성되었습니다" 알림을 없앴습니다. 분석 상태는 파일 정보 칸의 **분석** 줄에 보이고, 오래 걸린 분석에서 정보를 찾았을 때만 알림을 띄웁니다.
 - **개인정보 처리방침 갱신** ([#25](https://github.com/ParkJeongKyun/ICE/issues/25))
   - 지도 설정이 켜져 있으면(기본값) 위치 정보가 있는 사진을 열 때 좌표가 OpenStreetMap으로 전송된다는 점을 정확히 적고, 디스크 이미지·AI 에이전트 도구·브라우저 저장소 내용을 추가했습니다.
+  - ICE BOARD가 온라인 대전 연결 실패와 끊김을 고치려고 보내는 오류·연결 진단 값도 적었습니다. 개인을 알 수 없는 값만 보내고, IP 주소·방 번호·이름·채팅은 보내지 않습니다.
 
 </details>
 
