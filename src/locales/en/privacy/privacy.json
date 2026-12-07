@@ -1,6 +1,6 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last Updated: December 5, 2026",
+  "lastUpdated": "Last updated: December 7, 2026",
   "sections": [
     {
       "id": "overview",
@@ -115,19 +115,19 @@
       "list": [
         {
           "bold": "Visit statistics:",
-          "text": " ICE BOARD and ICE Docs also use Google Analytics in the same way as this site (each site is counted separately; retention as in Section 5, cookies as in Section 6). The part of an ICE BOARD invite link after '#' (room number, connection code) and the part of an ICE Docs LinkNote address after '?' (the note) are not sent."
+          "text": " ICE BOARD and ICE Docs also use Google Analytics in the same way as this site (each site is counted separately; retention as in Section 5, cookies as in Section 6). The part of an ICE BOARD invite link after '#' (room number) and the part of an ICE Docs LinkNote address after '?' (the note) are not sent."
         },
         {
           "bold": "Error and connection diagnostics (ICE BOARD):",
-          "text": " To fix online connections that fail or drop and screen errors, ICE BOARD sends only non-identifying diagnostic values through the Google Analytics above: the connection stage and error type, time taken, the kind of connection path (same Wi-Fi or direct), counts of connection candidates by type, network type (Wi-Fi or mobile data), whether an in-app browser is used, the app version, and a random number created fresh for each connection (unrelated to the room number). IP addresses and ports, raw connection details, room numbers and connection codes, names, chat and game content are not sent."
+          "text": " To fix online connections that fail or drop and screen errors, ICE BOARD sends only non-identifying diagnostic values through the Google Analytics above: the connection stage and error type, time taken, the kind of connection path (same Wi-Fi, direct or server), counts of connection candidates by type, network type (Wi-Fi or mobile data), whether an in-app browser is used, the app version, and a random number created fresh for each connection (unrelated to the room number). IP addresses and ports, raw connection details, room numbers, names, chat and game content are not sent."
         },
         {
           "bold": "Online play:",
-          "text": " When you start an online game, connection details are passed to the public PeerJS server (0.peerjs.com) and STUN servers (Google, Cloudflare) to set up the first connection; after that, game data travels directly between the two browsers (WebRTC) without going through a server. In this process your IP address may be visible to your opponent and to the connection servers, and the name you set in the game is shown to your opponent."
+          "text": " There are two ways to connect. With 'P2P', connection details are passed to the public PeerJS server (0.peerjs.com) and STUN servers (Google, Cloudflare) to set up the first connection; after that, game data travels directly between the two browsers (WebRTC) without going through a server, and your IP address may be visible to your opponent and to the connection servers. With 'Via server', game data (moves, name, chat) passes through a relay server the operator runs on Cloudflare; the relay only forwards messages and never stores them (your IP address is not shown to your opponent; Cloudflare may process access logs to run the service). Either way, the name you set in the game is shown to your opponent."
         },
         {
           "bold": "Camera and microphone (optional):",
-          "text": " The camera is used only to read a connection code from a QR code; the video is processed on your device and never stored or sent. The microphone permission requested when you turn on 'Same Wi-Fi mode' only lets the browser reveal your local network address; the microphone is turned off as soon as permission is granted, and nothing is heard or recorded."
+          "text": " The camera is not used. The microphone permission requested when you turn on 'Same Wi-Fi mode' only lets the browser reveal your local network address; the microphone is turned off as soon as permission is granted, and nothing is heard or recorded."
         },
         {
           "bold": "Browser storage:",
