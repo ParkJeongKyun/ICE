@@ -26,8 +26,7 @@ export default function GoogleScripts() {
           gtag('config', ${gaId}, {
             page_path: window.location.pathname,
             cookie_flags: 'SameSite=None;Secure',
-            allow_ad_personalization_signals: false,
-            anonymize_ip: true
+            allow_ad_personalization_signals: false
           });
         }
       `}

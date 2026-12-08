@@ -1,6 +1,6 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last updated: December 7, 2026",
+  "lastUpdated": "Last updated: December 8, 2026",
   "sections": [
     {
       "id": "overview",
@@ -120,6 +120,10 @@
         {
           "bold": "Error and connection diagnostics (ICE BOARD):",
           "text": " To fix online connections that fail or drop and screen errors, ICE BOARD sends only non-identifying diagnostic values through the Google Analytics above: the connection stage and error type, time taken, the kind of connection path (same Wi-Fi, direct or server), counts of connection candidates by type, network type (Wi-Fi or mobile data), whether an in-app browser is used, the app version, and a random number created fresh for each connection (unrelated to the room number). IP addresses and ports, raw connection details, room numbers, names, chat and game content are not sent."
+        },
+        {
+          "bold": "Game usage statistics (ICE BOARD):",
+          "text": " ICE BOARD also sends, through the Google Analytics above, which game was started and finished and how (vs computer, two players on one screen, online, or solo), the difficulty, the result (win, loss or draw), the number of moves, and the Tetris score. Game content such as the move record or chat is not sent."
         },
         {
           "bold": "Online play:",
