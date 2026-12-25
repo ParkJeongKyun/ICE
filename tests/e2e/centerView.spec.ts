@@ -182,3 +182,33 @@ test('휴대폰: 정보 칸을 보다가 헥스에서 Ctrl+F를 누르면 검색
     page.getByRole('textbox', { name: ko.searcher.searchLabel })
   ).toBeFocused();
 });
+
+test('긴 목록 아래쪽 파일을 열어 목록이 낮아져도 연 파일이 보임', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.disk);
+  await node(page, 'MANY').click({ timeout: 60_000 });
+  const grid = page.getByRole('grid', { name: d.fileList });
+  await expect(grid.getByRole('row').nth(5)).toBeVisible();
+
+  // 보이는 것 중 맨 아래 줄을 엶
+  const box = (await grid.boundingBox())!;
+  const at = { x: box.x + 60, y: box.y + box.height - 40 };
+  await page.mouse.click(at.x, at.y);
+  const opened = grid.locator('[role=row][aria-selected=true]');
+  const name = (await opened.getAttribute('aria-label'))!;
+  await page.mouse.dblclick(at.x, at.y);
+  await expect(page.getByTestId('hex-viewer')).toBeVisible();
+
+  const row = grid.getByRole('row', { name, exact: true });
+  await expect(row).toBeInViewport({ ratio: 0.9 });
+
+  // 멀리 내려가 다른 곳을 보고 있었으면 그 자리 그대로
+  await button(page, v.list).click();
+  await expect(page.getByTestId('hex-viewer')).toBeHidden();
+  await grid.evaluate((e) => (e.scrollTop = 3000));
+  await button(page, v.split).click();
+  await expect(page.getByTestId('hex-viewer')).toBeVisible();
+  expect(await grid.evaluate((e) => e.scrollTop)).toBe(3000);
+});

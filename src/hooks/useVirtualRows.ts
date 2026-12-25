@@ -23,6 +23,8 @@ export function useVirtualRows({
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState(0);
+  const cursorRef = useRef(cursor);
+  cursorRef.current = cursor;
   const [scrollTop, setScrollTop] = useState(0);
   const [viewHeight, setViewHeight] = useState(0);
 
@@ -38,11 +40,20 @@ export function useVirtualRows({
     if (seen.current.resetKey !== resetKey) seen.current = { resetKey, top: 0 };
     grid.scrollTop = seen.current.top;
     setScrollTop(grid.scrollTop);
-    setViewHeight(grid.clientHeight);
-    const observer = new ResizeObserver(() => setViewHeight(grid.clientHeight));
+    let height = grid.clientHeight;
+    setViewHeight(height);
+    const observer = new ResizeObserver(() => {
+      // 표가 낮아져도(파일을 열면 헥스와 나란히) 보이던 고른 줄은 계속 보이게
+      const bottom = headHeight + (cursorRef.current + 1) * rowHeight;
+      const hidden = bottom - grid.scrollTop;
+      if (hidden <= height && hidden > grid.clientHeight)
+        grid.scrollTop = bottom - grid.clientHeight;
+      height = grid.clientHeight;
+      setViewHeight(height);
+    });
     observer.observe(grid);
     return () => observer.disconnect();
-  }, [resetKey, visible]);
+  }, [resetKey, visible, headHeight, rowHeight]);
 
   // 고른 줄이 보이도록 스크롤 (열 머리 줄에 가리지 않게)
   const moveTo = (i: number) => {
