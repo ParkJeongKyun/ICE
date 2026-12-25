@@ -243,14 +243,16 @@ export class Locator {
    */
   private fixups(it: Item): number[] {
     const { image, partition } = this;
-    const { extents, size } = this.mft(partition);
+    const { extents, size, mft } = image.guard(() => ({
+      ...this.mft(partition),
+      mft: image.volume(partition).find('/$MFT'),
+    })).result;
     const record = new Uint8Array(size);
-    const mft = image.volume(partition).find('/$MFT');
     if (
       !extents.length ||
       image.read(partition, mft, it.inode * size, record) < size
     )
-      return [];
+      throw new EngineError('file record could not be read');
     const content = new Uint8Array(Math.min(it.size, size));
     image.read(partition, it, 0, content);
     const swapped = (at: number) => at % 512 >= 510;
@@ -263,6 +265,7 @@ export class Locator {
           if (at > from && at < from + content.length) out.push(at - from);
       return out;
     }
-    return [];
+    // 내용이 다른 레코드에 있음: 걸친 자리를 모르므로 보지 못한 것으로
+    throw new EngineError('content is not in the file record');
   }
 }

@@ -61,6 +61,7 @@ export class DiskImage {
         })
       ).result;
       if (this.corrupt) this.layout.notes.push('startCorrupt');
+      if (this.info.read_errors) this.layout.notes.push('readErrors');
       for (const p of this.layout.partitions)
         if (p.fs && !p.label) {
           const label = this.guard(() => this.volume(p.index).label()).result;

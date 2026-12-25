@@ -10,7 +10,6 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { CaseButton } from '@/components/Searcher/Searcher.styles';
-import { DownloadIcon, FolderIcon } from '@/components/DiskIcons/DiskIcons';
 import {
   Cell,
   Count,
@@ -28,6 +27,7 @@ import { matchText } from '@/utils/matchText';
 import { CSV_BOM, csvLines } from '@/utils/report';
 import { saveFile } from '@/utils/saveFile';
 import PeekBox from './PeekBox';
+import { useFollowRow } from '@/hooks/useVirtualRows';
 import SearchFrame from './SearchFrame';
 import {
   CONTENT_COLUMNS,
@@ -59,6 +59,7 @@ const ContentPanel: React.FC<{
   const rows = found?.rows ?? [];
   const busy = found?.status === 'reading' || found?.status === 'locating';
   const grid = useGridRows(rows.length, `${imageKey}|${found?.id}`);
+  useFollowRow(grid, rows, (r) => r.match);
   const { cursor } = grid;
   const chosen = rows[cursor] as ContentRow | undefined;
 

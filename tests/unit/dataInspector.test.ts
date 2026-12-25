@@ -126,6 +126,11 @@ describe('DOS 날짜/시간', () => {
     );
   });
 
+  it('없는 날은 다음 달로 넘기지 않음', () => {
+    // 2024-02-31
+    expect(bytesToDOSDate(bytes(0x5f, 0x58), true)).toBe('-');
+  });
+
   it('날짜 표시 형식 설정과 관계없이 변환', () => {
     const value = bytes(...time, ...date);
     expect(bytesToDOSDateTime(value, true, 'US')).toBe('03/17/2026 09:05:06');

@@ -65,7 +65,7 @@ struct Image {
   uint64_t clock = 0;
 };
 
-constexpr size_t kPages = 1024;
+constexpr int64_t kCache = 64 << 20; // 읽어 두는 양 (E01의 압축 조각은 16MB까지도 있어 수가 아니라 크기로 정함)
 bool sourceFault = false; // JS가 이미지 파일을 읽지 못함
 
 std::map<int, std::unique_ptr<Image>> images;
@@ -140,9 +140,10 @@ Image::Page *load(Image *img, int64_t index) {
     return nullptr;
   }
   if (got == Got::corrupt) img->corruptPages.insert(index);
-  if (img->pages.size() > kPages) // 오래 쓰지 않은 것을 버림
+  const size_t most = std::max<int64_t>(8, kCache / img->page);
+  if (img->pages.size() > most) // 오래 쓰지 않은 것을 버림
     for (auto it = img->pages.begin(); it != img->pages.end();)
-      it = it->second.used + kPages / 2 < img->clock && &it->second != &page ? img->pages.erase(it) : std::next(it);
+      it = it->second.used + most / 2 < img->clock && &it->second != &page ? img->pages.erase(it) : std::next(it);
   return &page;
 }
 
@@ -331,6 +332,13 @@ void addName(std::string &out, TSK_FS_INFO *fs, TSK_FS_FILE *f) {
          ",\"meta\":" + metaJson(fs, f, true) + "}";
 }
 
+// 이 클러스터의 다음이 적힌 자리 (이미지 안)
+int64_t linkAt(FATFS_INFO *fat, int64_t cluster) {
+  auto type = fat->fs_info.ftype;
+  int64_t entry = type == TSK_FS_TYPE_FAT12 ? cluster * 3 / 2 : type == TSK_FS_TYPE_FAT16 ? cluster * 2 : cluster * 4;
+  return fat->fs_info.offset + static_cast<int64_t>(fat->firstfatsect * fat->ssize) + entry;
+}
+
 // 이 블록을 쓰는지 적힌 자리 (이미지 안), 모르면 -1
 int64_t allocationAt(TSK_FS_INFO *fs, TSK_DADDR_T block) {
   if (TSK_FS_TYPE_ISNTFS(fs->ftype)) {
@@ -348,8 +356,7 @@ int64_t allocationAt(TSK_FS_INFO *fs, TSK_DADDR_T block) {
   int64_t cluster = FATFS_SECT_2_CLUST(fat, block);
   if (fs->ftype == TSK_FS_TYPE_EXFAT)
     return fs->offset + static_cast<int64_t>(fat->EXFATFS_INFO.first_sector_of_alloc_bitmap * fat->ssize) + (cluster - 2) / 8;
-  int64_t entry = fs->ftype == TSK_FS_TYPE_FAT12 ? cluster * 3 / 2 : fs->ftype == TSK_FS_TYPE_FAT16 ? cluster * 2 : cluster * 4;
-  return fs->offset + static_cast<int64_t>(fat->firstfatsect * fat->ssize) + entry;
+  return linkAt(fat, cluster);
 }
 
 // 이 자리가 이미지에 온전히 있는지
@@ -359,6 +366,32 @@ bool intact(Image *img, int64_t off) {
   int64_t index = off / img->page;
   if (img->corruptPages.count(index)) return false;
   return img->pages.count(index) || load(img, index) && !img->corruptPages.count(index);
+}
+
+// FAT: 살아 있는 폴더가 끝까지 이어지는지 (TSK는 사슬이 끊기거나 맴돌면 거기까지만 읽고 아무 말도 하지 않음)
+bool chained(Image *img, TSK_FS_INFO *fs, const TSK_FS_META *m) {
+  if (!TSK_FS_TYPE_ISFAT(fs->ftype) || !m || !(m->flags & TSK_FS_META_FLAG_ALLOC) || m->type != TSK_FS_META_TYPE_DIR) return true;
+  auto fat = reinterpret_cast<FATFS_INFO *>(fs);
+  bool ex = fs->ftype == TSK_FS_TYPE_EXFAT;
+  if (m->addr == fs->root_inum) {
+    if (!ex && fs->ftype != TSK_FS_TYPE_FAT32) return true; // 자리가 정해져 있음
+  } else if (ex) {
+    // 조각나지 않은 폴더는 사슬을 적지 않음 (NoFatChain)
+    uint8_t e[64];
+    TSK_OFF_T at = static_cast<TSK_OFF_T>(FATFS_INODE_2_SECT(fat, m->addr)) * fat->ssize + FATFS_INODE_2_OFF(fat, m->addr);
+    if (tsk_fs_read(fs, at, reinterpret_cast<char *>(e), 64) < 64 || (e[32] == 0xC0 && e[33] & 2)) return true;
+  }
+  auto cluster = static_cast<const TSK_DADDR_T *>(m->content_ptr)[0];
+  for (TSK_DADDR_T n = 0; n <= fat->lastclust && n < 1 << 22; n++) {
+    if (cluster < 2 || cluster > fat->lastclust) return false;
+    auto at = linkAt(fat, cluster);
+    if (!intact(img, at) || !intact(img, at + 1)) return false;
+    TSK_DADDR_T next = 0;
+    if (fatfs_getFAT(fat, cluster, &next)) return false;
+    if (FATFS_ISEOF(next, fat->mask)) return true;
+    cluster = next;
+  }
+  return false;
 }
 
 } // namespace
@@ -435,6 +468,15 @@ EMSCRIPTEN_KEEPALIVE const char *ice_open(int id, double size, const char *paths
       }
       add(key, hex);
     };
+    // 취득할 때 원본에서 읽지 못해 채워 넣은 섹터 (조각의 검사값은 맞으므로 따로 알려야 함)
+    uint32_t errors = 0;
+    uint64_t bad = 0;
+    libewf_handle_get_number_of_acquiry_errors(img->ewf, &errors, nullptr);
+    for (uint32_t i = 0; i < errors; i++) {
+      uint64_t first = 0, count = 0;
+      if (libewf_handle_get_acquiry_error(img->ewf, i, &first, &count, nullptr) == 1) bad += count;
+    }
+    if (errors) add("read_errors", num(static_cast<int64_t>(bad)));
     uint8_t md5[16], sha1[20];
     if (libewf_handle_get_md5_hash(img->ewf, md5, sizeof md5, nullptr) == 1) hash("MD5", md5, 16);
     if (libewf_handle_get_sha1_hash(img->ewf, sha1, sizeof sha1, nullptr) == 1) hash("SHA1", sha1, 20);
@@ -514,7 +556,7 @@ EMSCRIPTEN_KEEPALIVE const char *ice_dir(int id, double start, double inode) {
   }
   // 있으면 쓰는 속성을 찾아보고 없다고 남긴 것은 덜 읽은 것이 아님
   auto why = tsk_error_get_errno();
-  bool partial = why != 0 && why != TSK_ERR_FS_ATTR_NOTFOUND;
+  bool partial = why != 0 && why != TSK_ERR_FS_ATTR_NOTFOUND || !chained(img, fs, dir->fs_file ? dir->fs_file->meta : nullptr);
   tsk_error_reset();
   return answer(out + "],\"partial\":" + (partial ? "true" : "false") + "}");
 }
@@ -611,7 +653,10 @@ EMSCRIPTEN_KEEPALIVE int ice_used(int id, double start, double first, double cou
   auto img = find(id);
   auto fs = img ? volume(img, start) : nullptr;
   if (!fs) return -1;
-  for (auto b = static_cast<TSK_DADDR_T>(first), end = b + static_cast<TSK_DADDR_T>(count); b < end; b++) {
+  // FAT의 사용 표시는 클러스터마다 있음 (블록은 섹터)
+  auto fat = TSK_FS_TYPE_ISFAT(fs->ftype) ? reinterpret_cast<FATFS_INFO *>(fs) : nullptr;
+  auto after = [&](TSK_DADDR_T b) { return fat && b >= fat->firstclustsect ? b + fat->csize - (b - fat->firstclustsect) % fat->csize : b + 1; };
+  for (auto b = static_cast<TSK_DADDR_T>(first), end = b + static_cast<TSK_DADDR_T>(count); b < end; b = after(b)) {
     if (b > fs->last_block) return -1;
     // 적힌 곳이 손상됐거나 이미지 밖이면 0(빈 자리)으로 읽히므로 모르는 것으로
     if (auto at = allocationAt(fs, b); at < 0 || !intact(img, at)) return -1;

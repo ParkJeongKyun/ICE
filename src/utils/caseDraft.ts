@@ -113,7 +113,8 @@ export async function leftoverDrafts(mine: string): Promise<CaseDraft[]> {
           !navigator.locks ||
           (await navigator.locks.request(
             key,
-            { ifAvailable: true },
+            // 살펴보는 탭끼리는 서로 막지 않게
+            { ifAvailable: true, mode: 'shared' },
             (lock) => !!lock
           ));
         const draft = free && readDraft(key);

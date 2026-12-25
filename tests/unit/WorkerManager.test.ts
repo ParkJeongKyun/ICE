@@ -160,6 +160,22 @@ describe('타임아웃 / 취소', () => {
     expect(stopProcessing).toHaveBeenCalledTimes(1);
   });
 
+  it('진행률이 오는 동안은 끊지 않고, 멈추면 끊음 (수백 GB의 해시)', async () => {
+    vi.useFakeTimers();
+    const { manager } = createManager();
+    const hash = manager.execute('PROCESS_HASH', hashPayload());
+    const result = expect(hash).rejects.toThrow('HASH_TIMEOUT');
+    const worker = latestWorker();
+    for (let i = 0; i < 100; i++) {
+      await vi.advanceTimersByTimeAsync(20_000);
+      worker.reply({ status: 'PROGRESS', stats: { id: worker.lastId() } });
+    }
+    expect(worker.terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(31_000);
+    await result;
+    expect(worker.terminated).toBe(true);
+  });
+
   it('타임아웃된 요청의 늦은 응답은 무시', async () => {
     vi.useFakeTimers();
     const { manager } = createManager();

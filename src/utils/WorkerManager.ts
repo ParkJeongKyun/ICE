@@ -35,6 +35,8 @@ export class WorkerManager {
     {
       resolve: (value: ExecuteResponse<unknown>) => void;
       reject: (reason: Error) => void;
+      /** 시간 제한을 처음부터 다시 잼 */
+      keepAlive: () => void;
       taskType: keyof TaskMap;
       file?: File; // HEIC/HEIF 썸네일 생성용
       quiet?: boolean; // 오류를 알리지 않음
@@ -126,6 +128,9 @@ export class WorkerManager {
 
         case 'PROGRESS':
           // 모든 워커의 진행률이 여기로 통합됨
+          // 워커가 일하고 있으므로 시간 제한을 처음부터 다시 잼
+          // (오래 걸리는 것과 멈춘 것을 가름: 수백 GB의 해시는 몇십 분이 걸림)
+          this.pendingRequests.forEach((req) => req.keepAlive());
           if (stats) {
             this.events.emit('PROGRESS', stats);
           }
@@ -372,7 +377,7 @@ export class WorkerManager {
 
     return new Promise((resolve, reject) => {
       // 타임아웃 설정 (워커에 취소 신호 전송 + 에러 반환)
-      const timeoutId = setTimeout(() => {
+      const expire = () => {
         // [수정됨] 해시든 분석이든 타임아웃 걸리면 무조건 하드 종료 후 부활!
         this.respawnWorker();
 
@@ -387,7 +392,8 @@ export class WorkerManager {
 
         // Promise reject (컴포넌트 로딩 상태 해제용)
         reject(new Error(timeoutCode));
-      }, timeoutMs);
+      };
+      let timeoutId = setTimeout(expire, timeoutMs);
 
       this.pendingRequests.set(id, {
         resolve: (value) => {
@@ -397,6 +403,10 @@ export class WorkerManager {
         reject: (error) => {
           clearTimeout(timeoutId);
           reject(error);
+        },
+        keepAlive: () => {
+          clearTimeout(timeoutId);
+          timeoutId = setTimeout(expire, timeoutMs);
         },
         taskType: type,
         quiet,

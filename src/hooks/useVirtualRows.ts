@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // 보이는 줄 위아래로 더 그려 두는 줄 수 (빠르게 스크롤해도 빈칸이 안 보이게)
 const OVERSCAN = 10;
@@ -28,29 +28,38 @@ export function useVirtualRows({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewHeight, setViewHeight] = useState(0);
 
-  useEffect(() => setCursor(0), [resetKey]);
+  // 사용자가 줄을 골랐는지 (처음의 맨 윗줄은 고른 것이 아님)
+  const picked = useRef(false);
+  useEffect(() => {
+    setCursor(0);
+    picked.current = false;
+  }, [resetKey]);
   // 가렸다 다시 보이면 보던 자리로
-  const seen = useRef({ resetKey, top: 0 });
+  const seen = useRef({ resetKey, top: 0, height: 0 });
 
   // 표가 새로 그려질 때마다(다른 내용, 숨겼다 다시 보임) 스크롤이 맨 위에서 시작하므로 다시 맞춤
   // 보이는 높이도 이때부터 다시 지켜봄
   useEffect(() => {
     const grid = gridRef.current;
     if (!visible || !grid) return;
-    if (seen.current.resetKey !== resetKey) seen.current = { resetKey, top: 0 };
+    if (seen.current.resetKey !== resetKey)
+      seen.current = { resetKey, top: 0, height: 0 };
     grid.scrollTop = seen.current.top;
     setScrollTop(grid.scrollTop);
-    let height = grid.clientHeight;
-    setViewHeight(height);
-    const observer = new ResizeObserver(() => {
+    // 숨겨져 있었으면 숨기기 전의 높이와 견줌
+    let height = seen.current.height || grid.clientHeight;
+    const resized = () => {
+      if (!grid.clientHeight) return; // 화면에서 숨겨짐
       // 표가 낮아져도(파일을 열면 헥스와 나란히) 보이던 고른 줄은 계속 보이게
       const bottom = headHeight + (cursorRef.current + 1) * rowHeight;
       const hidden = bottom - grid.scrollTop;
       if (hidden <= height && hidden > grid.clientHeight)
         grid.scrollTop = bottom - grid.clientHeight;
-      height = grid.clientHeight;
+      height = seen.current.height = grid.clientHeight;
       setViewHeight(height);
-    });
+    };
+    resized();
+    const observer = new ResizeObserver(resized);
     observer.observe(grid);
     return () => observer.disconnect();
   }, [resetKey, visible, headHeight, rowHeight]);
@@ -58,6 +67,7 @@ export function useVirtualRows({
   // 고른 줄이 보이도록 스크롤 (열 머리 줄에 가리지 않게)
   const moveTo = (i: number) => {
     const next = Math.max(0, Math.min(count - 1, i));
+    picked.current = true;
     setCursor(next);
     const grid = gridRef.current;
     if (!grid) return;
@@ -89,13 +99,18 @@ export function useVirtualRows({
     setCursor,
     /** 줄을 고르고 표에 초점 (키보드로 이어서) */
     pick: (i: number) => {
+      picked.current = true;
       setCursor(i);
       gridRef.current?.focus({ preventScroll: true });
     },
     moveByKey,
+    /** 고른 줄을 다른 번호로 (고르지 않았으면 그대로) */
+    follow: (i: number) => {
+      if (picked.current) moveTo(i);
+    },
     onScroll: (e: React.UIEvent<HTMLElement>) => {
       const { scrollTop: top } = e.currentTarget;
-      seen.current = { resetKey, top };
+      seen.current = { ...seen.current, resetKey, top };
       setScrollTop(top);
     },
     first: Math.min(
@@ -107,4 +122,29 @@ export function useVirtualRows({
       Math.ceil((scrollTop + viewHeight) / rowHeight) + OVERSCAN
     ),
   };
+}
+
+/**
+ * 찾는 중에 줄의 순서가 바뀌어도 고른 항목을 따라감 (Enter로 다른 파일이 열리지 않게)
+ * id: 항목마다 바뀌지 않는 값
+ */
+export function useFollowRow<T>(
+  {
+    cursor,
+    follow,
+  }: Pick<ReturnType<typeof useVirtualRows>, 'cursor' | 'follow'>,
+  rows: T[],
+  id: (row: T) => unknown
+) {
+  const last = useRef<{ rows: T[]; id: unknown }>({ rows, id: undefined });
+  useLayoutEffect(() => {
+    const now = rows[cursor] && id(rows[cursor]);
+    const before = last.current;
+    last.current = { rows, id: now };
+    if (before.rows === rows || before.id === undefined || before.id === now)
+      return;
+    const moved = rows.findIndex((r) => id(r) === before.id);
+    if (moved < 0) return;
+    follow(moved);
+  });
 }

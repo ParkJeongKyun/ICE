@@ -30,7 +30,7 @@ const ENTITIES: Record<string, string> = {
 // 글자 방향을 바꾸는 문자·제어 문자는 이름을 다르게 보이게 하므로 드러냄 ("photo\u202egpj.exe" → photoexe.jpg로 보임)
 // (U+200C, U+200D는 힌디어·이모지에 정상으로 쓰이므로 그대로)
 const HIDDEN =
-  /[\u0000-\u0008\u000b-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+  /[\u0000-\u0008\u000b-\u001f\u007f\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 const reveal = (s: string) =>
   s.replace(
     HIDDEN,
@@ -109,7 +109,8 @@ export const CSV_BOM = '\ufeff';
 export function csvLines(rows: CsvRow[]) {
   const cell = (value: string | number | undefined) => {
     if (typeof value !== 'string') return String(value ?? '');
-    const safe = reveal(value).replace(/^[=+\-@\t\r]/, "'$&");
+    // 쉼표 대신 ;으로 칸을 나누는 언어의 엑셀에서는 ; 다음도 칸의 처음이 됨
+    const safe = reveal(value).replace(/^[=+\-@\t\r]|(?<=;)[=+\-@]/g, "'$&");
     return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   return rows.map((r) => r.map(cell).join(',') + '\r\n').join('');

@@ -26,7 +26,7 @@ export class Wof {
     this.chunk = CHUNKS[algorithm] ?? 0;
     if (!this.chunk) throw new EngineError('unknown WOF compression');
     this.count = Math.ceil(item.size / this.chunk);
-    this.width = item.size > 2 ** 32 ? 8 : 4;
+    this.width = item.size >= 2 ** 32 ? 8 : 4;
     this.packed = attr[3];
     if ((this.count - 1) * this.width > this.packed)
       throw new EngineError('WOF chunk table is damaged');

@@ -38,7 +38,8 @@ const MAX_HISTORY_COUNT = 50;
 const MANDATORY_NOTIFICATION_CODES = new Set([
   // IP/위치 정보 (사용자가 명시적으로 요청한 정보)
   'IP_FETCH_SUCCESS',
-  'LEAFLET_MAP_INVALID_LOCATION',
+  // 불러온 결과 (빠진 항목이 있는지)
+  'BOOKMARKS_LOADED',
 ]);
 
 interface MessageContextType {
@@ -105,10 +106,10 @@ export const MessageProvider: React.FC<{ children: React.ReactNode }> = ({
       const { type, duration } = getToastDefaults(code);
 
       // 알림 표시 여부 결정
-      // 1. Error 타입은 무조건 표시
+      // 1. 오류와 주의(내용이 바뀜, 일부가 빠짐 등)는 무조건 표시
       // 2. 예외 리스트(IP 정보 등)도 무조건 표시
       // 3. 그 외는 사용자 설정(enabled)으로만 제어
-      const isError = type === 'error';
+      const isError = type === 'error' || type === 'warning';
       const isMandatory = MANDATORY_NOTIFICATION_CODES.has(code);
       const shouldShow = isError || isMandatory || config.notifications.enabled;
 

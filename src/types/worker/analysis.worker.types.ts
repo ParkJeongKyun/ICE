@@ -177,7 +177,8 @@ export type DiskNote =
   | 'extendedDamaged'
   | 'gptIgnored'
   | 'volumeAndPartitions'
-  | 'startCorrupt';
+  | 'startCorrupt'
+  | 'readErrors';
 
 /** 열린 디스크 이미지 */
 export interface DiskImageInfo {
@@ -218,7 +219,7 @@ export interface DiskEntry {
    * 지워진 항목의 내용을 확신할 수 없는 이유
    * shared: 지워진 다른 파일도 같은 자리를 썼음, unknown: 다시 쓰였는지 확인할 수 없음
    */
-  doubt?: 'shared' | 'unknown';
+  doubt?: 'shared' | 'unknown' | 'cloud';
   /** 내용이 이 이미지에 없음 (열 수 없음): 온라인 전용, 중복 제거 저장소, WIM 파일 안 */
   /** NTFS $BadClus:$Bad에 저장된 것이 하나도 없음 (크기만 볼륨만 함) */
   hole?: boolean;
@@ -292,6 +293,7 @@ export interface DiskQueryResult {
 export interface DiskHashStep {
   next: number; // 다음에 이어서 읽을 위치
   hashes?: { md5: string; sha1: string };
+  damaged?: boolean; // 지금까지 읽은 곳에 손상되어 0으로 채운 조각이 있음
 }
 
 /** 파일 내용의 한 조각이 이미지 안 어디에 있는지 (zero면 디스크에 없는 0 구간) */

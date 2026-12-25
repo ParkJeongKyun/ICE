@@ -70,6 +70,7 @@ const FIELDS: Record<string, string> = {
   model: 'Model',
   serial_number: 'Serial Number',
   notes: 'Notes',
+  read_errors: 'read_errors',
   MD5: 'MD5',
   SHA1: 'SHA1',
 };

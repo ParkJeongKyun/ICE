@@ -51,6 +51,11 @@ export class Walker {
       const inside: typeof this.stack = [];
       for (const it of items) {
         if (!it.dir || (it.inside && !this.found)) continue;
+        // 이름만 남음: 번호는 다른 폴더의 것이므로 그 폴더에 들어간 것으로 적지 않음
+        if (it.elsewhere) {
+          if (!it.deleted) this.failed++;
+          continue;
+        }
         const root = it.inode === this.image.volume(partition).info.root;
         const key = `${partition}|${root ? 'root' : it.inode}|${!!it.deleted}`;
         if (it.inode && this.seen.has(key)) {
@@ -59,7 +64,6 @@ export class Walker {
           continue;
         }
         this.seen.add(key);
-        if (it.elsewhere) continue;
         if (it.path.length > MAX_PATH) this.failed++;
         else inside.push({ partition, path: it.path });
       }

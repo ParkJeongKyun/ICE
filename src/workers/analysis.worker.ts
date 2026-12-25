@@ -2,16 +2,12 @@
 import { reportUncaught } from './reportUncaught';
 import {
   AnalysisWorkerRequest,
-  DiskEntry,
   DiskFindStep,
   DiskLostStep,
-  DiskHardFile,
   DiskHashStep,
   DiskLocateStep,
   DiskScanStep,
-  DiskImageInfo,
   EngineType,
-  WasmResponse,
   WasmDetectTypeFunction,
   WasmExifFunction,
   WasmPeFunction,
@@ -123,7 +119,7 @@ class AnalysisWorker {
   // 디스크 전체 해시를 계산하는 중인 세션 (토막 사이에 이어 쓰는 해시 상태)
   private diskHashing = new Map<
     number,
-    { next: number; md5: IHasher; sha1: IHasher }
+    { next: number; damaged: boolean; md5: IHasher; sha1: IHasher }
   >();
 
   // 엔진별 로딩 Promise (중복 요청 시 같은 로딩을 함께 대기)
@@ -1010,6 +1006,7 @@ class AnalysisWorker {
           const [md5, sha1] = await Promise.all([createMD5(), createSHA1()]);
           this.diskHashing.set(session!, {
             next: 0,
+            damaged: false,
             md5: md5.init(),
             sha1: sha1.init(),
           });
@@ -1022,20 +1019,25 @@ class AnalysisWorker {
         let finished = false;
         while (state.next < end && !finished) {
           const want = Math.min(DISK_HASH_READ, end - state.next);
-          const read = onDisk((disks) =>
+          const got = onDisk((disks) =>
             disks.raw(session!, state.next, buffer.subarray(0, want))
-          )?.read;
-          if (read === undefined) {
+          );
+          if (!got) {
             this.diskHashing.delete(session!);
             return failRead('DISK_READ_FAILED');
           }
+          const { read, damaged } = got;
+          state.damaged ||= damaged;
           const bytes = buffer.subarray(0, read);
           state.md5.update(bytes);
           state.sha1.update(bytes);
           state.next += read;
           finished = read < want;
         }
-        const step: DiskHashStep = { next: state.next };
+        const step: DiskHashStep = {
+          next: state.next,
+          damaged: state.damaged,
+        };
         if (finished) {
           this.diskHashing.delete(session!);
           step.hashes = {

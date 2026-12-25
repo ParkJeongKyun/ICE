@@ -69,6 +69,15 @@ const compare: Record<SortKey, (a: DiskEntry, b: DiskEntry) => number> = {
   id: (a, b) => (mftNumber(a) ?? -1) - (mftNumber(b) ?? -1),
 };
 
+// 목록마다 다른 번호: 같은 폴더도 다시 읽으면 줄이 밀릴 수 있음 (지워진 폴더를 찾으면 $OrphanFiles가 생김)
+const listIds = new WeakMap<DiskEntry[], number>();
+let lastListId = 0;
+const listId = (list?: DiskEntry[]) => {
+  if (!list) return 0;
+  if (!listIds.has(list)) listIds.set(list, ++lastListId);
+  return listIds.get(list)!;
+};
+
 /**
  * 파일 목록 창 (FTK의 File List처럼): 왼쪽 탐색기에서 고른 폴더의 내용을 표로
  * 열 머리를 눌러 정렬, 두 번 누르거나 Enter로 열기 (폴더는 들어가고 파일은 탭으로),
@@ -126,7 +135,7 @@ const DiskFileList: React.FC = () => {
     return () => observer.disconnect();
   }, [key, visible]);
 
-  const resetKey = `${key}|${sort.key}|${sort.desc}`;
+  const resetKey = `${key}|${listId(entries)}|${sort.key}|${sort.desc}`;
   const {
     selected: chosen,
     clickRow,

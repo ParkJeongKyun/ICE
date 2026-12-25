@@ -145,6 +145,7 @@ const Bookmarks: React.FC = () => {
                     {b.range.length.toLocaleString()} B
                   </Detail>
                 )}
+                {b.changed && <Detail>{t('changedContent')}</Detail>}
                 {/* 파일이 없어도 메모와 보고서는 되고, 그 위치로 가는 것만 안 됨 */}
                 {!key && !(b.disk && imagesOf(b).length) && (
                   <Detail>

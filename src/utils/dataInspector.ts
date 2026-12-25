@@ -1,5 +1,4 @@
 import {
-  getDate,
   getUtcWallDate,
   getZonedDate,
   type DateFormat,
@@ -217,8 +216,11 @@ export function bytesToDOSDate(
   const day = val & 0x1f;
   if (month < 1 || month > 12 || day < 1 || day > 31) return '-';
 
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? '-' : getDate(date, format).split(' ')[0]; // 날짜 부분만 추출
+  // 시간대가 없는 값이라 UTC로만 다룸 (서머타임이 시작하는 날에 바뀌지 않게)
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCDate() !== day) return '-'; // 2월 31일처럼 없는 날
+  const shown = getUtcWallDate(date, format);
+  return shown.slice(0, shown.lastIndexOf(' ')); // 날짜 부분만 추출
 }
 
 // DOS Time (2 bytes)
@@ -257,8 +259,7 @@ export function bytesToDOSDateTime(
   const timeStr = bytesToDOSTime(timeBytes, littleEndian);
   if (dateStr === '-' || timeStr === '-') return '-';
 
-  const dateTime = new Date(`${dateStr}T${timeStr}`);
-  return isNaN(dateTime.getTime()) ? '-' : getDate(dateTime, format);
+  return getUtcWallDate(Date.parse(`${dateStr}T${timeStr}Z`), format);
 }
 
 // time_t 32bit (4 bytes)

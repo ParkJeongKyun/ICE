@@ -5,6 +5,7 @@ import {
   getBytes,
   getDate,
   getZonedDate,
+  getExifDate,
 } from '@/utils/formatters';
 
 describe('formatOffset', () => {
@@ -65,4 +66,11 @@ describe('getZonedDate', () => {
       process.env.TZ = before;
     }
   });
+});
+
+it('EXIF 시각: 적힌 그대로, 없는 날이나 빈 값은 바꾸지 않음', () => {
+  expect(getExifDate('2024:03:10 02:30:00')).toBe('2024-03-10 02:30:00');
+  expect(getExifDate('2024:03:10')).toBe('2024-03-10 00:00:00');
+  for (const raw of ['2024:02:31 00:00:00', '0000:00:00 00:00:00', '    :  '])
+    expect(getExifDate(raw)).toBe('');
 });

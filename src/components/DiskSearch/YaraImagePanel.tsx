@@ -11,7 +11,6 @@ import { useTranslations } from 'next-intl';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import MatchList from '@/components/Yara/MatchList';
 import YaraRules from '@/components/Yara/YaraRules';
-import { DownloadIcon, FolderIcon } from '@/components/DiskIcons/DiskIcons';
 import {
   Cell,
   Count,
@@ -27,6 +26,7 @@ import type { DiskQueryRow } from '@/types/worker/analysis.worker.types';
 import { entryLabel, parentPath } from '@/utils/diskImage';
 import { CSV_BOM, csvLines } from '@/utils/report';
 import { saveFile } from '@/utils/saveFile';
+import { useFollowRow } from '@/hooks/useVirtualRows';
 import SearchFrame from './SearchFrame';
 import { Field, Note, YARA_COLUMNS, YaraBox } from './DiskSearch.styles';
 
@@ -51,6 +51,7 @@ const YaraImagePanel: React.FC<{
   const hits = scan?.hits ?? [];
   const running = scan?.status === 'running';
   const grid = useGridRows(hits.length, `${imageKey}|${run}`);
+  useFollowRow(grid, hits, (h) => h.matches);
   const { cursor } = grid;
   const chosen = hits[cursor] as (typeof hits)[number] | undefined;
 

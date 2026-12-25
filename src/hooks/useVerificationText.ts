@@ -9,11 +9,12 @@ export function useVerificationText() {
     (state: Exclude<DiskVerification, { status: 'running' }>) => {
       if (state.status === 'failed') return t('verifyFailed');
       const hashes = state.compared.join(', ');
-      return {
+      const text = {
         match: t('verifyMatch', { hashes }),
         mismatch: t('verifyMismatch', { hashes }),
         noHash: t('verifyNoHash'),
       }[state.status];
+      return state.damaged ? `${text}. ${t('verifyDamaged')}` : text;
     },
     [t]
   );

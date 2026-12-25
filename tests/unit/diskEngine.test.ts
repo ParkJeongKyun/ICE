@@ -10,6 +10,8 @@ import { Engine, type DiskSource } from '@/workers/disk/engine';
 import { EWF_MISSING } from '@/workers/disk/ewf';
 import { DiskSessions, NoSession } from '@/workers/disk/sessions';
 import { overlapping, type Item } from '@/workers/disk/volume';
+import type { DiskImage } from '@/workers/disk/image';
+import { Walker } from '@/workers/disk/walk';
 import { Wof } from '@/workers/disk/wof';
 import { at, emptyExfat, entry, formattedExfat } from '../fixtures/exfat';
 
@@ -30,6 +32,45 @@ const source = (name: string, bytes: Uint8Array): DiskSource => ({
 });
 const hash = (kind: string, b: Uint8Array) =>
   createHash(kind).update(b).digest('hex');
+
+/** E01의 맨 끝(done) 앞에 취득 때 읽지 못한 섹터 목록(error2)을 끼워 넣음 */
+function withReadErrors(ewf: Buffer, errors: [first: number, count: number][]) {
+  const SECTION = 76;
+  const done = ewf.length - SECTION;
+  const list = Buffer.alloc(520 + errors.length * 8 + 4);
+  list.writeUInt32LE(errors.length, 0);
+  list.writeUInt32LE(adler32(list.subarray(0, 516)), 516);
+  errors.forEach(([first, count], i) => {
+    list.writeUInt32LE(first, 520 + i * 8);
+    list.writeUInt32LE(count, 524 + i * 8);
+  });
+  const end = list.length - 4;
+  list.writeUInt32LE(adler32(list.subarray(520, end)), end);
+  const section = (type: string, next: number, size: number) => {
+    const b = Buffer.alloc(SECTION);
+    b.write(type, 'latin1');
+    b.writeBigUInt64LE(BigInt(next), 16);
+    b.writeBigUInt64LE(BigInt(size), 24);
+    b.writeUInt32LE(adler32(b.subarray(0, 72)), 72);
+    return b;
+  };
+  const moved = done + SECTION + list.length;
+  return Buffer.concat([
+    ewf.subarray(0, done),
+    section('error2', moved, SECTION + list.length),
+    list,
+    section('done', moved, 0),
+  ]);
+}
+const adler32 = (bytes: Uint8Array) => {
+  let a = 1;
+  let b = 0;
+  for (const v of bytes) {
+    a = (a + v) % 65521;
+    b = (b + a) % 65521;
+  }
+  return ((b << 16) | a) >>> 0;
+};
 
 let engine: Engine;
 let disks: DiskSessions;
@@ -183,6 +224,75 @@ describe('읽기 문제', () => {
       expect(disks.list(session, 0, '/').partial).toBe(true);
     const b = new Uint8Array(4 << 20);
     expect(disks.raw(session, 0, b).damaged).toBe(true);
+  });
+
+  it('취득 때 읽지 못한 섹터가 적힌 E01: 수를 보이고 이미지에 안내', () => {
+    const { info, notes } = disks.open([
+      source(
+        'a.E01',
+        withReadErrors(fixture('ntfs.E01'), [
+          [10, 8],
+          [100, 3],
+        ])
+      ),
+    ]);
+    expect(info?.read_errors).toBe('11');
+    expect(notes).toContain('readErrors');
+    expect(open('ntfs.E01').notes).not.toContain('readErrors');
+  });
+
+  it.each([
+    ['끊김', 0],
+    ['맴돎', 2],
+  ])('FAT 폴더의 사슬이 %s: 일부만 읽은 것으로', (_, next) => {
+    const image = fixture('disk.img');
+    const whole = disks.open([source('a.img', image)]);
+    expect(disks.list(whole.session, 1, '/MANY').partial).toBe(false);
+
+    const start = whole.partitions[0].start;
+    const boot = image.subarray(start);
+    const fat = start + boot.readUInt16LE(14) * 512;
+    const size = boot.readUInt16LE(22) * 512;
+    // MANY 폴더의 첫 클러스터
+    const root = image.indexOf('MANY       ', start + size);
+    const cluster = image.readUInt16LE(root + 26);
+    for (let copy = 0; copy < boot[16]; copy++) {
+      const at = fat + copy * size + Math.floor((cluster * 3) / 2);
+      const old = image.readUInt16LE(at);
+      const value = next ? cluster : 0;
+      image.writeUInt16LE(
+        cluster % 2 ? (old & 0xf) | (value << 4) : (old & 0xf000) | value,
+        at
+      );
+    }
+    const { session } = disks.open([source('b.img', image)]);
+    expect(disks.list(session, 1, '/MANY').partial).toBe(true);
+    expect(disks.list(session, 1, '/').partial).toBe(false);
+  });
+
+  it('이름만 남은 옛 폴더가 먼저 나와도, 그 번호를 쓰는 진짜 폴더에 들어감', () => {
+    const folder = (name: string, elsewhere?: 'place') => ({
+      name,
+      path: `/${name}`,
+      dir: true,
+      deleted: true,
+      inode: 100,
+      elsewhere,
+    });
+    const image = {
+      id: 1,
+      engine: {},
+      layout: { partitions: [{ index: 1, fs: 'ntfs' }] },
+      volume: () => ({ info: { root: 5 }, keepOnly() {} }),
+      list: (_: number, path: string) => ({
+        partial: false,
+        items: path === '/' ? [folder('old', 'place'), folder('real')] : [],
+      }),
+    } as unknown as DiskImage;
+    const walk = new Walker(image);
+    while (walk.next());
+    expect(walk.folders).toBe(2);
+    expect(walk.failed).toBe(0);
   });
 
   it('잘린 NTFS: 남은 것은 보여 주고, 없는 파일은 0이 아니라 오류', () => {

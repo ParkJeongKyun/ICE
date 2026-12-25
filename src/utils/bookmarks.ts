@@ -52,6 +52,8 @@ export interface Bookmark {
   range?: { offset: number; length: number; bytes: string };
   /** imported: 불러온 북마크 파일에 적힌 값 (ICE가 다시 확인하지 않음) */
   hashes?: { md5: string; sha256: string; imported?: boolean };
+  /** 다시 확인했더니 북마크할 때와 내용이 달랐음 */
+  changed?: boolean;
 }
 
 const toHex = (bytes: Uint8Array) =>
@@ -303,7 +305,9 @@ function parseOne(value: unknown): Bookmark | null {
       overwritten: disk.overwritten === true || undefined,
       assumed: disk.assumed === true || undefined,
       doubt:
-        disk.doubt === 'shared' || disk.doubt === 'unknown'
+        disk.doubt === 'shared' ||
+        disk.doubt === 'unknown' ||
+        disk.doubt === 'cloud'
           ? disk.doubt
           : undefined,
       encrypted: disk.encrypted === true || undefined,
@@ -323,6 +327,7 @@ function parseOne(value: unknown): Bookmark | null {
       return null;
     out.range = { offset, length, bytes };
   }
+  if (b.changed === true) out.changed = true;
   if (!b.hashes) return out;
   const hashes = object(b.hashes);
   const md5 = matching(hashes.md5, /^[0-9a-f]{32}$/i);
@@ -339,6 +344,7 @@ function parseOne(value: unknown): Bookmark | null {
 /** 두 북마크의 내용이 같은지 볼 때 쓰는 문자열 (저장했다 불러온 모양으로 맞춰 값의 순서에 상관없게) */
 export const bookmarkKey = (b: Bookmark) => {
   const same = parseOne(JSON.parse(JSON.stringify(b)));
-  delete same?.hashes?.imported; // 어디서 온 값인지는 내용이 아님
+  delete same?.hashes?.imported; // 어디서 온 값인지, 확인한 결과는 내용이 아님
+  delete same?.changed;
   return JSON.stringify(same);
 };

@@ -4,13 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import en from '../../src/locales/en/translation.json';
 import ko from '../../src/locales/ko/translation.json';
 import { buildPe } from '../fixtures/pe';
-import {
-  FIXTURES,
-  openFile,
-  patternFile,
-  presetConfig,
-  selectedOffset,
-} from './helpers';
+import { FIXTURES, openFile, presetConfig, selectedOffset } from './helpers';
 
 const d = ko.diskExplorer;
 const v = ko.centerView;

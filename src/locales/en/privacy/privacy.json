@@ -64,7 +64,7 @@
         },
         {
           "bold": "Scope of External Service Calls:",
-          "text": " IP lookup runs only when you use its menu, and the location (map and address) feature runs only when you open a photo with location data and it is allowed in the settings. Otherwise we never transmit your location or IP information in the background."
+          "text": " IP lookup runs only when you use its menu, and the location (map and address) feature runs only when you click 'Show Map' for a photo with location data, or have turned on automatic maps in the settings. Otherwise we never transmit your location or IP information in the background."
         },
         {
           "bold": "AI Agent Integration (Optional):",

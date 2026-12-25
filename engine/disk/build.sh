@@ -12,7 +12,6 @@ TSK=4.15.0 TSK_SHA=3a8c1e7d18a9b81f3e5e8aa78313974aceaafc6e051d636bc92cd7168286e
 WIM=1.14.5 WIM_SHA=84221a3abd5b91228f15f8e6065c335a336237b5738197b75bf419eea561a194
 EWF=20140817 EWF_SHA=6dbbefe68e913243dc000b9daaf59f293e33c2340024f7dfb144f1ad90b06544
 
-mkdir -p "$build/obj"
 fetch() { # 주소 검사값 폴더
   [ -d "$build/$3" ] && return
   curl -fsSL "$1" -o "$build/$3.tar.gz"
@@ -24,6 +23,8 @@ fetch "https://github.com/libyal/libewf-legacy/releases/download/$EWF/libewf-$EW
 fetch "https://wimlib.net/downloads/wimlib-$WIM.tar.gz" $WIM_SHA wimlib-$WIM
 if [ ! -d "$build/emsdk" ]; then
   git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git "$build/emsdk"
+fi
+if ! grep -qs "$EMSDK" "$build/emsdk/upstream/emscripten/emscripten-version.txt"; then
   "$build/emsdk/emsdk" install $EMSDK >/dev/null && "$build/emsdk/emsdk" activate $EMSDK >/dev/null
 fi
 source "$build/emsdk/emsdk_env.sh" >/dev/null 2>&1
@@ -31,6 +32,9 @@ source "$build/emsdk/emsdk_env.sh" >/dev/null 2>&1
 tsk=$build/sleuthkit-$TSK ewf=$build/libewf-$EWF wim=$build/wimlib-$WIM jobs=${JOBS:-6}
 # 스레드를 쓰지 않음: SharedArrayBuffer는 GitHub Pages에서 쓸 수 없음
 common=(-O2 -DNDEBUG -DHAVE_CONFIG_H -sUSE_ZLIB=1 -Wno-everything)
+# 버전이나 설정이 바뀌면 처음부터 다시 (앞의 것이 섞이지 않게)
+export obj=$build/obj-$(echo "$EMSDK $TSK $WIM $EWF ${common[*]}" | shasum | cut -c1-12)
+mkdir -p "$obj"
 
 if [ ! -f "$ewf/libewf/.libs/libewf.a" ]; then
   (cd "$ewf" && emconfigure ./configure --disable-shared --enable-static --without-openssl --without-libuuid \
@@ -43,12 +47,13 @@ if [ ! -f "$tsk/tsk/tsk_config.h" ]; then
     --disable-multithreading CFLAGS=-O2 CXXFLAGS=-O2) >"$build/tsk.log" 2>&1
 fi
 
-export build tsk
+export tsk
 compile() {
-  local obj=$build/obj/${1//\//_}.o
-  [ "$obj" -nt "$tsk/$1" ] && return
+  local to=$obj/${1//\//_}.o
+  [ -s "$to" ] && return
   cd "$tsk"
-  if [[ $1 == *.cpp ]]; then em++ -std=c++17 "${@:2}" -c "$1" -o "$obj"; else emcc "${@:2}" -c "$1" -o "$obj"; fi
+  if [[ $1 == *.cpp ]]; then em++ -std=c++17 "${@:2}" -c "$1" -o "$to.part"; else emcc "${@:2}" -c "$1" -o "$to.part"; fi
+  mv "$to.part" "$to"
 }
 export -f compile
 # img_io.c는 넣지 않음: engine.cpp의 tsk_img_read를 씀
@@ -59,10 +64,10 @@ tr '\n' '\0' <"$build/files.txt" |
 
 # wimlib은 압축을 푸는 파일만 (LGPL로 쓸 수 있는 부분)
 for f in decompress_common lzx_common lzx_decompress xpress_decompress; do
-  emcc -O2 -D_GNU_SOURCE -I"$wim/include" -Wno-everything -c "$wim/src/$f.c" -o "$build/obj/wimlib_$f.o"
+  emcc -O2 -D_GNU_SOURCE -I"$wim/include" -Wno-everything -c "$wim/src/$f.c" -o "$obj/wimlib_$f.o"
 done
 
-em++ -std=c++17 "${common[@]}" -I"$tsk" -I"$tsk/tsk" -I"$ewf/include" -I"$ewf/common" -I"$wim/include" "$here/engine.cpp" "$build"/obj/*.o \
+em++ -std=c++17 "${common[@]}" -I"$tsk" -I"$tsk/tsk" -I"$ewf/include" -I"$ewf/common" -I"$wim/include" "$here/engine.cpp" "$obj"/*.o \
   "$ewf/libewf/.libs/libewf.a" -o "$build/$name.js" \
   -sMODULARIZE=1 -sEXPORT_NAME=createDiskEngine -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB \
   -sSTACK_SIZE=4MB -sFORCE_FILESYSTEM=1 -sEXPORTED_FUNCTIONS=_malloc,_free \

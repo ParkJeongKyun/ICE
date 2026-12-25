@@ -40,6 +40,21 @@ const MAX_STRING_CHARS = 256;
 const latin1 = new TextDecoder('latin1');
 const utf16le = new TextDecoder('utf-16le');
 
+export interface FoundString {
+  offset: number;
+  /** 문자열이 끝난 다음 바이트 */
+  end: number;
+  encoding: string;
+  value: string;
+}
+
+/**
+ * 이어서 찾을 위치 (마지막 문자열의 뒷부분이 새 문자열처럼 나오지 않게 그 끝에서)
+ * 마지막 글자에서 다른 종류의 문자열이 시작할 수 있어 한 바이트 앞에서
+ */
+export const nextStringOffset = (found: FoundString[]) =>
+  found[found.length - 1].end - 1;
+
 /**
  * ASCII, UTF-16LE 문자열을 파일 앞에서부터 limit개까지 추출
  * 종류별로 각각 limit개까지 찾은 뒤 오프셋 순으로 합쳐 자름
@@ -51,7 +66,6 @@ export function extractStrings(
   minLength: number,
   limit: number
 ) {
-  type Found = { offset: number; encoding: string; value: string };
   const printable = (b: number) => b >= 0x20 && b < 0x7f;
   // 긴 문자열은 앞부분만 (바이트 수로 잘라 디코딩)
   const decode = (
@@ -66,7 +80,7 @@ export function extractStrings(
     return chars > MAX_STRING_CHARS ? `${text}… (${chars} chars)` : text;
   };
 
-  const ascii: Found[] = [];
+  const ascii: FoundString[] = [];
   for (let i = 0, start = -1; i <= bytes.length && ascii.length < limit; i++) {
     if (i < bytes.length && printable(bytes[i])) {
       if (start < 0) start = i;
@@ -74,6 +88,7 @@ export function extractStrings(
       if (i - start >= minLength)
         ascii.push({
           offset: base + start,
+          end: base + i,
           encoding: 'ascii',
           value: decode(latin1, start, i, 1),
         });
@@ -83,7 +98,7 @@ export function extractStrings(
 
   // UTF-16LE는 짝수, 홀수 위치에서 시작하는 문자열을 모두 찾음
   const wide = [0, 1].map((align) => {
-    const found: Found[] = [];
+    const found: FoundString[] = [];
     for (let i = align, start = -1; found.length < limit; i += 2) {
       const isChar =
         i + 1 < bytes.length && printable(bytes[i]) && bytes[i + 1] === 0;
@@ -94,6 +109,7 @@ export function extractStrings(
       if (start >= 0 && (i - start) / 2 >= minLength)
         found.push({
           offset: base + start,
+          end: base + i,
           encoding: 'utf16le',
           value: decode(utf16le, start, i, 2),
         });

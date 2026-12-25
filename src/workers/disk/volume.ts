@@ -116,6 +116,8 @@ export class Volume {
   private shared?: Set<string> | null;
   /** 살아 있는 파일의 이름들: 상위 폴더 → [이름, 번호, 순번, 폴더인지] (망가진 폴더가 있을 때만) */
   private names?: LiveNames;
+  /** 고아 파일을 찾다가 실패함: 엔진은 두 번째부터 찾은 데까지를 다 찾은 것처럼 줌 */
+  private halted = false;
   /** 폴더를 읽는 것과 상관없는 일로 늘어난 손상 표시 */
   private aside = 0;
 
@@ -232,7 +234,10 @@ export class Volume {
    * 폴더의 이름들
    * NTFS에서 폴더의 색인이 망가졌으면 파일마다 적힌 상위 폴더로 채움 (그래도 다 알 수는 없으므로 일부만 읽은 것으로)
    */
-  private folder(inode: number) {
+  private folder(inode: number): {
+    entries: NameAnswer[];
+    partial: boolean;
+  } {
     if (!this.ntfs) return this.dir(inode);
     const before = this.marks();
     let entries: NameAnswer[] = [];
@@ -243,12 +248,24 @@ export class Volume {
     } catch (error) {
       if (!(error instanceof EngineError)) throw error;
       broken = error;
+      if (inode === this.info.root && !this.halted) {
+        this.halted = true;
+        return this.folder(inode);
+      }
     }
+    if (inode === this.info.root) partial ||= this.halted;
     if (!broken && !partial && this.marks() === before)
       return { entries, partial };
     const seen = new Set(entries.map((n) => `${n.addr}|${n.name}`));
     let found = 0;
-    for (const [name, addr, seq, isDir] of this.liveNames().get(inode) ?? []) {
+    let names: LiveNames | undefined;
+    try {
+      names = this.liveNames();
+    } catch (error) {
+      // $MFT도 끝까지 읽지 못함: 읽은 것만
+      if (!(error instanceof EngineError)) throw error;
+    }
+    for (const [name, addr, seq, isDir] of names?.get(inode) ?? []) {
       if (seen.has(`${addr}|${name}`)) continue;
       found++;
       entries.push({
@@ -519,8 +536,12 @@ export class Volume {
       else it.elsewhere = 'wim';
     } else if (tag === 0x80000013) it.elsewhere = 'dedup';
     else if (tag === 0x80000008) it.elsewhere = 'wim';
-    else if ((tag & 0xffff0fff) >>> 0 === 0x9000001a && this.empty(it))
-      it.elsewhere = 'cloud';
+    else if ((tag & 0xffff0fff) >>> 0 === 0x9000001a) {
+      if (this.empty(it)) it.elsewhere = 'cloud';
+      // 일부만 내려받음: 나머지는 0으로 읽힘
+      else if (it.attr?.[8].some((run) => run[2] & RUN.sparse))
+        it.doubt = 'cloud';
+    }
   }
 
   /** 크기는 있지만 저장된 것이 없는지 */

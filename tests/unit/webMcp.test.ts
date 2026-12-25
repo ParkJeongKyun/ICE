@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractStrings,
+  nextStringOffset,
   hexDump,
   hexOffset,
   num,
@@ -54,21 +55,30 @@ describe('extractStrings', () => {
       0xff,
     ]);
     expect(extractStrings(data, 100, 6, 10)).toEqual([
-      { offset: 102, encoding: 'ascii', value: 'hello world' },
-      { offset: 115, encoding: 'utf16le', value: 'wide text' },
+      { offset: 102, end: 113, encoding: 'ascii', value: 'hello world' },
+      { offset: 115, end: 133, encoding: 'utf16le', value: 'wide text' },
     ]);
   });
 
   it('파일 끝까지 이어진 UTF-16 문자열도 찾음', () => {
     expect(extractStrings(utf16('until the end'), 0, 6, 10)).toEqual([
-      { offset: 0, encoding: 'utf16le', value: 'until the end' },
+      { offset: 0, end: 26, encoding: 'utf16le', value: 'until the end' },
     ]);
   });
 
   it('최소 길이보다 짧은 문자열은 제외', () => {
     expect(extractStrings(bytes('\x00abc\x00abcdef\x00'), 0, 6, 10)).toEqual([
-      { offset: 5, encoding: 'ascii', value: 'abcdef' },
+      { offset: 5, end: 11, encoding: 'ascii', value: 'abcdef' },
     ]);
+  });
+
+  it('이어서 찾으면 앞 문자열의 뒷부분이 나오지 않고, 맞닿은 다음 문자열은 나옴', () => {
+    const data = bytes('first text\x00second text\x00');
+    const first = extractStrings(data, 0, 6, 1);
+    const from = nextStringOffset(first);
+    expect(
+      extractStrings(data.subarray(from), from, 6, 10).map((s) => s.value)
+    ).toEqual(['second text']);
   });
 
   it('개수 제한에 걸려도 앞쪽의 UTF-16 문자열이 빠지지 않음', () => {

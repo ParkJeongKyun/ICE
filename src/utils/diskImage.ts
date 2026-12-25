@@ -126,12 +126,15 @@ export type DiskVerification =
       sha1: string;
       /** 비교한 해시 이름 (E01에 기록된 것만) */
       compared: string[];
+      /** 손상되어 0으로 채운 조각까지 넣어 계산한 해시 */
+      damaged?: boolean;
     };
 
 /** 기록된 해시가 하나라도 다르면 불일치, 기록된 것이 없으면 noHash */
 export function compareEwfHashes(
   info: Record<string, string> | null | undefined,
-  now: { md5: string; sha1: string }
+  now: { md5: string; sha1: string },
+  damaged?: boolean
 ): DiskVerification {
   const stored = [
     { name: 'MD5', then: info?.MD5, now: now.md5 },
@@ -142,6 +145,7 @@ export function compareEwfHashes(
     status: !stored.length ? 'noHash' : same ? 'match' : 'mismatch',
     ...now,
     compared: stored.map((h) => h.name),
+    ...(damaged && { damaged }),
   };
 }
 

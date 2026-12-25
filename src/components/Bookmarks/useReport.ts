@@ -80,7 +80,12 @@ export function useReport() {
 
   const state = useCallback(
     (b: Bookmark) =>
-      [entryState(b.disk ?? {}, tDisk), b.hashes?.imported && t('importedHash')]
+      [
+        entryState(b.disk ?? {}, tDisk),
+        b.changed
+          ? t('changedContent')
+          : b.hashes?.imported && t('importedHash'),
+      ]
         .filter(Boolean)
         .join(', '),
     [t, tDisk]

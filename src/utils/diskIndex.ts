@@ -203,7 +203,7 @@ export class DiskIndex {
         found.push(i);
         const { entry } = this.items[i];
         local ||= !!entry.local;
-        if (!entry.dir) bytes += entry.size;
+        if (!entry.dir && !entry.hole) bytes += entry.size;
       }
     const { sort } = q;
     const entry = (i: number) => this.items[i].entry;

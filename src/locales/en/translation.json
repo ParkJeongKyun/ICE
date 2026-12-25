@@ -361,7 +361,7 @@
     "notifications": {
       "title": "Notifications",
       "enable": "Enable Notifications",
-      "note": "Errors and some messages always shown."
+      "note": "Errors and warnings are always shown."
     },
     "analysis": {
       "title": "Analysis",
@@ -427,7 +427,8 @@
     "doubt": "content uncertain",
     "doubtHints": {
       "shared": "Another deleted file also used the same space, so the content shown may belong to that file",
-      "unknown": "The record of used space could not be read, so ICE cannot tell whether another file now uses this space"
+      "unknown": "The record of used space could not be read, so ICE cannot tell whether another file now uses this space",
+      "cloud": "Only part of this file was downloaded from online storage such as OneDrive. The parts that were not downloaded are shown as zeros"
     },
     "elsewhere": "no content",
     "elsewhereHints": {
@@ -446,6 +447,7 @@
       "gptIgnored": "An older partition table (GPT) that differs from the one in use (MBR) remains. The disk may have been divided differently before",
       "volumeAndPartitions": "There is a volume at the very start of the disk as well as partitions, so both are shown",
       "startCorrupt": "The partition table or the start of a volume is in a damaged part of the E01. Something may be missing",
+      "readErrors": "Some sectors of the original disk could not be read when this image was made. They were filled with zeros or similar, so the content of files stored there differs from the original",
       "partitionOutside": "Partitions outside the image were left out. The image may be cut off",
       "partitionCut": "A partition extends past the end of the image. The image may be cut off and some content missing"
     },
@@ -585,6 +587,7 @@
     "verifyMatch": "Match ({hashes})",
     "verifyMismatch": "Mismatch: content differs from acquisition ({hashes} compared)",
     "verifyNoHash": "No recorded hash to compare",
+    "verifyDamaged": "The image is damaged; the damaged parts were counted as zeros",
     "verifyFailed": "Could not read the whole image",
     "md5Now": "MD5 (calculated now)",
     "sha1Now": "SHA1 (calculated now)",
@@ -673,6 +676,7 @@
     "type": "Type",
     "noHash": "Not calculated",
     "importedHash": "hashes loaded from file (not rechecked)",
+    "changedContent": "content differs from when it was bookmarked",
     "hashAgain": "Recheck hashes",
     "range": "Selected Range",
     "added": "Bookmarked At",
@@ -680,6 +684,7 @@
     "sizeBytes": "Size (bytes)",
     "rangeStart": "Range Start",
     "rangeLength": "Range Length",
+    "infoKept": "The case name or author in the file ({info}) differs from the current one and was not used.",
     "skipped": "{count} unreadable items were skipped.",
     "cancelHash": "Cancel",
     "imageNotOpen": "Not checked: the image is not open in the Explorer",

@@ -25,13 +25,14 @@ export function useCaseFile() {
       try {
         const result = await run();
         if (!result) return;
-        const { count, same, skipped, memo } = result;
+        const { count, same, skipped, memo, unused } = result;
         eventBus.emit('toast', {
           code: 'BOOKMARKS_LOADED',
           message: [
             (count > 0 || !memo) && t('loaded', { count }),
             memo && t('memoLoaded'),
             same > 0 && t('alreadyHere', { count: same }),
+            unused && t('infoKept', { info: unused }),
             skipped > 0 && t('skipped', { count: skipped }),
           ]
             .filter(Boolean)

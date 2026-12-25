@@ -19,7 +19,7 @@ import {
   NoDataMessage,
 } from '../../InfoCollapse.styles';
 import type { ExifRow } from '@/types';
-import { formatOffset, getDate } from '@/utils/formatters';
+import { formatOffset, getExifDate } from '@/utils/formatters';
 
 const ExifTagsCollapse: React.FC = () => {
   const t = useTranslations();
@@ -54,31 +54,8 @@ const ExifTagsCollapse: React.FC = () => {
     (tag: string, rawData: string): string => {
       const dateTags = ['DateTime', 'DateTimeOriginal', 'DateTimeDigitized'];
       if (dateTags.includes(tag)) {
-        let date = new Date(rawData);
-        if (isNaN(date.getTime())) {
-          const exifDateRegex =
-            /^(\d{4}):(\d{2}):(\d{2})(?:\s+(\d{2}):(\d{2}):(\d{2}))?/;
-          const match = rawData.match(exifDateRegex);
-
-          if (match) {
-            const year = match[1];
-            const month = match[2];
-            const day = match[3];
-            const hours = match[4] || '00';
-            const minutes = match[5] || '00';
-            const seconds = match[6] || '00';
-
-            const isoString = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
-            date = new Date(isoString);
-          }
-        }
-
-        // 3. 유효한 날짜 객체가 만들어졌다면 포맷팅해서 반환
-        if (!isNaN(date.getTime())) {
-          return getDate(date, config.ui.dateFormat); // 기존 포맷팅 함수 사용
-        }
-
-        // 정규식도 안 통하는 쓰레기값(예: "0000:00:00")이면 원본 그대로 반환하도록 아래로 흘려보냄
+        const shown = getExifDate(rawData, config.ui.dateFormat);
+        if (shown) return shown;
       }
 
       // 날짜가 아니거나 변환에 실패한 경우 기존 로직 수행

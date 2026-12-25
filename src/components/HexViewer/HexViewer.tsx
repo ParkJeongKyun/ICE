@@ -704,6 +704,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
         tabIndex={0}
         onMouseDown={(e) => e.currentTarget.focus()}
         onKeyDown={(e) => {
+          handleKeyDown(e);
           // 헥스는 그림이라 브라우저의 찾기로는 찾을 수 없음 → 검색 칸으로
           if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f') return;
           const input = document.getElementById(SEARCH_INPUT_ID);
@@ -738,7 +739,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onContextMenu={handleContextMenu}
-            onKeyDown={handleKeyDown}
             tabIndex={-1}
           />
         </CanvasArea>

@@ -807,7 +807,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             if (data.hashes) {
               // 디스크 크기만큼 읽지 못했으면 비교할 수 없음
               if (data.next !== info.size) throw new Error('DISK_READ_FAILED');
-              return compareEwfHashes(info.info, data.hashes);
+              return compareEwfHashes(info.info, data.hashes, data.damaged);
             }
             offset = data.next;
             // 큰 이미지는 토막이 수천 개라, 숫자가 바뀔 때만 탐색기를 다시 그림

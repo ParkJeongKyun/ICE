@@ -81,7 +81,11 @@ export async function exportFiles(
       } catch (err) {
         const code = (err as Error).message;
         // 해시 워커 자체의 문제(불러오지 못함, 그만둠)는 이 파일을 읽지 못한 것이 아님
-        if (file && code !== 'HASH_ERROR' && code !== 'size differs') throw err;
+        if (
+          file &&
+          !['HASH_ERROR', 'HASH_TIMEOUT', 'size differs'].includes(code)
+        )
+          throw err;
         file = undefined;
         item.problem =
           {
@@ -101,7 +105,7 @@ export async function exportFiles(
       sums.push(`${item.sha256}  ${item.name}\n`);
       sum.saved++;
       sum.bytes += file.size;
-    } else sum.failed++;
+    } else if (!entry.hole) sum.failed++; // 모든 NTFS에 있어, 세면 늘 빠진 것이 있다고 나옴
     lines.push(job.describe(item));
     job.onProgress({ ...sum });
   }

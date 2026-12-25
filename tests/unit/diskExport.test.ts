@@ -163,7 +163,8 @@ print(json.dumps({'names':z.namelist(),'sums':len(sums),'manifest':z.read('manif
         },
       }
     );
-    expect(sum).toMatchObject({ saved: 1, failed: 4 });
+    // 빈 스트림(hole)은 목록에 적되 빠진 것으로 세지 않음
+    expect(sum).toMatchObject({ saved: 1, failed: 3 });
     expect(problems).toEqual([
       'partition-2/ok ',
       '- exportUnreadable',

@@ -7,14 +7,13 @@ import type {
   DiskQuery,
   DiskQueryRow,
 } from '@/types/worker/analysis.worker.types';
-import { getBytes } from '@/utils/formatters';
+import { getBytes, MAX_DATE } from '@/utils/formatters';
 import { ewfDetails, unsearchedPartitions } from '@/utils/diskImage';
 import { CSV_BOM, csvLines } from '@/utils/report';
 
 /** 색인에서 한 번에 받아 오는 줄 수 */
 export const QUERY_PAGE = 5000;
 /** Date가 나타낼 수 있는 끝 (E01에 적힌 시각은 믿을 수 없음) */
-const MAX_DATE = 8.64e15;
 
 /** 고른 폴더 안의 모든 파일을 찾는 조건 */
 const inside = ({ partition, entry }: DiskQueryRow): DiskQuery => ({
@@ -78,7 +77,10 @@ export function useExportFiles(imageKey?: string) {
       const sources: ExportSource[] = [
         {
           total: files.length,
-          bytes: files.reduce((n, r) => n + r.entry.size, 0),
+          bytes: files.reduce(
+            (n, r) => n + (r.entry.hole ? 0 : r.entry.size),
+            0
+          ),
           incomplete: partial,
           rows: (async function* () {
             yield* files;

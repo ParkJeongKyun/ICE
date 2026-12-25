@@ -296,4 +296,8 @@ describe('보고서', () => {
       toCsv([['=cmd|calc', '-1', -1, 'a,b', 'say "hi"\nbye', undefined]])
     ).toBe(`\ufeff'=cmd|calc,'-1,-1,"a,b","say ""hi""\nbye",\r\n`);
   });
+
+  it('CSV: ;으로 칸을 나누는 엑셀에서도 수식이 되지 않게', () => {
+    expect(toCsv([['a;=1+1', 'a; b']])).toBe("\ufeffa;'=1+1,a; b\r\n");
+  });
 });

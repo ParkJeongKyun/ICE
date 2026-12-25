@@ -19,10 +19,12 @@ import {
 } from '@/contexts/DiskContext/DiskContext';
 import type { TabData, TabKey } from '@/types';
 import type { HashType } from '@/types/worker/hash.worker.types';
+import { MAX_DATE } from '@/utils/formatters';
 import {
   extractStrings,
   hexDump,
   hexOffset,
+  nextStringOffset,
   num,
   readBytes,
   truncate,
@@ -38,10 +40,7 @@ import {
   mftNumber,
   unsearchedPartitions,
 } from '@/utils/diskImage';
-import type {
-  DiskEntry,
-  DiskQueryRow,
-} from '@/types/worker/analysis.worker.types';
+import type { DiskEntry } from '@/types/worker/analysis.worker.types';
 
 /*
  * WebMCP: 브라우저의 AI 에이전트(Chrome 확장, Claude Code + Chrome DevTools MCP 등)가
@@ -147,7 +146,9 @@ const entryJson = (e: DiskEntry, detail = false) => ({
     contentDoubt:
       e.doubt === 'shared'
         ? 'another deleted file used the same clusters; the content may belong to that file'
-        : 'could not check whether another file now uses its space',
+        : e.doubt === 'cloud'
+          ? 'an online-only file that was only partly downloaded; the missing parts read as zeros'
+          : 'could not check whether another file now uses its space',
   }),
   ...(e.elsewhere === 'place'
     ? {
@@ -332,6 +333,8 @@ function createTools(state: () => AppState): ToolDefinition[] {
   ): Promise<DiskEntry | null | undefined> => {
     let entry: DiskEntry | null = null;
     let dir = '/';
+    // 이름에 /가 있으면 경로에는 다른 글자로 적혀 있음
+    const partOf = (e: DiskEntry) => e.path.slice(e.path.lastIndexOf('/') + 1);
     for (const name of path.split('/').filter(Boolean)) {
       const list = await state().disk.listFolder({
         imageKey: image.key,
@@ -341,8 +344,8 @@ function createTools(state: () => AppState): ToolDefinition[] {
       // 정확히 같은 이름을 먼저 (NTFS는 대소문자만 다른 이름이 함께 있을 수 있음)
       const lower = name.toLowerCase();
       const found =
-        list?.find((e) => e.name === name) ??
-        list?.find((e) => e.name.toLowerCase() === lower);
+        list?.find((e) => partOf(e) === name) ??
+        list?.find((e) => partOf(e).toLowerCase() === lower);
       if (!found) return undefined;
       entry = found;
       dir = found.path;
@@ -583,10 +586,13 @@ function createTools(state: () => AppState): ToolDefinition[] {
                 diskSize: image.info.size,
                 partitionTable: image.info.table,
                 partitions: image.info.partitions,
+                ...(image.info.notes?.length && {
+                  partitionNotes: image.info.notes,
+                }),
                 acquisition: Object.fromEntries(
                   ewfDetails(image.info.info).map(({ key, value }) => [
                     key,
-                    typeof value === 'number'
+                    typeof value === 'number' && Math.abs(value) <= MAX_DATE
                       ? new Date(value).toISOString()
                       : value,
                   ])
@@ -719,7 +725,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
         // 다 보지 못했으면 '그런 문자열은 없음'으로 오해하지 않게 알림
         const notes = [
           found.length >= limit &&
-            `Stopped at ${limit} strings; there may be more. Continue with offset=${found[found.length - 1].offset + 1}.`,
+            `Stopped at ${limit} strings; there may be more. Continue with offset=${nextStringOffset(found)}.`,
           found.length < limit &&
             end < data.file.size &&
             `Scanned only bytes ${offset}-${end} of ${data.file.size}. Continue with offset=${end}.`,
@@ -1035,15 +1041,13 @@ function createTools(state: () => AppState): ToolDefinition[] {
           );
         return json({
           tab,
-          name: entry.name,
-          size: entry.size,
+          ...entryJson(entry),
           // 연 뒤에 알게 되는 것 (이미지가 잘려 일부가 0으로 채워짐)
           ...(state().tabData[tab]?.diskSource?.entry.truncated && {
             truncated:
               'part of the content is outside the (cut off) image and was filled with zeros',
           }),
           ...(entry.deleted && {
-            deleted: true,
             note: entry.assumed
               ? 'Recovered from a deleted entry whose position data was lost; it was read as one contiguous run and may be wrong or partly overwritten.'
               : 'Recovered from a deleted entry; the content may be partly overwritten.',

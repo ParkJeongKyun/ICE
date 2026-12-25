@@ -40,6 +40,8 @@ interface LoadResult {
   same: number;
   skipped: number;
   memo: boolean;
+  /** 지금 것과 달라 넣지 않은 사건 이름·작성자 */
+  unused: string;
 }
 
 interface BookmarkContextType {
@@ -171,12 +173,18 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   const check = useCallback(
     async (b: Bookmark, file: File) => {
       try {
-        if (!(await sameBytes(b, file))) return false;
+        if (!(await sameBytes(b, file))) {
+          patch(b.id, { changed: true });
+          return false;
+        }
         if (!b.hashes || file.size > AUTO_HASH_BYTES)
           return b.range ? true : undefined;
         const now = await digest(file);
         const same = now.sha256 === b.hashes.sha256.toLowerCase();
-        if (same && b.hashes.imported) patch(b.id, { hashes: now });
+        // 다르면 다르다고 남김 (알림은 사라지고 보고서에는 확인하지 않은 것처럼 나오므로)
+        if (!same) patch(b.id, { changed: true });
+        else if (b.hashes.imported || b.changed)
+          patch(b.id, { hashes: now, changed: undefined });
         return same;
       } catch {
         return undefined;
@@ -193,21 +201,25 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
       const job = queue.current.then(async () => {
         if (cancelled.current.has(id)) return;
         running.current = id;
+        const differs = () => {
+          patch(id, { changed: true });
+          eventBus.emit('toast', { code: 'BOOKMARK_CHANGED' });
+        };
         try {
           // 불러온 북마크: 내용이 바뀐 파일의 해시를 예전 북마크에 적지 않음
           if (!(await sameBytes(b, file))) {
-            eventBus.emit('toast', { code: 'BOOKMARK_CHANGED' });
+            differs();
             return;
           }
           const result = await digest(file);
           // 불러온 해시와 다르면 덮어쓰지 않고 알림
           if (b.hashes && b.hashes.sha256.toLowerCase() !== result.sha256) {
-            eventBus.emit('toast', { code: 'BOOKMARK_CHANGED' });
+            differs();
             return;
           }
           // 계산하는 동안 지웠으면 바꿀 것이 없음
           if (latest.current.some((x) => x.id === id))
-            patch(id, { hashes: result });
+            patch(id, { hashes: result, changed: undefined });
         } catch {
           // 계산 실패·취소는 WorkerContext가 알림
         } finally {
@@ -325,17 +337,22 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
     setDirty(
       (prev) => prev || bookmarks.length > 0 || !!written || file.skipped > 0
     );
-    // 이미 적은 것은 그대로 두고 빈칸만 채움
-    setInfoState((prev) => ({
-      name: prev.name || file.info.name,
-      author: prev.author || file.info.author,
-      memo,
-    }));
+    // 적은 메모와 북마크가 없으면 파일의 사건으로 (지운 앞 사건의 이름이 남아 있을 수 있음),
+    // 있으면 이미 적은 것은 그대로 두고 빈칸만 채움
+    const fresh = !bookmarks.length && !written.trim();
+    const pick = (key: 'name' | 'author') =>
+      (!fresh && latestInfo.current[key]) || file.info[key];
+    const next = { name: pick('name'), author: pick('author'), memo };
+    const unused = (['name', 'author'] as const)
+      .filter((key) => file.info[key] && file.info[key] !== next[key])
+      .map((key) => file.info[key]);
+    setInfoState(next);
     return {
       count: added.length,
       same: file.bookmarks.length - added.length,
       skipped: file.skipped,
       memo: memo !== written,
+      unused: unused.join(' · '),
     };
   }, []);
 
@@ -352,6 +369,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
           same: 0,
           skipped: next.skipped,
           memo: !!next.info.memo.trim(),
+          unused: '',
         }
       );
     },

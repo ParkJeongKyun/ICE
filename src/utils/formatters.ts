@@ -115,6 +115,9 @@ export const getDate = (
   }
 };
 
+/** Date가 나타낼 수 있는 가장 먼 시각 (넘으면 toISOString이 예외를 냄) */
+export const MAX_DATE = 8.64e15;
+
 /**
  * 시간대를 아는 시각(NTFS, FILETIME, time_t 등)을 고른 시간대로, UTC와의 차이를 붙여 표시
  * (예: 2026-03-17 18:05:07 +09:00)
@@ -139,4 +142,22 @@ export const getUtcWallDate = (
 ): string => {
   const value = dayjs(date).utc();
   return value.isValid() ? value.format(getDateFormat(format)) : '';
+};
+
+/**
+ * EXIF 시각("2026:03:17 09:05:06")을 고른 모양으로, 시각이 아니거나 없는 날이면 빈 글
+ * 시간대가 없는 값이라 UTC로만 다룸 (서머타임이 시작하는 날에 바뀌지 않게)
+ */
+export const getExifDate = (raw: string, format: DateFormat = 'ISO') => {
+  const m =
+    /^(\d{4})[:-](\d{2})[:-](\d{2})(?:[ T]+(\d{2}):(\d{2}):(\d{2}))?\s*\0*$/.exec(
+      raw
+    );
+  if (!m) return '';
+  const wall = `${m[1]}-${m[2]}-${m[3]}T${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`;
+  const date = new Date(`${wall}Z`);
+  // 2월 31일처럼 없는 날은 다음 달로 넘어가므로 그대로인지 확인
+  return !isNaN(date.getTime()) && date.toISOString().startsWith(wall)
+    ? getUtcWallDate(date, format)
+    : '';
 };
