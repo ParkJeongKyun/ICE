@@ -4,16 +4,14 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useJumpToOffset } from '@/hooks/useJumpToOffset';
+import OffsetJump from '../OffsetJump';
 import Collapse from '@/components/common/Collapse/Collapse';
-import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
 import {
   ImportGroupItem,
   ImportLibraryName,
   ImportList,
   ImportNameList,
   ImportNameTag,
-  JumpButton,
   SectionTable,
   SubHeader,
 } from '../../InfoCollapse.styles';
@@ -23,7 +21,6 @@ const PeImportsExportsCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
   const { config } = useConfig();
   const { activeData } = useTab();
-  const onJumpToOffset = useJumpToOffset();
   const peData = activeData?.peData;
 
   const imports = peData?.imports ?? [];
@@ -69,12 +66,7 @@ const PeImportsExportsCollapse: React.FC = () => {
                   <td>{e.name}</td>
                   <td>{formatOffset(e.address, config.ui.numberBase)}</td>
                   <td>
-                    <JumpButton
-                      onClick={() => onJumpToOffset(e.offset)}
-                      aria-label={t('jumpToOffset')}
-                    >
-                      <ChevronRightIcon width={12} height={12} />
-                    </JumpButton>
+                    <OffsetJump offset={e.offset} />
                   </td>
                 </tr>
               ))}

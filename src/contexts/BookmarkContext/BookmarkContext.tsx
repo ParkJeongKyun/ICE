@@ -249,7 +249,8 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   const cancelHash = useCallback(
     (id: string) => {
       cancelled.current.add(id);
-      if (running.current === id) hashManager?.cancel('HASH_CANCELLED');
+      if (running.current === id)
+        hashManager?.cancel('HASH_CANCELLED', (p) => 'hashTypes' in p);
     },
     [hashManager]
   );

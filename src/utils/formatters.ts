@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { NumberBase } from '@/components/HexViewer/hexViewerConstants';
+import type { NumberBase } from '@/components/HexViewer/hexViewerConstants';
 
 dayjs.extend(utc);
 
@@ -23,9 +23,13 @@ export const formatOffset = (
   return numberBase === 'decimal' ? `${offset}` : `${offset}(${formatted})`;
 };
 
+/** 가장 큰 오프셋까지 나란히 보이는 자릿수 (적어도 8자리) */
+export const offsetDigits = (fileSize: number, numberBase: NumberBase) =>
+  Math.max(8, Math.max(0, fileSize - 1).toString(getRadix(numberBase)).length);
+
 /** 정한 진법으로만 짧게 (목록처럼 좁은 곳: 0x1A2B) */
 export const shortOffset = (offset: number, numberBase: NumberBase) =>
-  getOffsetPrefix(numberBase) +
+  (numberBase === 'decimal' ? '' : getOffsetPrefix(numberBase)) +
   offset.toString(getRadix(numberBase)).toUpperCase();
 
 export const getRadix = (numberBase: NumberBase): number => {
@@ -43,6 +47,7 @@ export const getRadix = (numberBase: NumberBase): number => {
   }
 };
 
+/** 진법을 바꾸는 단추에 보이는 글자 (10진수는 De) */
 export const getOffsetPrefix = (numberBase: NumberBase): string => {
   switch (numberBase) {
     case 'binary':
@@ -76,20 +81,13 @@ export const formatTime = (seconds: number, decimals = 2): string => {
 };
 
 // Byte 포매터
-export const getBytes = (bytes: number, decimals = 2): string => {
-  if (bytes === 0) return '0 B';
-
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
-
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  const formattedSize = parseFloat((bytes / Math.pow(k, i)).toFixed(decimals));
-
-  return `${formattedSize} ${sizes[i]} (${bytes.toLocaleString()} Byte)`;
-};
+export const getBytes = (bytes: number): string =>
+  bytes === 0
+    ? '0 B'
+    : `${formatBytes(bytes)} (${bytes.toLocaleString()} Byte)`;
 
 // 날짜 포맷 패턴 매핑
-export const getDateFormat = (format: DateFormat): string => {
+const getDateFormat = (format: DateFormat): string => {
   switch (format) {
     case 'ISO':
       return 'YYYY-MM-DD HH:mm:ss';

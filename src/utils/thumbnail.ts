@@ -10,14 +10,6 @@
 const MAX_THUMBNAIL_SIZE = 512;
 
 /**
- * 이미지 MIME 타입인지 확인
- */
-export function isImageMimeType(mimeType: string): boolean {
-  if (!mimeType) return false;
-  return mimeType.startsWith('image/');
-}
-
-/**
  * 썸네일 크기 계산 (비율 유지)
  */
 function calculateThumbnailSize(
@@ -183,26 +175,10 @@ async function generateThumbnailFromBlob(blob: Blob): Promise<string | null> {
     // 1️⃣ 이미지 로드 (타임아웃 3초)
     const img = await loadImageWithTimeout(imageUrl, 3000);
 
-    // 2️⃣ 큰 이미지 메모리 최적화
-    // 4096x4096 이상이면 다운샘플링 팩터 계산
-    const maxDimension = 4096;
-    const scaleFactor = Math.max(
-      img.width / maxDimension,
-      img.height / maxDimension,
-      1
-    );
-    const scaledWidth = Math.ceil(img.width / scaleFactor);
-    const scaledHeight = Math.ceil(img.height / scaleFactor);
+    const { width, height } = calculateThumbnailSize(img.width, img.height);
 
-    // 3️⃣ 썸네일 크기 계산
-    const { width, height } = calculateThumbnailSize(
-      scaledWidth,
-      scaledHeight,
-      MAX_THUMBNAIL_SIZE
-    );
-
-    // 4️⃣ 원본이 이미 충분히 작으면 압축 생략
-    if (scaledWidth <= width && scaledHeight <= height) {
+    // 이미 충분히 작으면 그대로
+    if (img.width <= width && img.height <= height) {
       return await blobToDataUrl(blob);
     }
 

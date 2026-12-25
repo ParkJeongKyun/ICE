@@ -84,7 +84,7 @@ export function childPath(dir: string, name: string): string {
 }
 
 /** 똑같은 이름이 둘 이상이면 뒤의 것에 "~2"를 붙임 (살아 있는 항목이 원래 이름을 가짐) */
-export function uniqueNames(items: Item[], dir: string) {
+function uniqueNames(items: Item[], dir: string) {
   const used = new Set<string>();
   const next = new Map<string, number>();
   // 살아 있는 것, 지워진 것, 이름만 남은 것의 순서로
@@ -421,11 +421,9 @@ export class Volume {
     if (this.ntfs && !isDir && !virtual && !main && !meta.index)
       if (meta.broken || (n.addr >= 24 && parent !== EXTEND))
         it.elsewhere = 'place';
-    if (!isDir && !validSize(main ? main[3] : meta.size)) {
+    if (!isDir && !validSize(main ? main[3] : meta.size))
       it.elsewhere = 'place';
-      return [it];
-    }
-    if (!isDir && main) {
+    else if (!isDir && main) {
       it.size = main[3];
       it.attr = main;
     } else if (!isDir && !this.ntfs) it.size = meta.size;
@@ -441,17 +439,18 @@ export class Volume {
     // 파일에 딸린 ADS
     if (this.ntfs)
       for (const attr of data) {
-        if (attr[0] === '' || !validSize(attr[3])) continue;
+        if (attr[0] === '') continue;
+        const known = validSize(attr[3]);
         const stream: Item = {
           ...it,
           name: `${name}:${attr[0]}`,
           path: childPath(dir, `${name}:${attr[0]}`),
           dir: false,
-          size: attr[3],
+          size: known ? attr[3] : 0,
           ads: true,
-          attr,
+          attr: known ? attr : undefined,
           wof: undefined,
-          elsewhere: undefined,
+          elsewhere: known ? undefined : 'place',
           overwritten: undefined,
           doubt: undefined,
           assumed: undefined,

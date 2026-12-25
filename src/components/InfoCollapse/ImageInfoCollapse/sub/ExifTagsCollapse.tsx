@@ -71,15 +71,8 @@ const ExifTagsCollapse: React.FC = () => {
     [t, config.ui.dateFormat]
   );
 
-  const onJumpToAbsoluteOffset = (
-    relativeOffset: number,
-    length: number,
-    tag: string
-  ) =>
-    jump(
-      tag === 'ExifOffset' ? baseOffset : baseOffset + (relativeOffset || 0),
-      length
-    );
+  const onJumpToAbsoluteOffset = (relativeOffset: number, length: number) =>
+    jump(baseOffset + (relativeOffset || 0), length);
 
   const onJumpToRealDataOffset = useCallback(
     async (item: ExifRow) => {
@@ -101,8 +94,7 @@ const ExifTagsCollapse: React.FC = () => {
         const buffer = await blob.arrayBuffer();
         const dataView = new DataView(buffer);
         const isLittleEndian =
-          activeData?.exifInfo?.byteOrder === 'LittleEndian' ||
-          activeData?.exifInfo?.byteOrder === 'NativeEndian';
+          activeData?.exifInfo?.byteOrder === 'LittleEndian';
         const pointerValue = dataView.getUint32(0, isLittleEndian);
         const realDataAddress = baseOffset + pointerValue;
 
@@ -152,8 +144,7 @@ const ExifTagsCollapse: React.FC = () => {
                             onClick={() =>
                               onJumpToAbsoluteOffset(
                                 item?.offset ?? 0,
-                                item.isFar ? 4 : (item?.length ?? 0),
-                                item.tag
+                                item.isFar ? 4 : (item?.length ?? 0)
                               )
                             }
                             aria-label={headerTooltip}

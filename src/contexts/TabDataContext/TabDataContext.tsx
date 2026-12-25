@@ -152,9 +152,7 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const deleteTab = useCallback((key: TabKey) => {
-    // revoke and remove
     setTabData((prev) => {
-      revokeUrlsForTab(prev[key]);
       const { [key]: _, ...rest } = prev;
       return rest;
     });
@@ -286,32 +284,6 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [collapseStates, setCollapseOpen]
   );
-
-  // ref to the latest tabData for cleanup on unmount
-  const tabDataRef = React.useRef<TabData>(tabData);
-  React.useEffect(() => {
-    tabDataRef.current = tabData;
-  }, [tabData]);
-
-  // helper to revoke any blob URLs associated with tab data
-  const revokeUrlsForTab = (data?: TabData[TabKey]) => {
-    if (!data) return;
-    const thumb = data.exifInfo?.thumbnail;
-    if (thumb) {
-      try {
-        URL.revokeObjectURL(thumb);
-      } catch (e) {
-        // ignore
-      }
-    }
-  };
-
-  // on provider unmount, revoke any remaining blob URLs
-  React.useEffect(() => {
-    return () => {
-      Object.values(tabDataRef.current).forEach((d) => revokeUrlsForTab(d));
-    };
-  }, []);
 
   return (
     <TabContext.Provider value={tabContextValue}>

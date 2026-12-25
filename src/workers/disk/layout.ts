@@ -23,7 +23,7 @@ const ascii = (b: Uint8Array, from: number, to: number) =>
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
 
 /** 엔진이 읽지 못하는 볼륨의 이름 (화면에 "지원하지 않는 파일시스템 (XFS)"처럼) */
-export function volumeKind(b: Uint8Array): string {
+function volumeKind(b: Uint8Array): string {
   if (b.length < 2048) return '';
   if (
     ascii(b, 3, 11) === '-FVE-FS-' ||

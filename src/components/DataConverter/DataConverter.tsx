@@ -5,6 +5,8 @@ import styled from 'styled-components';
 import { useTranslations } from 'next-intl';
 import Collapse from '@/components/common/Collapse/Collapse';
 import eventBus from '@/types/eventBus';
+import { copyText } from '@/utils/copyText';
+import { parseHexInput } from '@/utils/hexInput';
 
 type ConvertMode = 'base64' | 'hex';
 
@@ -41,8 +43,9 @@ const DataConverter: React.FC = () => {
     try {
       if (type === 'encode') {
         const bytes = new TextEncoder().encode(inputValue);
-        // Modern, concise conversion
-        const binString = String.fromCharCode(...bytes);
+        // 한 번에 넘길 수 있는 인자 수에 한계가 있어 한 글자씩
+        let binString = '';
+        for (const b of bytes) binString += String.fromCharCode(b);
         setOutputValue(window.btoa(binString));
       } else {
         const normalized = normalizeBase64Input(inputValue);
@@ -65,12 +68,8 @@ const DataConverter: React.FC = () => {
           .join(' ');
         setOutputValue(hex.toUpperCase());
       } else {
-        // 0x와 구분 기호만 떼고, 다른 글자가 있으면 틀린 값으로 풀지 않음
-        const cleanHex = inputValue.replace(/0x|\\x|[\s,;:-]/gi, '');
-        if (!/^([0-9a-f]{2})+$/i.test(cleanHex)) throw new Error('Invalid Hex');
-        const bytes = new Uint8Array(
-          cleanHex.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
-        );
+        const bytes = parseHexInput(inputValue);
+        if (!bytes) throw new Error('Invalid Hex');
         setOutputValue(new TextDecoder().decode(bytes));
       }
     } catch (e) {
@@ -100,10 +99,8 @@ const DataConverter: React.FC = () => {
     setOutputValue('');
   };
 
-  const copyOutput = async () => {
-    if (!outputValue) return;
-    await navigator.clipboard.writeText(outputValue);
-    eventBus.emit('toast', { code: 'COPY_SUCCESS' });
+  const copyOutput = () => {
+    if (outputValue) void copyText(outputValue);
   };
 
   return (

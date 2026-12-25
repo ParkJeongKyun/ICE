@@ -1,18 +1,19 @@
 'use client';
 
-import React, { useCallback, useReducer, useMemo } from 'react';
+import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslations } from 'next-intl';
 import Collapse from '@/components/common/Collapse/Collapse';
-import { useHash } from './hooks/useHash';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
-import { initialHashState, hashReducer } from './hooks/useHashReducer';
-import type { HashType, HashResult } from '@/types/hash';
+import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
+import type { HashType } from '@/types/worker/hash.worker.types';
+import type { TabKey } from '@/types';
 import eventBus from '@/types/eventBus';
 import FlopyIcon from '@/components/common/Icons/FlopyIcon';
 import XIcon from '@/components/common/Icons/XIcon';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
+import { copyText } from '@/utils/copyText';
 
 const HASH_TYPES: HashType[] = ['sha256', 'sha512', 'md5', 'sha1'];
 
@@ -20,152 +21,54 @@ const HashCalculator: React.FC = () => {
   const t = useTranslations();
   const { activeKey, activeData } = useTab();
   const { isHashProcessing } = useProcess();
-  const {
-    calculateSHA256,
-    calculateSHA512,
-    calculateMD5,
-    calculateSHA1,
-    cancelHash,
-  } = useHash();
+  const { hashManager } = useWorker();
+  // 탭마다 계산한 해시 (탭의 파일은 바뀌지 않음)
+  const [results, setResults] = useState<
+    Record<TabKey, Partial<Record<HashType, string>>>
+  >({});
+  const [calculating, setCalculating] = useState<HashType | null>(null);
+  const current = results[activeKey];
 
-  const [hashResults, dispatch] = useReducer(hashReducer, initialHashState);
-  const [calculatingHash, setCalculatingHash] = React.useState<HashType | null>(
-    null
-  );
-
-  const getCacheKey = useCallback(() => {
-    if (!activeData?.file) return null;
-    return `${activeKey}:${activeData.file.name}:${activeData.file.size}`;
-  }, [activeKey, activeData]);
-
-  const handleCalculateHash = useCallback(
-    async (hashType: HashType) => {
-      if (!activeData?.file) {
-        eventBus.emit('toast', { code: 'NO_FILE_SELECTED' });
-        return;
-      }
-
-      const cacheKey = getCacheKey();
-      if (!cacheKey) return;
-
-      const cachedResult = hashResults.__cache__.get(cacheKey);
-      if (cachedResult && cachedResult[hashType]) {
-        if (process.env.NODE_ENV === 'development') {
-          console.log(`[HashCalculator] 캐시 HIT: ${hashType}`);
-        }
-        dispatch({
-          type: 'SET_HASH',
-          key: activeKey,
-          hashType,
-          hashValue: cachedResult[hashType]!,
-          fileName: activeData.file.name,
-          fileSize: activeData.file.size,
-        });
-        eventBus.emit('toast', {
-          code: 'HASH_CALCULATION_SUCCESS',
-          message: t('calculateHash.success', {
-            type: hashType.toUpperCase(),
-          }),
-        });
-        return;
-      }
-
-      const existingCache: Partial<HashResult> =
-        hashResults.__cache__.get(cacheKey) || {};
-
-      if (process.env.NODE_ENV === 'development') {
-        console.log(`[HashCalculator] 캐시 MISS: ${hashType}`);
-      }
-
-      setCalculatingHash(hashType);
-
-      try {
-        let result = null;
-
-        switch (hashType) {
-          case 'sha256':
-            result = await calculateSHA256();
-            break;
-          case 'sha512':
-            result = await calculateSHA512();
-            break;
-          case 'md5':
-            result = await calculateMD5();
-            break;
-          case 'sha1':
-            result = await calculateSHA1();
-            break;
-        }
-
-        if (result?.data?.hash) {
-          dispatch({
-            type: 'SET_HASH',
-            key: activeKey,
-            hashType,
-            hashValue: result.data.hash,
-            fileName: activeData.file.name,
-            fileSize: activeData.file.size,
-          });
-
-          const cacheResult: HashResult = {
-            ...existingCache,
-            fileName: activeData.file.name,
-            fileSize: activeData.file.size,
-            [hashType]: result.data.hash,
-            lastCalculated: {
-              ...(existingCache.lastCalculated || {}),
-              [hashType]: Date.now(),
-            },
-          };
-
-          dispatch({
-            type: 'SET_CACHE',
-            cacheKey,
-            result: cacheResult,
-          });
-
-          eventBus.emit('toast', {
-            code: 'HASH_CALCULATION_SUCCESS',
-            message: t('calculateHash.success', {
-              type: hashType.toUpperCase(),
-            }),
-            stats: result.stats,
-          });
-        }
-      } catch (error) {
-        if (error instanceof Error && error.message === 'HASH_CANCELLED') {
-          if (process.env.NODE_ENV === 'development') {
-            console.log('[HashCalculator] Hash calculation cancelled by user');
-          }
-          return;
-        }
-        console.error(`[HashCalculator] Error calculating ${hashType}:`, error);
-      } finally {
-        setCalculatingHash(null);
-      }
-    },
-    [
-      activeData,
-      activeKey,
-      getCacheKey,
-      hashResults.__cache__,
-      calculateSHA256,
-      calculateSHA512,
-      calculateMD5,
-      calculateSHA1,
-      t,
-    ]
-  );
-
-  const currentResult = useMemo(() => {
-    const result = hashResults[activeKey];
-    return result && !(result instanceof Map) ? (result as HashResult) : null;
-  }, [hashResults, activeKey]);
-
-  const handleCopyHash = useCallback((hash: string) => {
-    navigator.clipboard.writeText(hash);
-    eventBus.emit('toast', { code: 'COPY_SUCCESS' });
-  }, []);
+  const calculate = async (hashType: HashType) => {
+    if (!activeData?.file) {
+      eventBus.emit('toast', { code: 'NO_FILE_SELECTED' });
+      return;
+    }
+    const type = hashType.toUpperCase();
+    const done = t('calculateHash.success', { type });
+    if (current?.[hashType]) {
+      eventBus.emit('toast', {
+        code: 'HASH_CALCULATION_SUCCESS',
+        message: done,
+      });
+      return;
+    }
+    if (!hashManager) return;
+    setCalculating(hashType);
+    try {
+      const { data, stats } = await hashManager.execute('PROCESS_HASH', {
+        file: activeData.file,
+        hashType,
+      });
+      setResults((prev) => ({
+        ...prev,
+        [activeKey]: { ...prev[activeKey], [hashType]: data.hash },
+      }));
+      eventBus.emit('toast', {
+        code: 'HASH_CALCULATION_SUCCESS',
+        message: done,
+        stats,
+      });
+    } catch (error) {
+      // 실패와 취소는 WorkerContext가 알림
+      console.warn(`[HashCalculator] ${type} not calculated:`, error);
+    } finally {
+      setCalculating(null);
+    }
+  };
+  // 북마크가 계산하던 해시까지 그만두지 않게 이 칸의 것만
+  const cancel = () =>
+    hashManager?.cancel('HASH_CANCELLED', (p) => 'hashType' in p);
 
   return (
     <Collapse title={t('calculateHash.title')} open>
@@ -175,7 +78,7 @@ const HashCalculator: React.FC = () => {
             <Tooltip
               key={hashType}
               text={
-                calculatingHash === hashType
+                calculating === hashType
                   ? t('calculateHash.cancelTooltip')
                   : t('calculateHash.calculateTooltip', {
                       type: hashType.toUpperCase(),
@@ -184,21 +87,19 @@ const HashCalculator: React.FC = () => {
             >
               <HashButton
                 onClick={() =>
-                  calculatingHash === hashType
-                    ? cancelHash()
-                    : handleCalculateHash(hashType)
+                  calculating === hashType ? cancel() : calculate(hashType)
                 }
-                $disabled={isHashProcessing && calculatingHash !== hashType}
-                $isCalculating={calculatingHash === hashType}
+                disabled={isHashProcessing && calculating !== hashType}
+                $isCalculating={calculating === hashType}
                 aria-label={
-                  calculatingHash === hashType
+                  calculating === hashType
                     ? t('calculateHash.cancelTooltip')
                     : t('calculateHash.calculateTooltip', {
                         type: hashType.toUpperCase(),
                       })
                 }
               >
-                {calculatingHash === hashType ? (
+                {calculating === hashType ? (
                   <XIcon width={12} height={12} />
                 ) : (
                   hashType.toUpperCase()
@@ -208,20 +109,18 @@ const HashCalculator: React.FC = () => {
           ))}
         </HashButtonContainer>
 
-        {currentResult && (
+        {current && (
           <HashResultsContainer>
             {HASH_TYPES.map(
               (hashType) =>
-                currentResult[hashType] && (
+                current[hashType] && (
                   <HashResultItem key={hashType}>
                     <HashLabel>{hashType.toUpperCase()}</HashLabel>
                     <HashValueContainer>
-                      <HashValueText>{currentResult[hashType]}</HashValueText>
+                      <HashValueText>{current[hashType]}</HashValueText>
                       <Tooltip text={t('common.copy')}>
                         <CopyButton
-                          onClick={() =>
-                            handleCopyHash(currentResult[hashType]!)
-                          }
+                          onClick={() => copyText(current[hashType]!)}
                           aria-label={t('common.copy')}
                         >
                           <FlopyIcon width={12} height={12} />
@@ -251,7 +150,6 @@ const HashButtonContainer = styled.div`
 `;
 
 const HashButton = styled.button<{
-  $disabled?: boolean;
   $isCalculating?: boolean;
 }>`
   width: 100%;
@@ -262,14 +160,18 @@ const HashButton = styled.button<{
   border-radius: 4px;
   color: ${(props) =>
     props.$isCalculating ? 'var(--ice-main-color)' : 'var(--main-color)'};
-  cursor: ${(props) => (props.$disabled ? 'not-allowed' : 'pointer')};
+  cursor: pointer;
   font-size: 0.7rem;
   font-weight: ${(props) => (props.$isCalculating ? '600' : '400')};
   transition: all 0.15s ease;
-  opacity: ${(props) => (props.$disabled && !props.$isCalculating ? 0.5 : 1)};
   display: flex;
   align-items: center;
   justify-content: center;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
 
   &:hover:not(:disabled) {
     border-color: var(--ice-main-color);

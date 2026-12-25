@@ -1,4 +1,4 @@
-import { useRef, useCallback, useMemo, RefObject } from 'react';
+import { useRef, useCallback, RefObject } from 'react';
 import {
   useTab,
   SelectionState,
@@ -7,6 +7,7 @@ import { useSelection } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { getDevicePixelRatio } from '@/utils/hexViewer';
 import { byteToHex, byteToChar } from '@/utils/encoding';
+import { getRadix, offsetDigits } from '@/utils/formatters';
 import type { LayoutConfig } from '@/components/HexViewer/hexViewerConstants';
 
 interface UseHexViewerRenderProps {
@@ -66,30 +67,18 @@ export const useHexViewerRender = ({
 
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // 진수에 따른 정보 (라딕스, 헤더 접미사, 기본 패딩)
-  const baseInfo = useMemo(() => {
-    switch (numberBase) {
-      case 'binary':
-        return { radix: 2, suffix: '(b)' };
-      case 'octal':
-        return { radix: 8, suffix: '(o)' };
-      case 'decimal':
-        return { radix: 10, suffix: '(d)' };
-      case 'hexadecimal':
-      default:
-        return { radix: 16, suffix: '(h)' };
-    }
-  }, [numberBase]);
+  // 머리 줄의 'Offset(h)' (b, o, d, h)
+  const suffix = `(${numberBase[0]})`;
 
   // 오프셋 문자열 포맷팅 함수
   const formatOffset = useCallback(
     (offset: number) => {
-      const { radix } = baseInfo;
-      const maxOffset = Math.max(0, fileSize - 1);
-      const maxLength = Math.max(8, maxOffset.toString(radix).length);
-      return offset.toString(radix).padStart(maxLength, '0').toUpperCase();
+      return offset
+        .toString(getRadix(numberBase))
+        .padStart(offsetDigits(fileSize, numberBase), '0')
+        .toUpperCase();
     },
-    [baseInfo, fileSize]
+    [numberBase, fileSize]
   );
 
   const renderHeader = useCallback(() => {
@@ -115,7 +104,7 @@ export const useHexViewerRender = ({
     ctx.font = font;
     ctx.fillStyle = colors.OFFSET;
     ctx.fillText(
-      `Offset${baseInfo.suffix}`,
+      `Offset${suffix}`,
       OFFSET_START_X + offsetWidth / 2,
       headerHeight / 2
     );
@@ -138,7 +127,7 @@ export const useHexViewerRender = ({
   }, [
     headerCanvasRef,
     colorsRef,
-    baseInfo,
+    suffix,
     offsetWidth,
     bytesPerRow,
     hexByteWidth,

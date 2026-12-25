@@ -76,14 +76,20 @@ export function bytesToFloat64(bytes: Uint8Array, littleEndian: boolean) {
   return new DataView(buf).getFloat64(0, littleEndian);
 }
 
-export function bytesToUtf16(bytes: Uint8Array, littleEndian: boolean) {
-  try {
-    return new TextDecoder(littleEndian ? 'utf-16le' : 'utf-16be').decode(
-      bytes
-    );
-  } catch {
-    return '';
-  }
+/** 첫 글자 (UTF-8은 1~4바이트) */
+export function firstUtf8(bytes: Uint8Array) {
+  const [lead] = bytes;
+  const size = lead < 0xc0 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+  return new TextDecoder().decode(bytes.slice(0, size));
+}
+
+/** 첫 글자 (이모지처럼 두 자리를 쓰는 것은 4바이트) */
+export function firstUtf16(bytes: Uint8Array, littleEndian: boolean) {
+  const high = bytes[littleEndian ? 1 : 0];
+  const size = high >= 0xd8 && high < 0xdc ? 4 : 2;
+  return new TextDecoder(littleEndian ? 'utf-16le' : 'utf-16be').decode(
+    bytes.slice(0, size)
+  );
 }
 
 export function bytesToBin(bytes: Uint8Array) {
@@ -129,25 +135,6 @@ export function decodeSLEB128(bytes: Uint8Array): string {
   return '-';
 }
 
-export function bytesToUnsignedInt24(
-  bytes: Uint8Array,
-  littleEndian: boolean
-): number {
-  if (bytes.length < MIN_BYTE_LENGTHS.UInt24) return 0;
-  return littleEndian
-    ? bytes[0] | (bytes[1] << 8) | (bytes[2] << 16)
-    : bytes[2] | (bytes[1] << 8) | (bytes[0] << 16);
-}
-
-export function bytesToSignedInt24(
-  bytes: Uint8Array,
-  littleEndian: boolean
-): number {
-  let val = bytesToUnsignedInt24(bytes, littleEndian);
-  if (val & 0x800000) val |= 0xff000000; // sign extend
-  return (val << 8) >> 8; // force sign extension to 32bit
-}
-
 // OLE Automation Date (8 bytes), 시간대가 없는 값이라 적힌 그대로 표시
 export function bytesToOLETIME(
   bytes: Uint8Array,
@@ -190,13 +177,12 @@ export function bytesToFILETIME(
   }
   const filetime = (BigInt(high) << 32n) + BigInt(low);
 
-  // 유효성 검사: 0이거나 음수이면 유효하지 않음
-  if (filetime <= 0n) return '-';
+  // 0은 적지 않은 것
+  if (filetime === 0n) return '-';
 
   // 합리적인 범위 체크 (1601-01-01 ~ 9999-12-31)
-  const MIN_FILETIME = 0n;
   const MAX_FILETIME = 2650467743999999999n; // 9999-12-31 23:59:59.999
-  if (filetime < MIN_FILETIME || filetime > MAX_FILETIME) return '-';
+  if (filetime > MAX_FILETIME) return '-';
 
   const ms = Number(filetime / 10000n);
   const date = new Date(Date.UTC(1601, 0, 1) + ms);
@@ -248,14 +234,10 @@ export function bytesToDOSDateTime(
   format: DateFormat = 'ISO'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.DOSDATETIME) return '-';
-  let dateBytes: Uint8Array, timeBytes: Uint8Array;
-  if (littleEndian) {
-    dateBytes = bytes.slice(2, 4);
-    timeBytes = bytes.slice(0, 2);
-  } else {
-    timeBytes = bytes.slice(0, 2);
-    dateBytes = bytes.slice(2, 4);
-  }
+  // 빅 엔디안이면 네 바이트가 통째로 뒤집혀 날짜가 앞에 옴
+  const [timeBytes, dateBytes] = littleEndian
+    ? [bytes.slice(0, 2), bytes.slice(2, 4)]
+    : [bytes.slice(2, 4), bytes.slice(0, 2)];
   // Date 생성자가 읽을 수 있도록 ISO 형식으로 만든 뒤 표시 형식을 적용
   const dateStr = bytesToDOSDate(dateBytes, littleEndian, 'ISO');
   const timeStr = bytesToDOSTime(timeBytes, littleEndian);

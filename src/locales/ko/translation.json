@@ -4,7 +4,6 @@
     "copy": "복사",
     "close": "닫기",
     "delete": "삭제",
-    "back": "뒤로가기",
     "confirm": "확인",
     "openFiles": "열린 파일"
   },
@@ -114,8 +113,7 @@
     "intro": "소개",
     "about": "정보",
     "release": "릴리즈 노트",
-    "update": "업데이트 예정",
-    "howToUse": "사용법"
+    "update": "업데이트 예정"
   },
   "ipInfo": {
     "address": "IP 주소",
@@ -279,7 +277,6 @@
     "byteOrder": "바이트 오더",
     "littleEndian": "리틀 엔디안",
     "bigEndian": "빅 엔디안",
-    "nativeEndian": "네이티브 엔디안",
     "baseOffset": "Exif 시작 위치",
     "endOffset": "Exif 끝 위치",
     "dataSize": "Exif 크기",

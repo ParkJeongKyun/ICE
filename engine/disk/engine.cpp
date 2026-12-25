@@ -224,7 +224,7 @@ bool isData(const TSK_FS_INFO *fs, const TSK_FS_ATTR *a) {
   return a->type == TSK_FS_ATTR_TYPE_DEFAULT || a->type == TSK_FS_ATTR_TYPE_HFS_DATA;
 }
 
-// 속성 하나 [이름, 번호, 크기, 기록된 크기, 특성, 조각들[시작 블록, 블록 수, 특성], 압축 단위]
+// 속성 하나 [이름, 종류, 번호, 크기, 기록된 크기, 특성, 압축 단위, 건너뛸 크기, 조각들[시작 블록, 블록 수, 특성]]
 std::string attrJson(TSK_FS_INFO *fs, const TSK_FS_ATTR *a, bool runs) {
   std::string out = "[" + (a->name && *a->name ? quote(a->name) : std::string("\"\"")) + "," + num(a->type) + "," + num(a->id) + "," +
                     num(a->size) + "," + num(a->flags & TSK_FS_ATTR_NONRES ? a->nrd.initsize : a->size) + "," + num(a->flags) + "," +

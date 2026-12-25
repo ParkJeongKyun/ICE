@@ -160,6 +160,30 @@ describe('타임아웃 / 취소', () => {
     expect(stopProcessing).toHaveBeenCalledTimes(1);
   });
 
+  it('고른 것만 취소하고, 함께 하던 나머지는 새 워커에서 다시 함', async () => {
+    const { manager, stopProcessing } = createManager();
+    const file = new File(['abc'], 'a.bin');
+    const bookmark = manager.execute('PROCESS_HASH', {
+      file,
+      hashTypes: ['md5', 'sha256'],
+    });
+    const panel = manager.execute('PROCESS_HASH', hashPayload());
+    const cancelled = expect(panel).rejects.toThrow('HASH_CANCELLED');
+    const first = latestWorker();
+    manager.cancel('HASH_CANCELLED', (p) => 'hashType' in p);
+    await cancelled;
+    expect(first.terminated).toBe(true);
+    const second = latestWorker();
+    expect(second.posted).toEqual([first.posted[0]]);
+    second.reply({
+      status: 'SUCCESS',
+      id: second.lastId(),
+      data: { hash: '' },
+    });
+    await expect(bookmark).resolves.toBeTruthy();
+    expect(stopProcessing).toHaveBeenCalledTimes(2);
+  });
+
   it('진행률이 오는 동안은 끊지 않고, 멈추면 끊음 (수백 GB의 해시)', async () => {
     vi.useFakeTimers();
     const { manager } = createManager();

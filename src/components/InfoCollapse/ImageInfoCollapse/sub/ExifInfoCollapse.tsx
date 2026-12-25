@@ -33,8 +33,6 @@ const ExifInfoCollapse: React.FC = () => {
           return t('exifInfo.littleEndian');
         case 'BigEndian':
           return t('exifInfo.bigEndian');
-        case 'NativeEndian':
-          return t('exifInfo.nativeEndian');
         default:
           return byteOrder;
       }

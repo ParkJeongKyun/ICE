@@ -60,12 +60,10 @@ const SelectionDisplay: React.FC = React.memo(() => {
     };
 
     eventBus.on('hexSelectionPreview', handlePreview);
-    eventBus.on('hexSelectionUpdate', handlePreview);
     eventBus.on('hexSelectionEnd', handleEnd);
 
     return () => {
       eventBus.off('hexSelectionPreview', handlePreview);
-      eventBus.off('hexSelectionUpdate', handlePreview);
       eventBus.off('hexSelectionEnd', handleEnd);
       if (endTimeoutRef.current !== null) {
         window.clearTimeout(endTimeoutRef.current);

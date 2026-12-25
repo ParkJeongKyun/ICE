@@ -7,7 +7,7 @@ export {
 } from '@/components/DiskIcons/DiskIcons.styles';
 
 /** 한 단계 들여쓰기 (안내선 간격) */
-export const INDENT = 12;
+const INDENT = 12;
 
 export const Toolbar = styled.div`
   display: flex;

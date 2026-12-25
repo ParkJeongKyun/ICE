@@ -1,9 +1,11 @@
 'use client';
 
 import {
-  NumberBase,
-  EncodingType,
+  encodingOptions,
+  type NumberBase,
+  type EncodingType,
 } from '@/components/HexViewer/hexViewerConstants';
+import { DEFAULT_THEME } from '@/constants/theme';
 import type { DateFormat, TimeZoneMode } from '@/utils/formatters';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
@@ -65,7 +67,7 @@ export interface IceConfig {
 }
 
 export const DEFAULT_CONFIG: IceConfig = {
-  theme: 'dark',
+  theme: DEFAULT_THEME,
   notifications: {
     enabled: true,
   },
@@ -171,6 +173,11 @@ function validateConfig(config: IceConfig): IceConfig {
   // numberBase 검증
   if (!isValidNumberBase(config.ui.numberBase)) {
     validated.ui.numberBase = DEFAULT_CONFIG.ui.numberBase;
+  }
+
+  // encoding 검증
+  if (!encodingOptions.some((o) => o.value === config.ui.encoding)) {
+    validated.ui.encoding = DEFAULT_CONFIG.ui.encoding;
   }
 
   // dateFormat 검증

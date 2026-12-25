@@ -79,12 +79,10 @@ export const TOAST_DEFAULTS: Record<
 
   // 위치 정보
   ADDRESS_FETCH_ERROR: { type: 'error', duration: 10000 },
-  LEAFLET_MAP_INVALID_LOCATION: { type: 'warning', duration: 6000 },
   LEAFLET_MAP_LOAD_ERROR: { type: 'error', duration: 10000 },
 
   // 기타
   USER_CANCELLED: { type: 'info', duration: 4000 },
-  UNKNOWN_ERROR: { type: 'error', duration: 10000 },
 };
 
 export const getToastDefaults = (code: string) => {

@@ -11,7 +11,7 @@ import {
   CloseButton,
 } from './MessageModal.styles';
 import XIcon from '@/components/common/Icons/XIcon';
-import { formatBytes, formatSpeed, formatTime } from '@/utils/formatters';
+import { statsText } from '@/utils/statsText';
 import { MESSAGE_TYPE_ICONS } from '@/utils/messageStyles';
 
 const MessageModal: React.FC = () => {
@@ -31,7 +31,7 @@ const MessageModal: React.FC = () => {
     <MessageModalContainer data-toasts>
       {currentMessages.map((message) => {
         const Icon = MESSAGE_TYPE_ICONS[message.type];
-        const { stats } = message;
+        const info = statsText(message.stats, t);
 
         return (
           <MessageBox
@@ -49,13 +49,9 @@ const MessageModal: React.FC = () => {
                 </MessageTitle>
               )}
               <MessageText>{message.message}</MessageText>
-              {stats?.fileName && (
+              {info && (
                 <MessageText style={{ fontSize: '0.75rem', opacity: 0.85 }}>
-                  {t('stats.fileName')}: {stats.fileName} •{' '}
-                  {t('stats.duration')}: {formatTime(stats.durationSec)} •{' '}
-                  {t('stats.speed')}: {formatSpeed(stats.speed)} •{' '}
-                  {t('stats.progress')}: {formatBytes(stats.processedBytes)} /{' '}
-                  {formatBytes(stats.totalBytes)}
+                  {info}
                 </MessageText>
               )}
             </MessageContent>

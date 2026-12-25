@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getLayoutConfig } from '@/components/HexViewer/hexViewerConstants';
 import { calculateScrollbarTop, hexToBytes } from '@/utils/hexViewer';
-import { parseOffsetInput } from '@/utils/offsetUtils';
+import { parseHexInput } from '@/utils/hexInput';
+import { cleanDigits, parseOffsetInput } from '@/utils/offsetUtils';
 
 describe('getLayoutConfig', () => {
   it('파일 크기로 전체 행 수를 계산 (마지막 행은 일부만 차도 1행)', () => {
@@ -69,4 +70,27 @@ describe('hexToBytes', () => {
   it('빈 문자열은 빈 배열', () => {
     expect(hexToBytes('')).toHaveLength(0);
   });
+});
+
+it('오프셋 칸: 이 진법의 숫자만, 다른 진법으로 적은 것은 틀린 자리로 읽지 않음', () => {
+  expect(cleanDigits(' 0x1A2b g', 'hexadecimal')).toBe('1A2b');
+  expect(cleanDigits('0b12', 'hexadecimal')).toBe('0b12');
+  expect(cleanDigits('1,234', 'decimal')).toBe('1234');
+  for (const base of ['decimal', 'octal', 'binary'] as const)
+    expect(cleanDigits('0x1A2B', base)).toBe('');
+});
+
+it.each([
+  ['48 65', [0x48, 0x65]],
+  ['4865', [0x48, 0x65]],
+  ['0x48 0x65', [0x48, 0x65]],
+  ['{0x1, 0x2}', [1, 2]],
+  ['\\x48\\x65', [0x48, 0x65]],
+  ['%48%65', [0x48, 0x65]],
+  ['hello', null],
+  ['486', null],
+  ['', null],
+])('Hex 변환 입력 %s', (text, expected) => {
+  const got = parseHexInput(text);
+  expect(got && [...got]).toEqual(expected);
 });

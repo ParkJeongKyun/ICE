@@ -67,6 +67,7 @@ class ChunkWorker {
         [uint8.buffer]
       );
     } catch (error) {
+      console.error('[Worker] chunk read failed:', error);
       self.postMessage({
         status: 'ERROR',
         data: {

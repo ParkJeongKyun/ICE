@@ -107,6 +107,7 @@ class HashWorker {
         performance.now() - startTime
       );
     } catch (error) {
+      console.error('[Worker] hash failed:', error);
       this.sendError(id, 'HASH_ERROR');
     }
   }

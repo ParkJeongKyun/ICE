@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useSelection, useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { getRadix, getOffsetPrefix } from '@/utils/formatters';
+import { cleanDigits, nextBase } from '@/utils/offsetUtils';
 import { useEscape } from '@/hooks/useEscape';
 import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
@@ -51,12 +52,10 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
   const [end, setEnd] = useState('0');
   const [length, setLength] = useState('1');
 
-  const toggleRadix = () => {
-    const bases = ['hexadecimal', 'decimal', 'octal', 'binary'] as const;
-    const currentIndex = bases.indexOf(config.ui.numberBase);
-    const nextIndex = (currentIndex + 1) % bases.length;
-    updateConfig({ ui: { ...config.ui, numberBase: bases[nextIndex] } });
-  };
+  const { numberBase } = config.ui;
+  const clean = (text: string) => cleanDigits(text, numberBase);
+  const toggleRadix = () =>
+    updateConfig({ ui: { numberBase: nextBase(numberBase) } });
 
   const toRadixString = useCallback(
     (value: number) => value.toString(radix).toUpperCase(),
@@ -180,18 +179,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                 <SelectionModalInput
                   type="text"
                   value={start}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    const cleaned =
-                      radix === 16
-                        ? val.replace(/[^0-9a-fA-F]/g, '')
-                        : radix === 10
-                          ? val.replace(/[^0-9]/g, '')
-                          : radix === 8
-                            ? val.replace(/[^0-7]/g, '')
-                            : val.replace(/[^0-1]/g, '');
-                    setStart(cleaned);
-                  }}
+                  onChange={(e) => setStart(clean(e.target.value))}
                 />
               </SelectionRowInput>
             </SelectionRow>
@@ -208,18 +196,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                   <SelectionModalInput
                     type="text"
                     value={end}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const cleaned =
-                        radix === 16
-                          ? val.replace(/[^0-9a-fA-F]/g, '')
-                          : radix === 10
-                            ? val.replace(/[^0-9]/g, '')
-                            : radix === 8
-                              ? val.replace(/[^0-7]/g, '')
-                              : val.replace(/[^0-1]/g, '');
-                      setEnd(cleaned);
-                    }}
+                    onChange={(e) => setEnd(clean(e.target.value))}
                   />
                 </SelectionRowInput>
               </SelectionRow>
@@ -235,18 +212,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                   <SelectionModalInput
                     type="text"
                     value={length}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const cleaned =
-                        radix === 16
-                          ? val.replace(/[^0-9a-fA-F]/g, '')
-                          : radix === 10
-                            ? val.replace(/[^0-9]/g, '')
-                            : radix === 8
-                              ? val.replace(/[^0-7]/g, '')
-                              : val.replace(/[^0-1]/g, '');
-                      setLength(cleaned);
-                    }}
+                    onChange={(e) => setLength(clean(e.target.value))}
                   />
                 </SelectionRowInput>
               </SelectionRow>

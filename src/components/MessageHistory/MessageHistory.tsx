@@ -5,12 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useMessage } from '@/contexts/MessageContext/MessageContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
-import {
-  formatBytes,
-  formatSpeed,
-  formatTime,
-  getDate,
-} from '@/utils/formatters';
+import { getDate } from '@/utils/formatters';
+import { statsText } from '@/utils/statsText';
 import {
   HistoryButton,
   HistoryBadge,
@@ -120,7 +116,7 @@ const MessageHistory: React.FC = () => {
           ) : (
             messageHistory.map((msg) => {
               const isExpanded = expandedItems.has(msg.id);
-              const { stats } = msg;
+              const info = statsText(msg.stats, t);
 
               return (
                 <HistoryItem
@@ -159,19 +155,13 @@ const MessageHistory: React.FC = () => {
                     <HistoryItemBody>
                       <HistoryItemMessage>
                         {msg.message}
-                        {stats?.fileName && (
+                        {info && (
                           <>
                             <br />
                             <span
                               style={{ fontSize: '0.75rem', opacity: 0.85 }}
                             >
-                              {t('stats.fileName')}: {stats.fileName} •{' '}
-                              {t('stats.duration')}:{' '}
-                              {formatTime(stats.durationSec)} •{' '}
-                              {t('stats.speed')}: {formatSpeed(stats.speed)} •{' '}
-                              {t('stats.progress')}:{' '}
-                              {formatBytes(stats.processedBytes)} /{' '}
-                              {formatBytes(stats.totalBytes)}
+                              {info}
                             </span>
                           </>
                         )}
@@ -183,8 +173,8 @@ const MessageHistory: React.FC = () => {
                   ) : (
                     <HistoryItemBody>
                       <HistoryItemMessagePreview>
-                        {stats?.fileName
-                          ? `${t('stats.fileName')}: ${stats.fileName} • ${t('stats.duration')}: ${formatTime(stats.durationSec)} • ${t('stats.speed')}: ${formatSpeed(stats.speed)} • ${t('stats.progress')}: ${formatBytes(stats.processedBytes)} / ${formatBytes(stats.totalBytes)}`
+                        {info
+                          ? info
                           : typeof msg.message === 'string'
                             ? msg.message.split('\n')[0]
                             : ''}

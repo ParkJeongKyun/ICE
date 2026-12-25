@@ -4,18 +4,16 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
-import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
-import { JumpButton, SectionTable, ToneText } from '../../InfoCollapse.styles';
+import { SectionTable, ToneText } from '../../InfoCollapse.styles';
 import { HIGH_ENTROPY_THRESHOLD, toHex } from '../PeInfoRow';
+import OffsetJump from '../OffsetJump';
 import { formatOffset } from '@/utils/formatters';
 
 const PeSectionsCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
   const { config } = useConfig();
   const { activeData } = useTab();
-  const onJumpToOffset = useJumpToOffset();
   const sections = activeData?.peData?.sections;
 
   if (!sections || sections.length === 0) return null;
@@ -50,12 +48,7 @@ const PeSectionsCollapse: React.FC = () => {
                 <td>{toHex(s.virtualSize)}</td>
                 <td>{formatOffset(s.sizeOfRawData, config.ui.numberBase)}</td>
                 <td>
-                  <JumpButton
-                    onClick={() => onJumpToOffset(s.fileOffset)}
-                    aria-label={t('jumpToOffset')}
-                  >
-                    <ChevronRightIcon width={12} height={12} />
-                  </JumpButton>
+                  <OffsetJump offset={s.fileOffset} />
                 </td>
               </tr>
             );

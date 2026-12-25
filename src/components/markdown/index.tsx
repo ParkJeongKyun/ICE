@@ -53,7 +53,7 @@ const MarkdownContainer = styled.div`
 `;
 
 // 마크다운 컨테이너
-export const MarkDownDiv = styled.div`
+const MarkDownDiv = styled.div`
   overflow-y: auto;
   padding-left: 15px;
   padding-right: 15px;

@@ -17,7 +17,7 @@ import { Wof } from './wof';
 import { Volume, type Item, type Kept, type Listing } from './volume';
 
 /** "DCIM/" → "/DCIM", "" → "/" */
-export const cleanPath = (path: string) =>
+const cleanPath = (path: string) =>
   `/${path.split('/').filter(Boolean).join('/')}`;
 
 export class DiskImage {
@@ -151,10 +151,6 @@ export class DiskImage {
       this.volumes.set(index, volume!);
     }
     return volume!;
-  }
-
-  forget() {
-    this.volumes.forEach((v) => v.forget());
   }
 
   list(index: number, path: string): Listing {

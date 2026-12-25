@@ -15,7 +15,8 @@ import {
   SubHeader,
   ToneText,
 } from '../../InfoCollapse.styles';
-import PeInfoRow, { HIGH_ENTROPY_THRESHOLD, isInFile } from '../PeInfoRow';
+import PeInfoRow, { HIGH_ENTROPY_THRESHOLD } from '../PeInfoRow';
+import { isInFile } from '../OffsetJump';
 import { formatOffset } from '@/utils/formatters';
 
 const PeBasicCollapse: React.FC = () => {

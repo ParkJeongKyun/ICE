@@ -20,7 +20,6 @@ export type Events = {
   hashProgress: WorkerStats | null; // 해시 전용 채널 (null: 비움)
   analysisProgress: WorkerStats | null; // 검색 전용 채널 (null: 비움)
   hexSelectionPreview: HexSelectionPreviewEvent;
-  hexSelectionUpdate: HexSelectionPreviewEvent;
   hexSelectionEnd: undefined;
   // 헥스 뷰어의 자리를 보여 줘야 함 (목록만 보고 있었으면 나란히)
   showHex: undefined;

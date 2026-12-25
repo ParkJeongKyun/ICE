@@ -454,18 +454,29 @@ class AnalysisWorker {
   /**
    * 파일 타입 감지 및 카테고리 분류
    */
-  private getFileInfo(
-    file: File,
-    options?: AnalysisWorkerRequest['options']
-  ): { mimeType: string; extension: string; category: FileCategory } {
-    let mimeType = options?.mimeType;
-    let extension = options?.extension;
+  private getFileInfo(file: File): {
+    mimeType: string;
+    extension: string;
+    category: FileCategory;
+  } {
+    let mimeType: string | undefined;
+    let extension: string | undefined;
 
-    if (!mimeType && this.wasmDetectTypeFunc) {
+    if (this.wasmDetectTypeFunc) {
       const typeResult = this.wasmDetectTypeFunc(file);
       if (typeResult.success && typeResult.data) {
         mimeType = typeResult.data.mimeType;
         extension = typeResult.data.extension;
+      }
+    }
+    // core 엔진이 알아보지 못하는 AVIF (ISO 미디어 파일의 종류 칸으로)
+    if (!mimeType || mimeType === 'application/octet-stream') {
+      const head = new Uint8Array(
+        this.syncReader.readAsArrayBuffer(file.slice(4, 12))
+      );
+      if (/^ftypavi[fs]$/.test(String.fromCharCode(...head))) {
+        mimeType = 'image/avif';
+        extension = 'avif';
       }
     }
 
@@ -589,7 +600,7 @@ class AnalysisWorker {
       }
 
       const perfStart = performance.now();
-      const { mimeType, extension, category } = this.getFileInfo(file, options);
+      const { mimeType, extension, category } = this.getFileInfo(file);
 
       let analysisResult: any = {
         exifInfo: undefined,

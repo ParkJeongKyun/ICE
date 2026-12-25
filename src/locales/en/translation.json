@@ -4,7 +4,6 @@
     "copy": "Copy",
     "close": "Close",
     "delete": "Delete",
-    "back": "Back",
     "confirm": "Confirm",
     "openFiles": "Open files"
   },
@@ -114,8 +113,7 @@
     "intro": "Intro",
     "about": "About",
     "release": "Release Notes",
-    "update": "Update Planned",
-    "howToUse": "How to Use"
+    "update": "Update Planned"
   },
   "ipInfo": {
     "address": "IP",
@@ -279,7 +277,6 @@
     "byteOrder": "Byte Order",
     "littleEndian": "Little Endian",
     "bigEndian": "Big Endian",
-    "nativeEndian": "Native Endian",
     "baseOffset": "Exif Start Offset",
     "endOffset": "Exif End Offset",
     "dataSize": "Exif Size",

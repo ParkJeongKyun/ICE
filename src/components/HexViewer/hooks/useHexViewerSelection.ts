@@ -9,6 +9,8 @@ import {
   MAX_COPY_SIZE,
   COPY_CHUNK_SIZE,
 } from '@/components/HexViewer/hexViewerConstants';
+import { copyText } from '@/utils/copyText';
+import { getRadix } from '@/utils/formatters';
 import type { LayoutConfig } from '@/components/HexViewer/hexViewerConstants';
 
 /** 아직 선택이 없는 탭의 선택 (그릴 때마다 새로 만들지 않게 하나만 둠: 콜백이 매번 다시 만들어지지 않도록) */
@@ -57,7 +59,7 @@ export const useHexViewerSelection = ({
     numberBase,
   } = layoutConfig;
 
-  // [Fix] useRef 대신 useState 사용 (UI 렌더링 트리거)
+  // 바뀌면 다시 그려야 하므로 ref가 아니라 상태로
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   // Interaction helpers
@@ -171,7 +173,6 @@ export const useHexViewerSelection = ({
       cursor: number | null;
     }) => {
       eventBus.emit('hexSelectionPreview', preview);
-      eventBus.emit('hexSelectionUpdate', preview);
     },
     []
   );
@@ -329,7 +330,6 @@ export const useHexViewerSelection = ({
     // 화면 아래쪽 잘림 방지
     if (y + 100 > window.innerHeight) y = window.innerHeight - 100;
 
-    // [Fix] State 업데이트로 리렌더링 유발
     setContextMenu({ x: e.clientX, y });
   }, []);
 
@@ -366,12 +366,10 @@ export const useHexViewerSelection = ({
                   )
                   .join('');
         }
-        await navigator.clipboard.writeText(
-          format === 'hex' ? result.trim() : result
+        await copyText(
+          format === 'hex' ? result.trim() : result,
+          actualEnd < end ? 'COPY_CUT' : 'COPY_SUCCESS'
         );
-        eventBus.emit('toast', {
-          code: actualEnd < end ? 'COPY_CUT' : 'COPY_SUCCESS',
-        });
       } catch (error) {
         console.error('Copy failed:', error);
         eventBus.emit('toast', { code: 'COPY_ERROR' });
@@ -386,21 +384,11 @@ export const useHexViewerSelection = ({
   const handleCopyOffset = useCallback(async () => {
     if (selection.start === null) return;
 
-    let radix = 16;
-    if (numberBase === 'binary') radix = 2;
-    else if (numberBase === 'octal') radix = 8;
-    else if (numberBase === 'decimal') radix = 10;
-
-    try {
-      await navigator.clipboard.writeText(
-        Math.min(selection.start, selection.end ?? selection.start)
-          .toString(radix)
-          .toUpperCase()
-      );
-      eventBus.emit('toast', { code: 'COPY_SUCCESS' });
-    } catch {
-      eventBus.emit('toast', { code: 'COPY_ERROR' });
-    }
+    await copyText(
+      Math.min(selection.start, selection.end ?? selection.start)
+        .toString(getRadix(numberBase))
+        .toUpperCase()
+    );
     setContextMenu(null); // 메뉴 닫기
   }, [selection.start, selection.end, numberBase]);
 

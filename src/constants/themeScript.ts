@@ -1,7 +1,9 @@
+import { DEFAULT_THEME } from './theme';
+
 /** 그리기 전에 저장한 테마를 적용 (깜빡이지 않게 HTML 머리에 그대로 넣음) */
 const THEME = `
   var config = JSON.parse(localStorage.getItem('ice_user_config'));
-  var theme = config ? config.theme : 'system';
+  var theme = config ? config.theme : '${DEFAULT_THEME}';
   var isDark =
     theme === 'dark' ||
     (theme !== 'light' &&

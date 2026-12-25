@@ -6,7 +6,7 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { getOffsetPrefix } from '@/utils/formatters';
-import { parseOffsetInput } from '@/utils/offsetUtils';
+import { cleanDigits, nextBase, parseOffsetInput } from '@/utils/offsetUtils';
 import { NavigatorContainer, NavigatorInput } from './OffsetNavigator.styles';
 import SearchIcon from '@/components/common/Icons/SearchIcon';
 import IconButton from '@/components/common/Btn/IconButton';
@@ -20,20 +20,7 @@ const OffsetNavigator: React.FC = () => {
 
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      // 입력값을 현재 진법에 맞춰 필터링하는 로직 (기존 유지)
-      let filtered: string;
-      const base = config.ui.numberBase;
-      if (base === 'hexadecimal') {
-        filtered = e.target.value.replace(/[^0-9a-fA-F]/g, '');
-      } else if (base === 'decimal') {
-        filtered = e.target.value.replace(/[^0-9]/g, '');
-      } else if (base === 'octal') {
-        filtered = e.target.value.replace(/[^0-7]/g, '');
-      } else {
-        // 2진수
-        filtered = e.target.value.replace(/[^0-1]/g, '');
-      }
-      setInputValue(filtered);
+      setInputValue(cleanDigits(e.target.value, config.ui.numberBase));
     },
     [config.ui.numberBase]
   );
@@ -43,12 +30,9 @@ const OffsetNavigator: React.FC = () => {
   };
 
   const handleRadixChange = useCallback(() => {
-    const bases = ['hexadecimal', 'decimal', 'octal', 'binary'] as const;
-    const currentIndex = bases.indexOf(config.ui.numberBase);
-    const nextIndex = (currentIndex + 1) % bases.length;
-    updateConfig({ ui: { ...config.ui, numberBase: bases[nextIndex] } });
+    updateConfig({ ui: { numberBase: nextBase(config.ui.numberBase) } });
     setInputValue('');
-  }, [config.ui, updateConfig]);
+  }, [config.ui.numberBase, updateConfig]);
 
   if (isEmpty) return null;
 

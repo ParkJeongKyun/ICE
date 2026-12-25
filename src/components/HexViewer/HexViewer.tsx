@@ -124,14 +124,12 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
   const headerCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
-  const scrollbarRef = useRef<HTMLDivElement>(null);
 
   // Logic Control Refs
   const firstRowRef = useRef(0);
   const isInitialLoadingRef = useRef(false);
   const isDraggingRef = useRef(false);
   const hasValidDataRef = useRef(false);
-  const tabInitialized = useRef(new Set<string>());
   const initializedTabKeyRef = useRef<string | null>(null);
 
   // Animation & Rendering Refs
@@ -458,7 +456,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     initializedTabKeyRef.current = activeKey;
 
     // [Case 2] New Initialization
-    tabInitialized.current.add(activeKey);
     isInitialLoadingRef.current = true;
     hasValidDataRef.current = false;
 
@@ -661,7 +658,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
           offset > 0 ? Math.min(index + offset - 1, fileSize - 1) : index;
         setSelection(index, endIndex);
 
-        eventBus.emit('hexSelectionUpdate', {
+        eventBus.emit('hexSelectionPreview', {
           start: index,
           end: endIndex,
           cursor: index,
@@ -755,7 +752,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
       {shouldShowYScrollbar && (
         <VirtualScrollbar data-testid="hex-scrollbar">
           <ScrollbarThumb
-            ref={scrollbarRef}
             data-testid="hex-scrollbar-thumb"
             $dragging={scrollbarDragging.toString()}
             $height={scrollbarHeight}

@@ -4,7 +4,6 @@ import {
   StandardWorkerResponse,
   ExecuteResponse,
 } from '@/types/worker/index.worker.types';
-import { isImageMimeType } from '@/utils/thumbnail';
 import mitt, { Emitter } from 'mitt';
 
 export type WorkerEvents = {
@@ -37,6 +36,8 @@ export class WorkerManager {
       reject: (reason: Error) => void;
       /** 시간 제한을 처음부터 다시 잼 */
       keepAlive: () => void;
+      /** 워커에 보낸 요청 */
+      message: object;
       taskType: keyof TaskMap;
       file?: File; // HEIC/HEIF 썸네일 생성용
       quiet?: boolean; // 오류를 알리지 않음
@@ -147,7 +148,7 @@ export class WorkerManager {
             data &&
             typeof data === 'object' &&
             'mimeType' in data &&
-            isImageMimeType(data.mimeType as string)
+            String(data.mimeType).startsWith('image/')
           ) {
             this.handleThumbnail(targetId, req, data, stats);
           } else {
@@ -159,7 +160,7 @@ export class WorkerManager {
           // 모든 워커의 에러가 여기로 통합됨
           const errReq = this.pendingRequests.get(targetId);
 
-          // [수정] 요청 ID가 없더라도(전역 에러) 외부로 ERROR 이벤트를 보냅니다.
+          // 요청 ID가 없는 전역 오류도 알림
           if (!errReq?.quiet)
             this.events.emit('ERROR', { code: errorCode || 'WORKER_ERROR' });
 
@@ -379,7 +380,7 @@ export class WorkerManager {
     return new Promise((resolve, reject) => {
       // 타임아웃 설정 (워커에 취소 신호 전송 + 에러 반환)
       const expire = () => {
-        // [수정됨] 해시든 분석이든 타임아웃 걸리면 무조건 하드 종료 후 부활!
+        // 워커가 멈췄으므로 끝내고 새로 띄움
         this.respawnWorker();
 
         // 주요 리소스 정리
@@ -410,6 +411,7 @@ export class WorkerManager {
           timeoutId = setTimeout(expire, timeoutMs);
         },
         taskType: type,
+        message: { type, id, ...payload },
         quiet,
         // PROCESS_ANALYSIS인 경우 file 저장 (HEIC/HEIF 썸네일 생성용)
         file:
@@ -418,18 +420,33 @@ export class WorkerManager {
             : undefined,
       });
       this.syncProcessing();
-      this.worker.postMessage({ type, id, ...payload });
+      this.worker.postMessage(this.pendingRequests.get(id)!.message);
     });
   }
 
   /**
-   * 현재 진행 중인 작업을 즉시 강제 취소(하드 종료)합니다.
+   * 진행 중인 작업을 바로 그만둠 (계산 중에는 워커를 끝내는 수밖에 없음)
+   * mine: 그만둘 요청만 고름, 나머지는 새 워커에서 처음부터 다시 함
    */
-  public cancel(errorCode: string = 'USER_CANCELLED'): void {
-    if (this.pendingRequests.size === 0) return;
+  public cancel(
+    errorCode: string = 'USER_CANCELLED',
+    mine: (payload: object) => boolean = () => true
+  ): void {
+    const stopped = [...this.pendingRequests].filter(([, req]) =>
+      mine(req.message)
+    );
+    if (stopped.length === 0) return;
 
-    this.rejectAll(errorCode);
+    for (const [id, req] of stopped) {
+      this.pendingRequests.delete(id);
+      req.reject(new Error(errorCode));
+    }
+    this.syncProcessing();
     this.respawnWorker();
+    this.pendingRequests.forEach((req) => {
+      req.keepAlive();
+      this.worker.postMessage(req.message);
+    });
     this.events.emit('ERROR', { code: errorCode });
   }
 

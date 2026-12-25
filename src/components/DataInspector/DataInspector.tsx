@@ -24,13 +24,12 @@ import {
   bytesToSigned,
   bytesToFloat32,
   bytesToFloat64,
-  bytesToUtf16,
+  firstUtf8,
+  firstUtf16,
   bytesToBin,
   bytesToBase64,
   decodeULEB128,
   decodeSLEB128,
-  bytesToUnsignedInt24,
-  bytesToSignedInt24,
   bytesToOLETIME,
   bytesToFILETIME,
   bytesToDOSDate,
@@ -39,7 +38,6 @@ import {
   bytesToTimeT32,
   bytesToTimeT64,
   bytesToGUID,
-  MIN_BYTE_LENGTHS,
 } from '@/utils/dataInspector';
 import { byteToChar } from '@/utils/encoding';
 import { formatOffset } from '@/utils/formatters';
@@ -69,221 +67,49 @@ const DataInspector: React.FC = () => {
   const info = useMemo(() => {
     if (!bytes || bytes.length === 0) return null;
 
-    const getSlice = (size: number) => bytes.slice(0, size);
+    const le = endian === 'le';
+    const { dateFormat, timeZone } = config.ui;
+    /** 앞의 size바이트로 계산, 모자라면 - */
+    const from = (size: number, value: (b: Uint8Array) => string) =>
+      bytes.length >= size ? value(bytes.slice(0, size)) : '-';
+    const type = (key: string) => t(`dataInspector.dataTypes.${key}`);
 
-    // Raw 섹션
-    const bin = bytesToBin(getSlice(MIN_BYTE_LENGTHS.UInt8));
-    const base64 = bytesToBase64(getSlice(3)); // base64는 3바이트 고정
-
-    // Text 섹션
-    const ascii = Array.from(getSlice(MIN_BYTE_LENGTHS.UInt8))
-      .map((b) => byteToChar(b, 'ascii'))
-      .join('');
-    const utf8 = new TextDecoder('utf-8').decode(
-      getSlice(MIN_BYTE_LENGTHS.UInt8)
-    ); // UInt8 사용
-    const utf16 = bytesToUtf16(
-      getSlice(MIN_BYTE_LENGTHS.UInt16),
-      endian === 'le'
-    ); // UInt16 사용
-
-    // Integer (Unsigned + Signed + Int24 + LEB128)
-    const intLabels = [
-      t('dataInspector.dataTypes.uint8'),
-      t('dataInspector.dataTypes.int8'),
-      t('dataInspector.dataTypes.uint16'),
-      t('dataInspector.dataTypes.int16'),
-      t('dataInspector.dataTypes.uint24'),
-      t('dataInspector.dataTypes.int24'),
-      t('dataInspector.dataTypes.uint32'),
-      t('dataInspector.dataTypes.int32'),
-      t('dataInspector.dataTypes.uint64'),
-      t('dataInspector.dataTypes.int64'),
-      t('dataInspector.dataTypes.uleb128'),
-      t('dataInspector.dataTypes.sleb128'),
+    const integers = [
+      ...[1, 2, 3, 4, 8].flatMap((size) => [
+        {
+          label: type(`uint${size * 8}`),
+          value: from(size, (b) => `${bytesToUnsigned(b, size, le)}`),
+        },
+        {
+          label: type(`int${size * 8}`),
+          value: from(size, (b) => `${bytesToSigned(b, size, le)}`),
+        },
+      ]),
+      { label: type('uleb128'), value: decodeULEB128(bytes) },
+      { label: type('sleb128'), value: decodeSLEB128(bytes) },
     ];
-    const intValues = [
-      bytes.length >= MIN_BYTE_LENGTHS.UInt8
-        ? bytesToUnsigned(
-            getSlice(MIN_BYTE_LENGTHS.UInt8),
-            MIN_BYTE_LENGTHS.UInt8,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.Int8
-        ? bytesToSigned(
-            getSlice(MIN_BYTE_LENGTHS.Int8),
-            MIN_BYTE_LENGTHS.Int8,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.UInt16
-        ? bytesToUnsigned(
-            getSlice(MIN_BYTE_LENGTHS.UInt16),
-            MIN_BYTE_LENGTHS.UInt16,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.Int16
-        ? bytesToSigned(
-            getSlice(MIN_BYTE_LENGTHS.Int16),
-            MIN_BYTE_LENGTHS.Int16,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.UInt24
-        ? bytesToUnsignedInt24(
-            getSlice(MIN_BYTE_LENGTHS.UInt24),
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.Int24
-        ? bytesToSignedInt24(
-            getSlice(MIN_BYTE_LENGTHS.Int24),
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.UInt32
-        ? bytesToUnsigned(
-            getSlice(MIN_BYTE_LENGTHS.UInt32),
-            MIN_BYTE_LENGTHS.UInt32,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.Int32
-        ? bytesToSigned(
-            getSlice(MIN_BYTE_LENGTHS.Int32),
-            MIN_BYTE_LENGTHS.Int32,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.UInt64
-        ? bytesToUnsigned(
-            getSlice(MIN_BYTE_LENGTHS.UInt64),
-            MIN_BYTE_LENGTHS.UInt64,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length >= MIN_BYTE_LENGTHS.Int64
-        ? bytesToSigned(
-            getSlice(MIN_BYTE_LENGTHS.Int64),
-            MIN_BYTE_LENGTHS.Int64,
-            endian === 'le'
-          ).toString()
-        : '-',
-      bytes.length > 0 ? decodeULEB128(bytes) : '-',
-      bytes.length > 0 ? decodeSLEB128(bytes) : '-',
-    ];
-    const integers = intLabels.map((label, i) => ({
-      label,
-      value: intValues[i],
-    }));
-
-    // Floating Point
-    const float32 =
-      bytes.length >= MIN_BYTE_LENGTHS.Float32
-        ? (() => {
-            const v = bytesToFloat32(
-              getSlice(MIN_BYTE_LENGTHS.Float32),
-              endian === 'le'
-            );
-            return v !== null && v !== undefined ? v.toExponential() : '-';
-          })()
-        : '-';
-    const float64 =
-      bytes.length >= MIN_BYTE_LENGTHS.Float64
-        ? (() => {
-            const v = bytesToFloat64(
-              getSlice(MIN_BYTE_LENGTHS.Float64),
-              endian === 'le'
-            );
-            return v !== null && v !== undefined ? v.toExponential() : '-';
-          })()
-        : '-';
-
-    // Time/Date
-    const oletime =
-      bytes.length >= MIN_BYTE_LENGTHS.OLETIME
-        ? bytesToOLETIME(
-            getSlice(MIN_BYTE_LENGTHS.OLETIME),
-            endian === 'le',
-            config.ui.dateFormat
-          )
-        : '-';
-    const filetime =
-      bytes.length >= MIN_BYTE_LENGTHS.FILETIME
-        ? bytesToFILETIME(
-            getSlice(MIN_BYTE_LENGTHS.FILETIME),
-            endian === 'le',
-            config.ui.dateFormat,
-            config.ui.timeZone
-          )
-        : '-';
-    const dosdate =
-      bytes.length >= MIN_BYTE_LENGTHS.DOSDATE
-        ? bytesToDOSDate(
-            getSlice(MIN_BYTE_LENGTHS.DOSDATE),
-            endian === 'le',
-            config.ui.dateFormat
-          )
-        : '-';
-    const dostime =
-      bytes.length >= MIN_BYTE_LENGTHS.DOSTIME
-        ? bytesToDOSTime(getSlice(MIN_BYTE_LENGTHS.DOSTIME), endian === 'le')
-        : '-';
-    const dosdatetime =
-      bytes.length >= MIN_BYTE_LENGTHS.DOSDATETIME
-        ? bytesToDOSDateTime(
-            getSlice(MIN_BYTE_LENGTHS.DOSDATETIME),
-            endian === 'le',
-            config.ui.dateFormat
-          )
-        : '-';
-    const timet32 =
-      bytes.length >= MIN_BYTE_LENGTHS.TIMET32
-        ? bytesToTimeT32(
-            getSlice(MIN_BYTE_LENGTHS.TIMET32),
-            endian === 'le',
-            config.ui.dateFormat,
-            config.ui.timeZone
-          )
-        : '-';
-    const timet64 =
-      bytes.length >= MIN_BYTE_LENGTHS.TIMET64
-        ? bytesToTimeT64(
-            getSlice(MIN_BYTE_LENGTHS.TIMET64),
-            endian === 'le',
-            config.ui.dateFormat,
-            config.ui.timeZone
-          )
-        : '-';
-
-    // GUID
-    const guid =
-      bytes.length >= MIN_BYTE_LENGTHS.GUID
-        ? bytesToGUID(getSlice(MIN_BYTE_LENGTHS.GUID), endian === 'le')
-        : '-';
+    const float = (value: number | null) => value?.toExponential() ?? '-';
 
     return {
       integers,
-      float32,
-      float64,
-      ascii,
-      utf8,
-      utf16,
-      bin,
-      base64,
-      oletime,
-      filetime,
-      dosdate,
-      dostime,
-      dosdatetime,
-      timet32,
-      timet64,
-      guid,
+      float32: float(bytesToFloat32(bytes, le)),
+      float64: float(bytesToFloat64(bytes, le)),
+      ascii: byteToChar(bytes[0], 'ascii'),
+      utf8: firstUtf8(bytes),
+      utf16: firstUtf16(bytes, le),
+      bin: bytesToBin(bytes.slice(0, 1)),
+      base64: bytesToBase64(bytes.slice(0, 3)),
+      oletime: bytesToOLETIME(bytes, le, dateFormat),
+      filetime: bytesToFILETIME(bytes, le, dateFormat, timeZone),
+      dosdate: bytesToDOSDate(bytes, le, dateFormat),
+      dostime: bytesToDOSTime(bytes, le),
+      dosdatetime: bytesToDOSDateTime(bytes, le, dateFormat),
+      timet32: bytesToTimeT32(bytes, le, dateFormat, timeZone),
+      timet64: bytesToTimeT64(bytes, le, dateFormat, timeZone),
+      guid: bytesToGUID(bytes, le),
     };
     // 날짜 형식·시간대 (설정)·언어가 바뀌어도 다시 계산 (빠져 있으면 다른 바이트를 고를 때까지 예전 형식으로 보임)
-  }, [bytes, endian, config.ui.dateFormat, config.ui.timeZone, t]);
+  }, [bytes, endian, config.ui, t]);
 
   return (
     <Collapse

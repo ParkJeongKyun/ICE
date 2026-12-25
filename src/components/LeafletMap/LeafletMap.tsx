@@ -11,11 +11,7 @@ import {
   DisabledMapPlaceholder,
   MapRequest,
 } from './LeafletMap.styles';
-import {
-  isValidLocation,
-  getAddress,
-  isZeroLocation,
-} from '@/utils/getAddress';
+import { getAddress, isZeroLocation } from '@/utils/getAddress';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import eventBus from '@/types/eventBus';
 // Ignore missing type declarations for CSS side-effect import
@@ -34,13 +30,13 @@ interface Props {
   longitude: string;
 }
 
+/** 좌표는 부르는 쪽(MapCollapse)에서 확인함 */
 const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
   const t = useTranslations();
   const locale = useLocale();
   const { config } = useConfig();
   const { updateAddressCache, addressCache } = useAddressCache();
   const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
   // '지도 보기'를 누른 좌표 (누른 사진의 좌표만 외부로 보냄)
   const [requested, setRequested] = useState<ReadonlySet<string>>(new Set());
 
@@ -52,11 +48,7 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
   const allowed = config.analysis.mapAutoLoad || requested.has(coords);
 
   useLayoutEffect(() => {
-    if (
-      !isValidLocation(latitude, longitude) ||
-      !allowed ||
-      isZeroLocation(latitude, longitude)
-    ) {
+    if (!allowed || isZeroLocation(latitude, longitude)) {
       return;
     }
 
@@ -94,12 +86,6 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
       shadowSize: [41, 41],
     });
 
-    L.Marker.prototype.options.icon = MarkerIcon;
-    if (!isValidLocation(latitude, longitude)) {
-      eventBus.emit('toast', { code: 'LEAFLET_MAP_INVALID_LOCATION' });
-      return;
-    }
-
     if (!allowed || isZeroLocation(latitude, longitude)) {
       return;
     }
@@ -125,8 +111,7 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
         maxZoom: 19,
       }).addTo(map);
 
-      const marker = L.marker([lat, lng], { icon: MarkerIcon }).addTo(map);
-      markerRef.current = marker;
+      L.marker([lat, lng], { icon: MarkerIcon }).addTo(map);
       mapRef.current = map;
 
       // 컴포넌트 언마운트 시 맵 정리

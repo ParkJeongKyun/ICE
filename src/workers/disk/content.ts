@@ -7,7 +7,7 @@
  */
 
 /** 내용을 읽었지만 아는 형식이 아님 */
-export const CONTENT_UNKNOWN = 'unknown';
+const CONTENT_UNKNOWN = 'unknown';
 /** 형식을 알아내는 데 읽는 크기 */
 export const CONTENT_HEAD = 4096;
 
@@ -174,7 +174,7 @@ export function detectContent(b: Uint8Array): string {
   return CONTENT_UNKNOWN;
 }
 
-export const extensionOf = (name: string) =>
+const extensionOf = (name: string) =>
   name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
 
 /** 이 확장자가 쓰는 형식들 (모르는 확장자면 없음) */

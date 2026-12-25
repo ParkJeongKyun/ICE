@@ -4,18 +4,16 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
-import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
-import { JumpButton, SectionTable, SubHeader } from '../../InfoCollapse.styles';
-import { isInFile, toHex } from '../PeInfoRow';
+import { SectionTable, SubHeader } from '../../InfoCollapse.styles';
+import { toHex } from '../PeInfoRow';
+import OffsetJump, { isInFile } from '../OffsetJump';
 import { formatOffset } from '@/utils/formatters';
 
 const PeDirectoriesCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
   const { config } = useConfig();
   const { activeData } = useTab();
-  const onJumpToOffset = useJumpToOffset();
   const directories = activeData?.peData?.dataDirectories;
 
   if (!directories || directories.length === 0) return null;
@@ -45,14 +43,7 @@ const PeDirectoriesCollapse: React.FC = () => {
               </td>
               <td>{formatOffset(d.size, config.ui.numberBase)}</td>
               <td>
-                {isInFile(d.fileOffset) && (
-                  <JumpButton
-                    onClick={() => onJumpToOffset(d.fileOffset)}
-                    aria-label={t('jumpToOffset')}
-                  >
-                    <ChevronRightIcon width={12} height={12} />
-                  </JumpButton>
-                )}
+                <OffsetJump offset={d.fileOffset} />
               </td>
             </tr>
           ))}

@@ -73,8 +73,6 @@ export interface AnalysisWorkerRequest {
   size?: number;
   options?: {
     enabled?: boolean;
-    mimeType?: string;
-    extension?: string;
     image?: {
       enabled: boolean;
       exif: boolean;

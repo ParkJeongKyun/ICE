@@ -8,11 +8,11 @@ import {
   bytesToGUID,
   bytesToOLETIME,
   bytesToSigned,
-  bytesToSignedInt24,
+  firstUtf16,
   bytesToTimeT32,
   bytesToTimeT64,
   bytesToUnsigned,
-  bytesToUnsignedInt24,
+  firstUtf8,
   decodeSLEB128,
   decodeULEB128,
 } from '@/utils/dataInspector';
@@ -53,10 +53,10 @@ describe('정수', () => {
   });
 
   it('24비트 정수', () => {
-    expect(bytesToUnsignedInt24(bytes(0x01, 0x02, 0x03), true)).toBe(0x030201);
-    expect(bytesToUnsignedInt24(bytes(0x01, 0x02, 0x03), false)).toBe(0x010203);
-    expect(bytesToSignedInt24(bytes(0xff, 0xff, 0xff), true)).toBe(-1);
-    expect(bytesToSignedInt24(bytes(0x00, 0x00, 0x80), true)).toBe(-8388608);
+    expect(bytesToUnsigned(bytes(0x01, 0x02, 0x03), 3, true)).toBe(0x030201n);
+    expect(bytesToUnsigned(bytes(0x01, 0x02, 0x03), 3, false)).toBe(0x010203n);
+    expect(bytesToSigned(bytes(0xff, 0xff, 0xff), 3, true)).toBe(-1n);
+    expect(bytesToSigned(bytes(0x00, 0x00, 0x80), 3, true)).toBe(-8388608n);
   });
 
   it('Float32', () => {
@@ -124,6 +124,11 @@ describe('DOS 날짜/시간', () => {
     expect(bytesToDOSDateTime(bytes(...time, ...date), true)).toBe(
       '2026-03-17 09:05:06'
     );
+  });
+
+  it('빅 엔디안: 네 바이트가 통째로 뒤집힌 것', () => {
+    const value = new Uint8Array([...time, ...date]).reverse();
+    expect(bytesToDOSDateTime(value, false)).toBe('2026-03-17 09:05:06');
   });
 
   it('없는 날은 다음 달로 넘기지 않음', () => {
@@ -228,4 +233,14 @@ describe('OLE 날짜와 64비트 time_t', () => {
       '1969-12-31 00:00:00'
     );
   });
+});
+
+it('첫 글자: 한글과 이모지도 깨지지 않음', () => {
+  const utf8 = new TextEncoder().encode('가나');
+  expect(firstUtf8(utf8)).toBe('가');
+  expect(firstUtf8(new TextEncoder().encode('😀a'))).toBe('😀');
+  expect(firstUtf8(utf8.slice(1))).toBe('\ufffd');
+  const utf16 = new Uint8Array(new Uint16Array([0xd83d, 0xde00, 0x41]).buffer);
+  expect(firstUtf16(utf16, true)).toBe('😀');
+  expect(firstUtf16(utf16.slice(4), true)).toBe('A');
 });

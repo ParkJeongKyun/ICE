@@ -202,7 +202,7 @@ const DiskContext = createContext<DiskContextType | undefined>(undefined);
 
 /**
  * 디스크 이미지 탐색기 상태 (왼쪽 탐색기 칸, 파일 정보 칸 버튼, 탭 위 경로가 함께 씀)
- * 이미지는 Go 쪽 세션으로 열어 두고, 폴더는 펼칠 때 한 번만 읽음
+ * 이미지는 디스크 워커의 세션으로 열어 두고, 폴더는 펼칠 때 한 번만 읽음
  * 워커가 다시 시작되어 세션이 사라지면 같은 이미지를 다시 열고 펼친 폴더를 다시 읽음
  */
 export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -284,7 +284,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   // 이미지마다 마지막으로 시작한 열기 (여는 중에 조각이 더 들어와 다시 열면 앞선 결과는 버림)
   const openRun = useRef(new Map<string, number>());
 
-  // 이미지를 Go 쪽 세션으로 엶 (실패하면 알리고 탐색기에서 뺌)
+  // 이미지를 디스크 워커의 세션으로 엶 (실패하면 알리고 탐색기에서 뺌)
   // 나뉜 E01의 파일이 모자라면 빼지 않고 나머지 파일을 기다림
   // 알림은 결과를 쓸 때만 (더 새로 연 뒤 버리는 결과, 이미 탐색기에서 뺀 이미지는 알리지 않음)
   const openImage = useCallback(

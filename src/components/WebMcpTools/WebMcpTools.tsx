@@ -253,11 +253,11 @@ function createTools(state: () => AppState): ToolDefinition[] {
     return { key, data: tabData[key] };
   };
 
-  /** 탐색기의 디스크 이미지 (키나 파일 이름, 하나뿐이면 생략 가능) */
   /** 이름이나 키가 이 이미지를 가리키는지 (이름은 대소문자 무시) */
   const matches = (image: DiskImage, name: string) =>
     image.key === name || image.file.name.toLowerCase() === name.toLowerCase();
 
+  /** 탐색기의 디스크 이미지 (키나 파일 이름, 하나뿐이면 생략 가능) */
   const resolveImage = (image: unknown) => {
     const { images } = state().disk;
     if (!images.length)

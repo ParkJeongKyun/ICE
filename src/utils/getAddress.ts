@@ -2,7 +2,7 @@
  * Nominatim (OpenStreetMap) API를 이용한 역지오코딩
  * - 완전 무료, 전 세계 지원
  * - 초당 1 요청 제한
- * - 전역 좌표 캐싱으로 중복 API 호출 방지
+ * - 받은 주소는 부르는 쪽(TabDataContext의 주소 캐시)에서 기억함
  */
 
 interface NominatimResponse {
@@ -101,7 +101,7 @@ export function isZeroLocation(lat: unknown, lng: unknown): boolean {
 }
 
 // 숫자 유효성 검사
-export function isValidNumber(value: unknown): boolean {
+function isValidNumber(value: unknown): boolean {
   if (typeof value === 'number') {
     return isFinite(value);
   }

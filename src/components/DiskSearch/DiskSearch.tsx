@@ -343,8 +343,11 @@ const SearchPanel: React.FC<{
       if (at !== start) {
         const data = await query(imageKey, q, at, QUERY_PAGE);
         // 색인이 바뀌었으면 같은 번호가 다른 파일일 수 있음: 고른 것을 지우고 새로 보임
+        // (그사이 새 답을 이미 받았으면 그것은 그대로: 지우면 다시 묻지 않아 불러오는 중에 멈춤)
         if (!data || data.version !== current?.version) {
-          setResults(null);
+          setResults((prev) =>
+            prev?.version === current?.version ? null : prev
+          );
           return null;
         }
         page = data.rows;

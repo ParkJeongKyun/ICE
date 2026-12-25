@@ -103,10 +103,6 @@
     "title": "청크 읽기 오류",
     "message": "파일 청크를 읽는 중 오류가 발생했습니다."
   },
-  "UNKNOWN_ERROR": {
-    "title": "알 수 없는 오류",
-    "message": "알 수 없는 오류가 발생했습니다.\n다시 시도해주세요."
-  },
   "ADDRESS_FETCH_ERROR": {
     "title": "주소 조회 실패",
     "message": "주소 정보를 불러오지 못했습니다."
@@ -114,10 +110,6 @@
   "LEAFLET_MAP_LOAD_ERROR": {
     "title": "지도 로드 실패",
     "message": "Leaflet 지도를 불러오는데 실패했습니다."
-  },
-  "LEAFLET_MAP_INVALID_LOCATION": {
-    "title": "위치 정보 없음",
-    "message": "유효한 GPS 정보가 없습니다."
   },
   "IP_FETCH_SUCCESS": {
     "title": "IP 정보",

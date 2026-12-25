@@ -17,8 +17,8 @@ import { DISK_WORKER_NAME, WASM_MANIFEST } from '@/constants/wasm';
 import { EngineType } from '@/types/worker/analysis.worker.types';
 
 interface WorkerContextType {
-  hashManager: WorkerManager | null; // 제네릭 제거!
-  analysisManager: WorkerManager | null; // 제네릭 제거!
+  hashManager: WorkerManager | null;
+  analysisManager: WorkerManager | null;
   chunkWorker: Worker | null;
   isWasmReady: boolean;
   restartAnalysisWorker: () => void;
@@ -53,8 +53,8 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   // ✅ Manager를 State로 관리하여 초기화 직후 리렌더링 유발 (하위 컴포넌트가 null 안 받게)
   const [managers, setManagers] = useState<{
-    hashManager: WorkerManager | null; // 제네릭 제거!
-    analysisManager: WorkerManager | null; // 제네릭 제거!
+    hashManager: WorkerManager | null;
+    analysisManager: WorkerManager | null;
     chunkWorker: Worker | null;
   }>({
     hashManager: null,
@@ -121,8 +121,8 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     beginCoreInit();
 
-    let hashManager: WorkerManager | null = null; // 제네릭 제거!
-    let analysisManager: WorkerManager | null = null; // 제네릭 제거!
+    let hashManager: WorkerManager | null = null;
+    let analysisManager: WorkerManager | null = null;
     let chunkWorker: Worker | null = null;
 
     try {

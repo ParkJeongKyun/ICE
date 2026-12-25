@@ -105,5 +105,3 @@ export const useProgress = () => {
 
   return { progress, speed, eta };
 };
-
-export default useProgress;
