@@ -25,6 +25,10 @@ export const RowBtn = styled.button`
   &:hover {
     color: var(--ice-main-color);
   }
+  &:disabled {
+    color: var(--main-color-reverse);
+    cursor: not-allowed;
+  }
 `;
 
 /**

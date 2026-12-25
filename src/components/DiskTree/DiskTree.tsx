@@ -840,7 +840,16 @@ const DiskTree: React.FC = () => {
                 onConfirm: () => closeTabs([closing.tab]),
               })}
           action={tCommon('close')}
-          onClose={() => setClosing(null)}
+          onClose={() => {
+            setClosing(null);
+            // 닫은 줄과 함께 초점이 사라지면 남은 줄로 (키보드로 이어서 쓸 수 있게)
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body)
+                treeRef.current
+                  ?.querySelector<HTMLElement>('[tabindex="0"]')
+                  ?.focus();
+            });
+          }}
         />
       )}
       <DiskExportNote />

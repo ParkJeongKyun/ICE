@@ -360,9 +360,13 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(photo).toBeVisible();
     await expect(page.getByText(t.noMatch)).toHaveCount(0);
     await filter.fill('');
-    await photo.getByRole('button', { name: ko.common.close }).click();
+    await page.getByRole('tab', { name: /disk\.img/ }).click();
+    await photo.getByRole('button', { name: ko.common.close }).focus();
+    await page.keyboard.press('Enter');
     await confirmClose(page);
     await expect(fileTabs(page)).toHaveCount(1);
+    // 키보드로 닫아도 초점이 탐색기에 남음
+    await expect(tree(page).locator(':focus')).toHaveCount(1);
     await expect(photo).toHaveCount(0);
     await expect(node(page, 'disk.img')).toBeVisible();
   });
@@ -655,7 +659,11 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
       timeout: 60_000,
     });
-    await expect(tree(page).getByRole('treeitem', { level: 1 })).toHaveCount(1);
+    // 맨 위 줄: 이미지 하나와 함께 연 사진 (E02는 따로 없음)
+    await expect(tree(page).getByRole('treeitem', { level: 1 })).toHaveText([
+      /split\.E01/,
+      /sample\.png/,
+    ]);
     await expect(
       page.getByRole('tab', { name: /split\.E01|sample\.png/ })
     ).toHaveCount(2);
