@@ -438,7 +438,7 @@
       "cloud": "The content is not in this image. The file was kept only online (such as OneDrive) and not downloaded",
       "dedup": "The content is not stored here. Windows Server data deduplication keeps it elsewhere",
       "wim": "The content is not stored here. It is inside an installation image (WIM) file",
-      "place": "The name remains, but where the content was is unknown. The file is from an earlier format with a different layout"
+      "place": "The name remains, but where the content was is unknown. Its record was erased or damaged, or another file has reused it"
     },
     "alsoFs": "Traces of another filesystem ({name}) are in the same place. If the volume was reformatted, the files shown may be the old ones",
     "partitionNotes": {
@@ -540,7 +540,7 @@
     "exportSaving": "Saving",
     "exportUncollected": "Could not collect the files to export. Check the notes in the search panel and try again",
     "exportTruncated": "Partly missing from the image (truncated image)",
-    "exportElsewhere": "Content not in the image (online-only, etc.)",
+    "exportElsewhere": "No content (only the name remains, online-only, etc.)",
     "exportCaution": "Caution",
     "exportIncomplete": "Some folders or partitions in the image could not be read, so files may be missing.",
     "folderPartial": "This folder is damaged or cut off and was read only in part. Files may be missing",
