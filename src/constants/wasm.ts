@@ -1,6 +1,6 @@
 export const WASM_MANIFEST = {
   core: '/wasm/ice_core_260616.wasm',
-  image: '/wasm/ice_image_260616.wasm',
+  image: '/wasm/ice_image_261227.wasm',
   pe: '/wasm/ice_pe_260616.wasm',
   // 디스크 이미지 탐색 (탐색기를 열 때만 내려받음, 같은 이름의 .js와 함께)
   disk: '/wasm/ice_tsk_261227.wasm',

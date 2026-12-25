@@ -34,7 +34,12 @@ export interface ExifInfo {
   endOffset: number;
   byteOrder: string;
   firstIfdOffset: number;
-  location: { lat: string; lng: string };
+  location: {
+    lat: string;
+    lng: string;
+    /** invalid: 값이 잘못되어 좌표를 알 수 없음, noDirection: 남북·동서가 없어 북위·동경으로 봄 */
+    problem?: 'invalid' | 'noDirection';
+  };
   ifdInfos: IfdInfo[];
   tagInfos: ExifRow[] | null;
 }

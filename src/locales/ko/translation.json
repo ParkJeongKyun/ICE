@@ -269,6 +269,8 @@
     "address": "주소",
     "sendNotice": "지도를 보면 이 사진의 좌표가 OpenStreetMap으로 전송됩니다.",
     "show": "지도 보기",
+    "invalid": "GPS 값이 비었거나 잘못되어 위치를 알 수 없습니다. 적힌 값은 Exif 태그에서 볼 수 있습니다.",
+    "noDirection": "남북·동서가 적혀 있지 않아 북위·동경으로 보았습니다. 실제 위치와 다를 수 있습니다.",
     "zeroLocation": "위치 정보 초기화됨 (0, 0)",
     "zeroLocationMessage": "GPS 정보가 0으로 채워져 있습니다. 최신 기기의 보안 정책이나 정보 누락으로 인해 발생할 수 있습니다."
   },

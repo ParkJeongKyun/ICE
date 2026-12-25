@@ -269,6 +269,8 @@
     "address": "Address",
     "sendNotice": "Showing the map sends this photo's coordinates to OpenStreetMap.",
     "show": "Show Map",
+    "invalid": "The GPS values are missing or invalid, so the location is unknown. See the Exif tags for the recorded values.",
+    "noDirection": "North/south or east/west is not recorded, so north and east were assumed. The real location may differ.",
     "zeroLocation": "Location Data Reset (0, 0)",
     "zeroLocationMessage": "GPS data is filled with zeros. This may occur due to modern device privacy policies or missing GPS info."
   },

@@ -2,6 +2,7 @@
  * 지도: 사진의 GPS 좌표로 주소를 불러와 보여 줌
  * 주소 서버 (nominatim)와 지도 타일 (OpenStreetMap)은 가짜 응답으로 바꿔 실제로는 보내지 않음
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import { FIXTURES, openFile, presetConfig } from './helpers';
@@ -80,4 +81,48 @@ test('지도 자동으로 보기를 켜면 파일을 다시 열지 않아도 주
 
   await expect(page.getByText(ADDRESS)).toBeVisible();
   expect(requests).toHaveLength(1);
+});
+
+/** GPS IFD에서 이 태그의 항목이 시작하는 자리 */
+function gpsEntry(photo: Buffer, tag: number) {
+  const base = photo.indexOf('Exif\0\0') + 6;
+  const entry = (ifd: number, id: number) => {
+    const count = photo.readUInt16LE(base + ifd);
+    for (let i = 0, at = base + ifd + 2; i < count; i++, at += 12)
+      if (photo.readUInt16LE(at) === id) return at;
+    throw new Error('no tag');
+  };
+  const gps = photo.readUInt32LE(
+    entry(photo.readUInt32LE(base + 4), 0x8825) + 8
+  );
+  return { base, at: entry(gps, tag) };
+}
+
+test('GPS 값이 비었으면 다른 장소를 보이지 않고 알 수 없다고, 방향이 없으면 그렇다고 알림', async ({
+  page,
+}) => {
+  const sent = countMapRequests(page);
+  await page.goto('/ko');
+  const photo = readFileSync(FIXTURES.jpegGps);
+  const lng = gpsEntry(photo, 4);
+  const value = lng.base + photo.readUInt32LE(lng.at + 8);
+  photo.fill(0, value, value + 24);
+  await openFile(page, {
+    name: 'empty.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  await expect(page.getByText(ko.map.invalid)).toBeVisible();
+  await expect(page.getByRole('button', { name: ko.map.show })).toHaveCount(0);
+
+  const noRef = readFileSync(FIXTURES.jpegGps);
+  noRef.writeUInt16LE(0x0fff, gpsEntry(noRef, 3).at);
+  await openFile(page, {
+    name: 'noref.jpg',
+    mimeType: 'image/jpeg',
+    buffer: noRef,
+  });
+  await expect(page.getByText(ko.map.noDirection)).toBeVisible();
+  await expect(page.getByRole('button', { name: ko.map.show })).toBeVisible();
+  expect(sent).toHaveLength(0);
 });

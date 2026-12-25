@@ -19,6 +19,7 @@ const MapCollapse: React.FC = () => {
   const { activeData } = useTab();
   const lat = activeData?.exifInfo?.location?.lat;
   const lng = activeData?.exifInfo?.location?.lng;
+  const problem = activeData?.exifInfo?.location?.problem;
   const isValid = isValidLocation(lat, lng);
 
   return (
@@ -27,9 +28,18 @@ const MapCollapse: React.FC = () => {
       title={t('map.title')}
       children={
         isValid ? (
-          <LeafletMap latitude={lat || ''} longitude={lng || ''} />
+          <>
+            {problem && (
+              <NoDataMessage style={{ padding: 8 }}>
+                {t(`map.${problem}`)}
+              </NoDataMessage>
+            )}
+            <LeafletMap latitude={lat || ''} longitude={lng || ''} />
+          </>
         ) : (
-          <NoDataMessage>{t('common.noData')}</NoDataMessage>
+          <NoDataMessage>
+            {t(problem ? `map.${problem}` : 'common.noData')}
+          </NoDataMessage>
         )
       }
       removePadding={isValid}

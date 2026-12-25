@@ -182,3 +182,30 @@ test('규칙 직접 입력: 잘못 쓰면 이유를, 고쳐서 적용하면 불�
   await expect(page.getByText(t.typedName, { exact: true })).toHaveCount(0);
   await expect(page.getByText('good.yar', { exact: true })).toBeVisible();
 });
+
+test('디스크 이미지: 엔진 일부가 뜨지 못해도 나머지로 모두 검사하고, 하나도 못 뜨면 알림', async ({
+  page,
+  context,
+}) => {
+  let started = 0;
+  let allowed = (n: number) => n !== 3;
+  await context.route(/yara_x_js_bg\..*\.wasm/, (route) =>
+    allowed(++started) ? route.continue() : route.abort()
+  );
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.disk);
+  const open = page.getByRole('button', { name: d.searchAll });
+  await expect(open).toBeEnabled({ timeout: 60_000 });
+  await open.click();
+  const panel = page.getByRole('region', { name: d.searchAll });
+  await panel.getByRole('button', { name: d.yara, exact: true }).click();
+  await panel.locator('input[type=file]').setInputFiles(GOOD);
+  const scan = panel.getByRole('button', { name: t.scanFiles, exact: true });
+  await scan.click();
+  await expect(panel.getByText(/개를 검사해/)).toBeVisible();
+  expect(started).toBeGreaterThan(2);
+
+  allowed = () => false;
+  await scan.click();
+  await expect(panel.getByText(t.scanFailed)).toBeVisible();
+});

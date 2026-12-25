@@ -275,10 +275,19 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
         show();
         const rows = source.rows[Symbol.asyncIterator]();
         const sources = usable(latest.current);
+        let ready = 0;
         const work = async () => {
           const mine = new YaraEngine(sources);
           engines.push(mine);
-          await mine.compile();
+          try {
+            await mine.compile();
+            ready++;
+          } catch (error) {
+            // 메모리가 모자라는 등 일부만 뜨지 못하면 나머지가 모두 검사함
+            console.warn('[Yara] engine could not start:', error);
+            mine.close();
+            return;
+          }
           while (active) {
             const { value: row, done } = await rows.next();
             if (done || !active) return;
@@ -307,6 +316,7 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
           )
         );
         if (!active) return;
+        if (!ready) throw new Error('ENGINE_LOAD_FAILED');
         // 여러 엔진이 끝나는 대로 담았으므로 대상의 순서로
         const byPath = (a: { row: DiskQueryRow }, b: { row: DiskQueryRow }) =>
           a.row.partition - b.row.partition ||

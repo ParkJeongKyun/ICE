@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import {
   EXIF_MAKE,
@@ -9,6 +10,7 @@ import {
   openFile,
   presetConfig,
 } from './helpers';
+import ko from '../../src/locales/ko/translation.json';
 import messages from '../../src/locales/ko/messages/messages.json';
 
 const IMAGE_ENGINE = /\/wasm\/ice_image_[^/]+\.wasm$/;
@@ -174,4 +176,15 @@ test('엔진이 멈출 만큼 망가진 사진을 연 뒤에도 정상 사진은
   await page.waitForTimeout(1000);
   await openFile(page, FIXTURES.jpeg);
   await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+});
+
+test('EXIF가 손상된 사진은 정보가 없는 것이 아니라 읽지 못한 것으로', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  const buffer = readFileSync(FIXTURES.jpeg);
+  // 첫 IFD의 자리를 파일 밖으로
+  buffer.writeUInt32LE(0x7fffffff, buffer.indexOf('Exif\0\0') + 10);
+  await openFile(page, { name: 'cut.jpg', mimeType: 'image/jpeg', buffer });
+  await expect(page.getByText(ko.fileInfo.analysisFailed)).toBeVisible();
 });

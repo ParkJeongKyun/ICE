@@ -32,6 +32,7 @@ export function parseExifDataInWorker(exifData: unknown): ExifInfo {
     location: {
       lat: String(parsed.location?.lat || 'NaN'),
       lng: String(parsed.location?.lng || 'NaN'),
+      ...(parsed.location?.problem && { problem: parsed.location.problem }),
     },
     ifdInfos,
     tagInfos,
