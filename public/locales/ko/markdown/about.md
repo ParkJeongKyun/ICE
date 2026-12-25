@@ -94,6 +94,7 @@ Claude Code를 다시 시작한 뒤 "www.ice-forensic.com 열고 사진.jpg 올�
 - [h2non/filetype - 파일 타입 감지 라이브러리 (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
+- [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/) - 디스크 이미지 엔진 ([라이선스](/licenses/disk-engine.txt))
 - [YARA-X - 야라 규칙 엔진](https://github.com/VirusTotal/yara-x) ([라이선스](/licenses/yara-x.txt))
 - [Leaflet - JavaScript 지도 라이브러리](https://leafletjs.com/)
 - [OpenStreetMap - 지도 데이터](https://www.openstreetmap.org/)

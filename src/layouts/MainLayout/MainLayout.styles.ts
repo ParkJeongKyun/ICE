@@ -267,6 +267,8 @@ export const IceLeftSider = styled.div<{
   $mobileActive?: boolean;
 }>`
   display: grid;
+  /* 긴 이름이 칸보다 넓게 밀어내 오른쪽이 잘리지 않게 */
+  grid-template-columns: minmax(0, 1fr);
   background-color: var(--main-bg-color);
   color: var(--main-color);
   overflow: hidden;

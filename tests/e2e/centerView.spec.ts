@@ -1,10 +1,17 @@
 /** 가운데 화면이 보던 상태를 지키는지: 언어 변경, 이미지 제거, 가렸다 다시 보기, 휴대폰의 Ctrl+F */
 import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import en from '../../src/locales/en/translation.json';
 import ko from '../../src/locales/ko/translation.json';
 import { buildPe } from '../fixtures/pe';
-import { FIXTURES, openFile, presetConfig, selectedOffset } from './helpers';
+import {
+  FIXTURES,
+  confirmClose,
+  openFile,
+  presetConfig,
+  selectedOffset,
+} from './helpers';
 
 const d = ko.diskExplorer;
 const v = ko.centerView;
@@ -54,7 +61,7 @@ test('언어를 바꿔도 보던 분석과 나눈 모양 그대로 (열어 둔 �
   await expect(page.getByTestId('hex-viewer')).toBeHidden();
 });
 
-test('이미지를 탐색기에서 빼도 꺼내 둔 파일의 분석은 남고, 없어진 이미지의 메뉴는 없음', async ({
+test('이미지를 탐색기에서 닫으면 이미지와 꺼내 둔 파일의 탭도 닫히고, 다른 파일은 남음', async ({
   page,
 }) => {
   await presetConfig(page, { engines: { pe: true } });
@@ -72,14 +79,34 @@ test('이미지를 탐색기에서 빼도 꺼내 둔 파일의 분석은 남고,
   await expect(page.getByRole('grid', { name: d.fileList })).toBeVisible();
   await expect(node(page, 'TINY.EXE')).toBeVisible();
 
+  await openFile(page, FIXTURES.png);
+  await page.getByRole('tab', { name: 'TINY.EXE' }).click();
   await button(page, d.ownFile).click();
+  await expect(pane).toContainText('PE32');
   await page
     .getByRole('treeitem', { name: /disk\.img/ })
     .first()
     .hover();
   await button(page, d.close).first().click();
+  // 취소하거나 Esc를 누르면 그대로
+  const ask = page.getByRole('dialog', { name: /disk\.img 이미지를 닫을까요/ });
+  await expect(ask).toContainText('탭 2개');
+  await ask.getByRole('button', { name: ko.common.cancel }).click();
+  await expect(ask).toHaveCount(0);
+  await button(page, d.close).first().click();
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
   await expect(pane).toContainText('PE32');
+  await button(page, d.close).first().click();
+  await confirmClose(page);
+  await expect(pane).toHaveCount(0);
   await expect(button(page, d.files)).toHaveCount(0);
+  const tabs = page
+    .getByRole('tablist', { name: ko.common.openFiles })
+    .getByRole('tab');
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs).toContainText(basename(FIXTURES.png));
 });
 
 test('찾기 창을 가렸다 다시 보아도 고른 줄과 스크롤이 그대로', async ({

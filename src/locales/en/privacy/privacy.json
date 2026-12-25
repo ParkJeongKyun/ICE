@@ -29,7 +29,7 @@
             },
             {
               "bold": "Location Data (Latitude/Longitude):",
-              "text": " When you click 'Show Map' for a photo that contains location (GPS) data, its coordinates are transmitted to Nominatim (OpenStreetMap) for map display and address conversion (Reverse Geocoding), and the surrounding map area is requested from the OpenStreetMap tile servers (tile.openstreetmap.org) to load the map images. The same applies to photos opened from inside a disk image. Coordinates are not sent unless you click it. If you turn on the 'Show maps automatically' option in the settings (off by default), they are sent when you open such a photo, without a click."
+              "text": " When you click 'Show Map' for a photo that contains location (GPS) data, its coordinates are transmitted to Nominatim (OpenStreetMap) for map display and address conversion (Reverse Geocoding), and the surrounding map area is requested from the OpenStreetMap tile servers (tile.openstreetmap.org) to load the map images. The same applies to photos opened from inside a disk image. Coordinates are not sent unless you click it. If you turn on the 'Show maps automatically' option in the settings (off by default), they are sent when such a photo is shown, including one that is already open, without a click."
             },
             {
               "bold": "Analysis Results When You Connect an AI Agent:",

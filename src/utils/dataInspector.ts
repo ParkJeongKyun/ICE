@@ -76,19 +76,27 @@ export function bytesToFloat64(bytes: Uint8Array, littleEndian: boolean) {
   return new DataView(buf).getFloat64(0, littleEndian);
 }
 
+/** 잘못된 바이트면 뒤의 글자까지 나올 수 있으므로 하나만 */
+const first = (decoder: TextDecoder, bytes: Uint8Array, size: number) =>
+  [...decoder.decode(bytes.slice(0, size))][0] ?? '';
+
 /** 첫 글자 (UTF-8은 1~4바이트) */
 export function firstUtf8(bytes: Uint8Array) {
   const [lead] = bytes;
   const size = lead < 0xc0 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
-  return new TextDecoder().decode(bytes.slice(0, size));
+  return first(new TextDecoder('utf-8', { ignoreBOM: true }), bytes, size);
 }
 
 /** 첫 글자 (이모지처럼 두 자리를 쓰는 것은 4바이트) */
 export function firstUtf16(bytes: Uint8Array, littleEndian: boolean) {
   const high = bytes[littleEndian ? 1 : 0];
   const size = high >= 0xd8 && high < 0xdc ? 4 : 2;
-  return new TextDecoder(littleEndian ? 'utf-16le' : 'utf-16be').decode(
-    bytes.slice(0, size)
+  return first(
+    new TextDecoder(littleEndian ? 'utf-16le' : 'utf-16be', {
+      ignoreBOM: true,
+    }),
+    bytes,
+    size
   );
 }
 

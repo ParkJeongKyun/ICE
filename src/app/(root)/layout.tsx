@@ -4,11 +4,17 @@ import { CRITICAL_CSS } from '@/components/common/CriticalCss';
 import GoogleScripts from '../GoogleScripts';
 import { pageUrl } from '@/constants/site';
 import { SITE_INFO } from '@/constants/seo';
+import { pageMetadata } from '@/utils/pageMetadata';
 
+const { description, keywords } = SITE_INFO.en;
 export const metadata: Metadata = {
-  // 사이트 이름은 루트 layout의 title template("%s | ICE Forensic")이 붙임
-  title: SITE_INFO.en.title,
-  description: SITE_INFO.en.description,
+  ...pageMetadata({
+    locale: 'en',
+    title: 'Free Digital Forensics Tool in Your Browser',
+    description,
+    keywords,
+  }),
+  // 언어를 고르는 첫 페이지: 영어 메인과 따로
   alternates: {
     canonical: pageUrl(),
     languages: {
@@ -17,6 +23,15 @@ export const metadata: Metadata = {
       'x-default': pageUrl(),
     },
   },
+};
+
+/** 검색 결과에 보일 사이트 이름 (첫 페이지의 것을 씀) */
+const webSite = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'ICE Forensic',
+  alternateName: 'ICE',
+  url: `${pageUrl()}/`,
 };
 
 export default function RootLayout({
@@ -31,6 +46,10 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_AND_LOCALE_SCRIPT }} />
       </head>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(webSite) }}
+        />
         {children}
         <GoogleScripts />
       </body>

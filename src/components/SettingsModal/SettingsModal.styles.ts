@@ -107,6 +107,7 @@ export const SettingsRow = styled.div`
 `;
 
 export const SettingsLabel = styled.label`
+  text-align: left;
   font-size: 0.8rem;
   color: var(--main-color);
   cursor: pointer;

@@ -215,12 +215,13 @@ export interface DiskEntry {
   assumed?: boolean; // 지워진 항목의 조각 위치가 남지 않아 이어져 있었다고 보고 읽음
   /**
    * 지워진 항목의 내용을 확신할 수 없는 이유
-   * shared: 지워진 다른 파일도 같은 자리를 썼음, unknown: 다시 쓰였는지 확인할 수 없음
+   * shared: 지워진 다른 파일도 같은 자리를 썼음, unknown: 다시 쓰였는지 확인할 수 없음,
+   * cloud: 일부만 내려받은 온라인 파일, unproven: 포맷 전의 파일인데 내용이 이름과 맞는지 확인하지 못함
    */
-  doubt?: 'shared' | 'unknown' | 'cloud';
-  /** 내용이 이 이미지에 없음 (열 수 없음): 온라인 전용, 중복 제거 저장소, WIM 파일 안 */
+  doubt?: 'shared' | 'unknown' | 'cloud' | 'unproven';
   /** NTFS $BadClus:$Bad에 저장된 것이 하나도 없음 (크기만 볼륨만 함) */
   hole?: boolean;
+  /** 내용이 이 이미지에 없음 (열 수 없음): 온라인 전용, 중복 제거 저장소, WIM 파일 안 */
   elsewhere?: 'cloud' | 'dedup' | 'wim' | 'place';
   overwritten?: boolean; // 지워진 항목이 있던 자리를 지금 다른 파일이 씀 (내용이 원래 것이 아닐 수 있음)
   local?: boolean; // 시간대 없는 벽시계 시각 (FAT, 시간대를 적지 않은 exFAT)

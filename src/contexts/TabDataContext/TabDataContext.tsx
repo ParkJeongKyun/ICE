@@ -54,7 +54,8 @@ interface TabContextType {
   getNewKey: () => TabKey;
   activeData: TabData[TabKey];
   isEmpty: boolean;
-  deleteTab: (key: TabKey) => void;
+  /** 탭을 닫음 (보던 탭이면 앞의 탭으로, 없으면 뒤의 탭으로) */
+  closeTabs: (keys: TabKey[]) => void;
   tabOrder: TabKey[];
   setTabOrder: React.Dispatch<React.SetStateAction<TabKey[]>>;
   reorderTabs: (fromIndex: number, toIndex: number) => void;
@@ -151,29 +152,26 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
-  const deleteTab = useCallback((key: TabKey) => {
-    setTabData((prev) => {
-      const { [key]: _, ...rest } = prev;
-      return rest;
-    });
-
-    setScrollPositions((prev) => {
-      const { [key]: _, ...rest } = prev;
-      return rest;
-    });
-
-    setSelectionStates((prev) => {
-      const { [key]: _, ...rest } = prev;
-      return rest;
-    });
-
-    setCollapseStates((prev) => {
-      const { [key]: _, ...rest } = prev;
-      return rest;
-    });
-
-    setTabOrder((prev) => prev.filter((k) => k !== key));
-  }, []);
+  const closeTabs = useCallback(
+    (keys: TabKey[]) => {
+      if (keys.length === 0) return;
+      const left = (key: TabKey) => !keys.includes(key);
+      if (!left(activeKey)) {
+        const at = tabOrder.indexOf(activeKey);
+        const next =
+          tabOrder.slice(0, at).findLast(left) ?? tabOrder.slice(at).find(left);
+        if (next) setActiveKey(next);
+      }
+      const drop = <T,>(prev: Record<TabKey, T>): Record<TabKey, T> =>
+        Object.fromEntries(Object.entries(prev).filter(([key]) => left(key)));
+      setTabData(drop);
+      setScrollPositions(drop);
+      setSelectionStates(drop);
+      setCollapseStates(drop);
+      setTabOrder((prev) => prev.filter(left));
+    },
+    [activeKey, tabOrder]
+  );
 
   useEffect(() => {
     const currentKeys = Object.keys(tabData);
@@ -218,7 +216,7 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
       getNewKey,
       activeData,
       isEmpty,
-      deleteTab,
+      closeTabs,
       tabOrder,
       setTabOrder,
       reorderTabs,
@@ -228,7 +226,7 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
       activeKey,
       tabOrder,
       getNewKey,
-      deleteTab,
+      closeTabs,
       reorderTabs,
       activeData,
       isEmpty,

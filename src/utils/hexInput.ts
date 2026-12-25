@@ -15,7 +15,7 @@ export function parseHexInput(text: string): Uint8Array | null {
     if (parts[0]) return null;
     for (const part of parts.slice(1)) {
       if (!part) return null;
-      hex += part.length % 2 ? `0${part}` : part;
+      hex += part.length === 1 ? `0${part}` : part;
     }
   }
   if (!/^([0-9a-f]{2})+$/i.test(hex)) return null;

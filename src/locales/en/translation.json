@@ -5,6 +5,7 @@
     "close": "Close",
     "delete": "Delete",
     "confirm": "Confirm",
+    "cancel": "Cancel",
     "openFiles": "Open files"
   },
   "description": "A web-based hex viewer and image metadata (EXIF) analysis tool.",
@@ -110,6 +111,7 @@
     "fileProcessing": "Processing file..."
   },
   "docs": {
+    "title": "About ICE Forensic and FAQ",
     "intro": "Intro",
     "about": "About",
     "release": "Release Notes",
@@ -428,7 +430,8 @@
     "doubtHints": {
       "shared": "Another deleted file also used the same space, so the content shown may belong to that file",
       "unknown": "The record of used space could not be read, so ICE cannot tell whether another file now uses this space",
-      "cloud": "Only part of this file was downloaded from online storage such as OneDrive. The parts that were not downloaded are shown as zeros"
+      "cloud": "Only part of this file was downloaded from online storage such as OneDrive. The parts that were not downloaded are shown as zeros",
+      "unproven": "This file is from before a format. Its content could not be confirmed to match the name and may belong to another file. Open it to check"
     },
     "elsewhere": "no content",
     "elsewhereHints": {
@@ -556,7 +559,11 @@
       "nameAccessed": "Accessed ($FN)"
     },
     "mftId": "MFT Number",
-    "close": "Close in Explorer",
+    "close": "Close (with tabs opened from it)",
+    "closeImageAsk": "Close {name}?",
+    "closeImageText": "{count, plural, =0 {It is removed from the Explorer.} one {Its # related tab closes too.} other {Its # related tabs close too.}} Notes and bookmarks are kept.",
+    "closeFileAsk": "Close {name}?",
+    "closeFileText": "Its tab closes too. Notes and bookmarks are kept.",
     "more": "Show more ({count} left)",
     "deleted": "deleted",
     "filter": "Find by name (loaded folders)",

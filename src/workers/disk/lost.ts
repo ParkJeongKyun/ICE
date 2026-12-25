@@ -229,7 +229,7 @@ export class LostScan {
         } catch (error) {
           if (!(error instanceof EngineError)) throw error;
         }
-        if (!fits) doubts.set(it.inode, 'unknown');
+        if (!fits) doubts.set(it.inode, 'unproven');
       }
     }
     return doubts;

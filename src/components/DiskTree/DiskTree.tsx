@@ -2,9 +2,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import ConfirmDialog from '@/components/common/ConfirmDialog/ConfirmDialog';
 import Collapse from '@/components/common/Collapse/Collapse';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
+import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
   isSourceOf,
@@ -28,6 +30,7 @@ import {
   parentPath,
 } from '@/utils/diskImage';
 import { useResizableHeight } from '@/hooks/useResizableHeight';
+import type { TabKey } from '@/types';
 import type {
   DiskEntry,
   DiskPartition,
@@ -103,6 +106,8 @@ type Row =
       entry: DiskEntry;
     }
   | { kind: 'more'; key: string; depth: number; folder: string; left: number }
+  /** 직접 연 일반 파일 (key는 그 탭) */
+  | { kind: 'tab'; key: TabKey; depth: number; file: File }
   | {
       kind: 'hint';
       key: string;
@@ -121,10 +126,12 @@ type ItemRow = Exclude<Row, { kind: 'hint' }>;
  * 폴더는 펼칠 때 읽고, 파일을 누르면 새 헥스 탭으로 엶 (지금 탭의 파일은 강조)
  * 키보드: ↑↓ 이동, → 펼치기/첫 항목, ← 접기/상위, Enter 열기, Home/End
  * 찾기는 이미 읽은 폴더 안에서만 (맞는 항목과 그 상위 폴더만 보임)
- * 디스크 이미지를 하나도 열지 않았으면 보이지 않음
+ * 직접 연 일반 파일도 이미지 아래에 함께 보이고, 누르면 그 탭으로
+ * 디스크 이미지를 하나도 열지 않았으면 보이지 않음 (파일은 탭에 이미 있음)
  */
 const DiskTree: React.FC = () => {
   const t = useTranslations('diskExplorer');
+  const tCommon = useTranslations('common');
   // 폴더마다 지금까지 펼쳐 보인 항목 수
   const [shown, setShown] = useState<Record<string, number>>({});
   // 접어 둔 이미지
@@ -138,10 +145,17 @@ const DiskTree: React.FC = () => {
     DEFAULT_HEIGHT
   );
   const treeRef = useRef<HTMLDivElement>(null);
+  // 닫을지 묻고 있는 줄 (이미지나 직접 연 파일)
+  const [closing, setClosing] = useState<
+    { image: DiskImage } | { tab: TabKey; name: string } | null
+  >(null);
   // 나머지 E01 파일을 고르는 창 (어느 이미지에 더할지)
   const segmentInput = useRef<HTMLInputElement>(null);
   const segmentTarget = useRef<string | null>(null);
-  const { activeData } = useTab();
+  const { activeData, activeKey, setActiveKey, tabData, tabOrder, closeTabs } =
+    useTab();
+  // 분석 중에는 탭을 닫지 못함 (탭의 닫기 단추와 같음)
+  const { isProcessing } = useProcess();
   const {
     images,
     folders,
@@ -151,6 +165,7 @@ const DiskTree: React.FC = () => {
     openFile,
     download,
     removeImage,
+    tabsOf,
     addSegments,
     busy,
     revealed,
@@ -158,6 +173,7 @@ const DiskTree: React.FC = () => {
     select,
     imageFor,
     openSearch,
+    plainFiles,
   } = useDisk();
   const { upper } = useCenterView();
   const { config } = useConfig();
@@ -371,6 +387,12 @@ const DiskTree: React.FC = () => {
     }
   }
 
+  for (const key of tabOrder) {
+    const file = tabData[key]?.file;
+    if (file && plainFiles.has(file) && hit(file.name))
+      rows.push({ kind: 'tab', key, depth: 0, file });
+  }
+
   // 전체 찾기의 대상: 지금 탭의 이미지, 아니면 고른 폴더의 이미지, 아니면 첫 이미지
   const target = [
     imageFor(activeData),
@@ -429,6 +451,8 @@ const DiskTree: React.FC = () => {
   const activate = (row: ItemRow) => {
     if (row.kind === 'file') {
       openFile(row.place, row.entry);
+    } else if (row.kind === 'tab') {
+      setActiveKey(row.key);
     } else if (row.kind === 'more') {
       setShown((prev) => ({
         ...prev,
@@ -599,9 +623,10 @@ const DiskTree: React.FC = () => {
               aria-label={t('close')}
               title={t('close')}
               tabIndex={btnTab}
+              disabled={isProcessing}
               onClick={(e) => {
                 e.stopPropagation();
-                removeImage(image.key);
+                setClosing({ image });
               }}
             >
               <CloseIcon />
@@ -681,6 +706,40 @@ const DiskTree: React.FC = () => {
                 </RowBtn>
               </>
             )}
+          </TreeRow>
+        );
+      }
+      case 'tab': {
+        const { name, size } = row.file;
+        const kind = fileKind(name);
+        const active = row.key === activeKey;
+        return (
+          <TreeRow
+            key={row.key}
+            {...common}
+            aria-label={name}
+            aria-selected={active}
+            title={`${name}\n${t('size')}: ${getBytes(size)}`}
+            $active={active}
+          >
+            <Chevron $hidden />
+            <IconBox $kind={kind}>
+              <FileIcon kind={kind} />
+            </IconBox>
+            <Name>{name}</Name>
+            <Meta>{formatBytes(size)}</Meta>
+            <RowBtn
+              aria-label={tCommon('close')}
+              title={tCommon('close')}
+              tabIndex={btnTab}
+              disabled={isProcessing}
+              onClick={(e) => {
+                e.stopPropagation();
+                setClosing({ tab: row.key, name });
+              }}
+            >
+              <CloseIcon />
+            </RowBtn>
           </TreeRow>
         );
       }
@@ -765,6 +824,25 @@ const DiskTree: React.FC = () => {
             addSegments(segmentTarget.current, files);
         }}
       />
+      {closing && (
+        <ConfirmDialog
+          {...('image' in closing
+            ? {
+                title: t('closeImageAsk', { name: closing.image.file.name }),
+                text: t('closeImageText', {
+                  count: tabsOf(closing.image.key).length,
+                }),
+                onConfirm: () => removeImage(closing.image.key),
+              }
+            : {
+                title: t('closeFileAsk', { name: closing.name }),
+                text: t('closeFileText'),
+                onConfirm: () => closeTabs([closing.tab]),
+              })}
+          action={tCommon('close')}
+          onClose={() => setClosing(null)}
+        />
+      )}
       <DiskExportNote />
       <ResizeHandle
         role="separator"

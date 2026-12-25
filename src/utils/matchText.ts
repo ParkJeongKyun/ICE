@@ -9,7 +9,6 @@ const LABELS = {
 
 /** 줄을 바꾸거나 글자 방향을 바꾸는 문자는 점으로 (목록에서 다르게 보이지 않게) */
 const HIDDEN =
-  // eslint-disable-next-line no-control-regex
   /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff\ufffd]/g;
 
 /** 찾은 곳과 앞뒤를 그 인코딩의 글자로 (hex로 찾은 것은 ASCII만, 나머지는 점) */

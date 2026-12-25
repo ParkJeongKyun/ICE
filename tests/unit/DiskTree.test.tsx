@@ -70,6 +70,7 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
     selected: null,
     busy: false,
     imageFor: () => undefined,
+    plainFiles: new Set(),
     toggle: vi.fn(),
     collapseAll: vi.fn(),
     openFile: vi.fn(),
@@ -80,8 +81,16 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   }),
 }));
 vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
-  useTab: () => ({ activeData: undefined }),
+  useTab: () => ({
+    activeData: undefined,
+    tabData: {},
+    tabOrder: [],
+    closeTabs: vi.fn(),
+  }),
   useCollapseState: () => ({ collapseStates: {}, setCollapseOpen: vi.fn() }),
+}));
+vi.mock('@/contexts/ProcessContext/ProcessContext', () => ({
+  useProcess: () => ({ isProcessing: false }),
 }));
 vi.mock('@/contexts/ConfigContext/ConfigContext', () => ({
   useConfig: () => ({ config: { ui: { dateFormat: 'ISO' } } }),

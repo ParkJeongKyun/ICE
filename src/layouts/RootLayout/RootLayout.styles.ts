@@ -62,12 +62,14 @@ export const PageInner = styled.div`
 
 export const Tagline = styled.p`
   margin: 0;
+  font-weight: 400;
   font-size: 1.05rem;
   opacity: 0.85;
   line-height: 1.65;
 `;
 
 export const SectionLabel = styled.div`
+  margin-top: 0;
   font-size: 0.78rem;
   font-weight: 700;
   opacity: 0.6;

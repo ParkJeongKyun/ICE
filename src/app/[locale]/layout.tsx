@@ -3,14 +3,13 @@ import { routing, type Locale } from '@/locales/routing';
 import { getMessages } from 'next-intl/server';
 import { MessageProvider } from '@/contexts/MessageContext/MessageContext';
 import { redirect } from 'next/navigation';
-import type { Metadata, Viewport } from 'next';
+import type { Viewport } from 'next';
 import JsonLd from './JsonLd';
 import GoogleScripts from '../GoogleScripts';
 import ThemeInitializer from '@/components/common/ThemeInitializer';
 import { THEME_AND_LOCALE_SCRIPT } from '@/constants/themeScript';
 import { CRITICAL_CSS } from '@/components/common/CriticalCss';
 import { SITE_URL } from '@/constants/site';
-import { SITE_INFO } from '@/constants/seo';
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -21,25 +20,6 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: '#000000',
 };
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { locale } = (await params) as { locale: Locale };
-  const isKo = locale === 'ko';
-
-  const { description, keywords } = SITE_INFO[locale] ?? SITE_INFO.en;
-
-  return {
-    description,
-    keywords,
-    openGraph: {
-      locale: isKo ? 'ko_KR' : 'en_US',
-    },
-  };
-}
 
 export default async function LocaleLayout({
   children,

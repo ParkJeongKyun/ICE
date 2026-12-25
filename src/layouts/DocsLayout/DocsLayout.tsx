@@ -20,6 +20,7 @@ import Logo from '@/components/common/Icons/Logo/Logo';
 import ICEMarkDown from '@/components/markdown';
 import LocaleSwitcher from '@/components/LocaleSwitcher/LocaleSwitcher';
 import { COPYRIGHT } from '@/constants/site';
+import { VisuallyHiddenH1 } from '@/layouts/MainLayout/MainLayout.styles';
 
 interface DocsLayoutProps {
   markdownData?: { [key: string]: string };
@@ -36,6 +37,7 @@ const DocsLayout: React.FC<DocsLayoutProps> = ({ markdownData = {} }) => {
 
   return (
     <Container as="main">
+      <VisuallyHiddenH1>{t('docs.title')}</VisuallyHiddenH1>
       <Card>
         <LogoContainer>
           <Link href="/" aria-label={t('home.homepage')}>

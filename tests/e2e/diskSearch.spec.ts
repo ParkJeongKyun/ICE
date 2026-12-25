@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURES, openFile } from './helpers';
+import { FIXTURES, confirmClose, openFile } from './helpers';
 import ko from '../../src/locales/ko/translation.json';
 
 const t = ko.diskExplorer;
@@ -126,6 +126,7 @@ test.describe('이미지 전체 찾기 · 타임라인', () => {
       .first()
       .hover();
     await page.getByRole('button', { name: t.close }).first().click();
+    await confirmClose(page);
     await expect(panel(page)).toHaveCount(0);
   });
 });

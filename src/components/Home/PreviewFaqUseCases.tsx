@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   PreviewBox,
   SectionTitle,
@@ -16,6 +16,7 @@ import ForensicInterviewCard from '@/layouts/AboutLayout/ForensicInterviewCard/F
 
 const PreviewFaqUseCases: React.FC = () => {
   const t = useTranslations();
+  const locale = useLocale();
   const tAbout = useTranslations('about');
 
   const faqData = t.raw('faq') as { q: string; a: string }[];
@@ -26,8 +27,8 @@ const PreviewFaqUseCases: React.FC = () => {
       <TopBox>
         <PreviewBox>
           <img
-            src="/images/sample/sample.webp"
-            alt="ICE-PNG Forensic Interface Preview"
+            src={`/images/sample/sample${locale === 'ko' ? '' : '_en'}.webp`}
+            alt={t('home.h1Title')}
             width={500}
             height={234}
             fetchPriority="high"

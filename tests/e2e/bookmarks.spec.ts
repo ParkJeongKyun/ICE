@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import messages from '../../src/locales/ko/messages/messages.json';
 import {
+  confirmClose,
   FIXTURES,
   closeTriggersLeavePrompt,
   openFile,
@@ -96,6 +97,7 @@ test('파일과 범위를 북마크해 보고서로 만들고, 저장한 것을 
   await page
     .getByRole('button', { name: ko.diskExplorer.close, exact: true })
     .click();
+  await confirmClose(page);
   await openFile(page, FIXTURES.disk);
   await expect(node(page, 'readme.txt')).toBeVisible();
 

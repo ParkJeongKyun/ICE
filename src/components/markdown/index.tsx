@@ -1,36 +1,30 @@
 'use client';
 
 import React from 'react';
-import Markdown from 'react-markdown';
+import Markdown, { type Components } from 'react-markdown';
 import styled from 'styled-components';
 
 export interface Props {
   defaultText: string;
 }
 
+/** 페이지의 제목(h1)은 하나만 있도록, 글 안의 제목은 한 단계 아래로 (모양은 class로) */
+const components: Components = {
+  h1: ({ node: _, ...props }) => <h2 className="title" {...props} />,
+  h2: ({ node: _, ...props }) => <h3 className="section" {...props} />,
+  h3: ({ node: _, ...props }) => <h4 {...props} />,
+  a: ({ node: _, children, ...props }) => (
+    <a target="_blank" rel="noopener noreferrer" {...props}>
+      {children}
+    </a>
+  ),
+  // 대체 글은 마크다운의 ![대체 글](주소)에서 옴 (없으면 꾸밈 그림으로 빈 글)
+  img: ({ node: _, alt = '', ...props }) => (
+    <img alt={alt} loading="lazy" {...props} />
+  ),
+};
+
 const ICEMarkDown: React.FC<Props> = ({ defaultText }) => {
-  // 이미지 태그 커스텀 랜더링 (react-markdown v7+ 호환)
-  const ImageRenderer: React.FC<React.ComponentProps<'img'>> = (props) => {
-    // 대체 글은 마크다운의 ![대체 글](주소)에서 옴 (없으면 꾸밈 그림으로 빈 글)
-    return <img {...props} alt={props.alt ?? ''} />;
-  };
-
-  // 링크 태그 커스텀 랜더링 (react-markdown v7+ 호환)
-  const LinkRenderer: React.FC<React.ComponentProps<'a'>> = (props) => {
-    const { href, children, ...rest } = props;
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
-        {children}
-      </a>
-    );
-  };
-
-  // 커스텀 컴포넌트
-  const components = {
-    a: LinkRenderer,
-    img: ImageRenderer,
-  };
-
   return (
     <MarkdownContainer>
       <MarkDownDiv>
@@ -62,17 +56,17 @@ const MarkDownDiv = styled.div`
   line-height: 1.5;
 
   /* Styling for headings */
-  h1 {
+  .title {
     font-size: 1.125rem;
     border-bottom: 1.5px solid var(--main-line-color);
   }
 
-  h2 {
+  .section {
     font-size: 1rem;
     border-bottom: 1.5px solid var(--main-line-color);
   }
 
-  h3 {
+  h4 {
     font-size: 0.8rem;
     border-bottom: 1.5px solid var(--main-line-color);
   }

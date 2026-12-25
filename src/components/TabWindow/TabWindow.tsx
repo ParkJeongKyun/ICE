@@ -37,7 +37,7 @@ const TabWindow: React.FC = () => {
     setActiveKey,
     activeData,
     isEmpty,
-    deleteTab,
+    closeTabs,
     tabOrder,
     reorderTabs,
   } = useTab();
@@ -59,20 +59,6 @@ const TabWindow: React.FC = () => {
       setActiveKey(key);
     },
     [setActiveKey]
-  );
-
-  const handleTabClose = useCallback(
-    (key: TabKey) => {
-      const currentIndex = tabOrder.indexOf(key);
-
-      if (key === activeKey && tabOrder.length > 1) {
-        const nextIndex = currentIndex === 0 ? 1 : currentIndex - 1;
-        setActiveKey(tabOrder[nextIndex]);
-      }
-
-      deleteTab(key);
-    },
-    [activeKey, tabOrder, setActiveKey, deleteTab]
   );
 
   const handleDragStart = useCallback(
@@ -250,7 +236,7 @@ const TabWindow: React.FC = () => {
               onClick={(e) => {
                 if (isProcessing) return;
                 e.stopPropagation();
-                handleTabClose(tabKey);
+                closeTabs([tabKey]);
               }}
             >
               <XIcon height={15} width={15} />
@@ -270,7 +256,7 @@ const TabWindow: React.FC = () => {
     handleDrop,
     handleDragEnd,
     handleTabClick,
-    handleTabClose,
+    closeTabs,
     isProcessing,
     t,
   ]);

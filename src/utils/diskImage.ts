@@ -281,7 +281,6 @@ export const pathCrumbs = (
 
 /** 한글 자모가 풀린 이름(맥에서 만든 파일)도 찾게 모양을 맞춤 */
 export const plain = (s: string) =>
-  // eslint-disable-next-line no-control-regex
   (/[^\x00-\x7f]/.test(s) ? s.normalize('NFC') : s).toLowerCase();
 
 const ENTRY_STATES = [

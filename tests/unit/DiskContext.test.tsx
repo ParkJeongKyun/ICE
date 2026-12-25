@@ -171,6 +171,7 @@ const env = vi.hoisted(() => ({
   tabData: {} as Record<string, { file?: File; diskSource?: unknown }>,
   autoAdd: false,
   setActiveKey: (() => {}) as (key: string) => void,
+  closeTabs: vi.fn(),
 }));
 
 vi.mock('@/contexts/WorkerContext/WorkerContext', () => ({
@@ -180,7 +181,11 @@ vi.mock('@/contexts/WorkerContext/WorkerContext', () => ({
   }),
 }));
 vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
-  useTab: () => ({ tabData: env.tabData, setActiveKey: env.setActiveKey }),
+  useTab: () => ({
+    tabData: env.tabData,
+    setActiveKey: env.setActiveKey,
+    closeTabs: env.closeTabs,
+  }),
 }));
 vi.mock('@/hooks/useFileProcessor', () => ({
   useFileProcessor: () => ({ processFile }),
@@ -225,6 +230,7 @@ beforeEach(() => {
   env.tabData = {};
   env.autoAdd = false;
   env.setActiveKey = vi.fn();
+  env.closeTabs.mockClear();
 });
 
 describe('DiskContext', () => {
@@ -551,6 +557,42 @@ describe('DiskContext', () => {
     env.tabData = { ...env.tabData, 'tab-2': { file: next } };
     hook.rerender();
     await waitFor(() => expect(hook.result.current.images).toHaveLength(1));
+  });
+
+  it('이미지를 빼면 이미지와 그 안에서 연 파일의 탭만 닫음 (따로 넣은 안쪽 이미지는 그대로)', async () => {
+    const { hook, key } = await addAndOpen();
+    const inner = new File([new Uint8Array(1024)], 'inner.img');
+    act(() => {
+      hook.result.current.addImage(inner);
+    });
+    env.tabData = {
+      image: { file: image },
+      inside: { file: new File([], 'a.txt'), diskSource: { imageKey: key } },
+      inner: { file: inner, diskSource: { imageKey: key } },
+      photo: { file: new File([], 'a.jpg') },
+    };
+    hook.rerender();
+    act(() => hook.result.current.removeImage(key));
+    expect(env.closeTabs).toHaveBeenCalledExactlyOnceWith(['image', 'inside']);
+    expect(hook.result.current.images.map((i) => i.file)).toEqual([inner]);
+  });
+
+  it('직접 연 일반 파일만 따로 모음 (디스크 이미지와 이미지에서 꺼낸 파일은 빼고)', async () => {
+    const photo = new File(['photo'], 'a.jpg');
+    const e01 = new File(
+      [new Uint8Array([0x45, 0x56, 0x46, 0x09, 0x0d, 0x0a, 0xff, 0x00])],
+      'case.E01'
+    );
+    const inside = new File(['x'], 'inside.txt');
+    env.tabData = {
+      'tab-1': { file: e01 },
+      'tab-2': { file: inside, diskSource: { imageKey: 'k' } },
+      'tab-3': { file: photo },
+    } as unknown as typeof env.tabData;
+    const hook = renderHook(() => useDisk(), { wrapper });
+    await waitFor(() =>
+      expect([...hook.result.current.plainFiles]).toEqual([photo])
+    );
   });
 
   it('파일을 읽는 동안 이미지를 빼면 탭을 열지 않음', async () => {

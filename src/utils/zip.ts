@@ -203,7 +203,6 @@ const RESERVED = /^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]) *(\.|$)/i;
  */
 const safeName = (name: string) =>
   name
-    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"\\|?*\x00-\x1f\x7f]/g, '_')
     .replace(/[. ]+$/, (dots) => '_'.repeat(dots.length))
     .replace(RESERVED, '_$&');

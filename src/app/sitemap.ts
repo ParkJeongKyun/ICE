@@ -3,42 +3,23 @@ import { pageUrl } from '@/constants/site';
 
 export const dynamic = 'force-static';
 
+/**
+ * 언어마다의 페이지와 언어를 고르는 첫 페이지
+ * 고친 날짜(lastModified)는 적지 않음: 배포할 때마다 모두 오늘이 되면 검색엔진이 믿지 않음
+ */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const locales = ['en', 'ko'];
-  const routes = ['', 'about', 'docs', 'privacy'];
-
-  // 1. 다국어 경로 리스트 생성 (/en, /ko, /en/about 등)
-  const sitemapList: MetadataRoute.Sitemap = routes.flatMap((route) => {
-    return locales.map((locale) => ({
-      url: pageUrl(locale, route),
-      lastModified: new Date(),
-      changeFrequency: route === '' ? 'daily' : 'monthly',
-      priority: route === '' ? 1.0 : route === 'docs' ? 0.9 : 0.8,
-      alternates: {
-        languages: {
-          en: pageUrl('en', route),
-          ko: pageUrl('ko', route),
-          // 하위 페이지들의 x-default는 기본적으로 /en 경로로 지정
-          'x-default': route === '' ? pageUrl() : pageUrl('en', route),
-        },
-      },
-    }));
+  const languages = (route: string) => ({
+    en: pageUrl('en', route),
+    ko: pageUrl('ko', route),
+    'x-default': route ? pageUrl('en', route) : pageUrl(),
   });
-
-  // 2. 글로벌 루트 URL (/) — 언어 선택 대문. 실제 콘텐츠는 /en, /ko
-  sitemapList.unshift({
-    url: pageUrl(),
-    lastModified: new Date(),
-    changeFrequency: 'monthly',
-    priority: 0.5,
-    alternates: {
-      languages: {
-        en: pageUrl('en'),
-        ko: pageUrl('ko'),
-        'x-default': pageUrl(), // 루트 페이지의 x-default는 자기 자신
-      },
-    },
-  });
-
-  return sitemapList;
+  return [
+    { url: pageUrl(), alternates: { languages: languages('') } },
+    ...['', 'docs', 'about', 'privacy'].flatMap((route) =>
+      ['en', 'ko'].map((locale) => ({
+        url: pageUrl(locale, route),
+        alternates: { languages: languages(route) },
+      }))
+    ),
+  ];
 }

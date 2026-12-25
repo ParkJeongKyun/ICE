@@ -45,13 +45,11 @@ export default function JsonLd({ locale }: JsonLdProps) {
     '@type': 'Organization',
     '@id': ORG_ID,
     name: 'ICE Forensic',
-    // 2. 조직의 URL도 현재 언어 페이지를 가리키도록 수정
-    url: currentUrl,
+    url: pageUrl(),
     logo: `${SITE_URL}/logo.png`,
     description: isKo
       ? '웹 기반 디지털 포렌식 도구'
       : 'Web-based Digital Forensic Tool',
-    inLanguage: isKo ? 'ko' : 'en',
     sameAs: ['https://github.com/ParkJeongKyun/ICE'],
     founder: { '@id': PERSON_ID },
     contactPoint: {
@@ -67,8 +65,13 @@ export default function JsonLd({ locale }: JsonLdProps) {
     name: 'ICE Forensic',
     // 3. 애플리케이션의 공식 URL을 현재 언어 경로로 일치 (중요)
     url: currentUrl,
-    applicationCategory: 'DeveloperApplication',
+    applicationCategory: 'SecurityApplication',
     operatingSystem: 'Any',
+    browserRequirements: 'Requires JavaScript and WebAssembly',
+    isAccessibleForFree: true,
+    screenshot: `${SITE_URL}/images/sample/sample${isKo ? '' : '_en'}.webp`,
+    softwareHelp: `https://docs.ice-forensic.com/${locale}/ice/guide`,
+    license: 'https://github.com/ParkJeongKyun/ICE/blob/main/LICENSE',
     description: SITE_INFO[locale].description,
     featureList: SITE_INFO[locale].features,
     offers: {
@@ -80,10 +83,6 @@ export default function JsonLd({ locale }: JsonLdProps) {
     publisher: { '@id': ORG_ID },
     inLanguage: isKo ? 'ko' : 'en',
     alternateName: isKo ? 'ICE 포렌식 도구' : 'ICE Forensic Tool',
-    hasPart: [
-      { '@type': 'WebPage', url: pageUrl('en'), inLanguage: 'en' },
-      { '@type': 'WebPage', url: pageUrl('ko'), inLanguage: 'ko' },
-    ],
   };
 
   const combinedJsonLd = [

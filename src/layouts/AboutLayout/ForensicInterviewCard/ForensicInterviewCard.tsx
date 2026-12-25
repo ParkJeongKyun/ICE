@@ -182,7 +182,7 @@ const ForensicInterviewCard: React.FC<ForensicInterviewCardProps> = ({
   sourceIconAlt = 'Forensic Focus icon',
   link = INTERVIEW_LINK,
   imageSrc = INTERVIEW_IMAGE,
-  sourceIconSrc = 'https://www.google.com/s2/favicons?domain=forensicfocus.com&sz=64',
+  sourceIconSrc = '/images/articles/forensicfocus.png',
 }) => {
   return (
     <>

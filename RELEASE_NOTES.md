@@ -24,7 +24,7 @@
 - **Maps no longer load by themselves** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
   - A photo's coordinates are sent to OpenStreetMap only after you click **Show Map**. To load maps automatically as before, turn it on in Settings.
 - **More reliable photo and hex results**
-  - EXIF tags that were silently left out (unknown tags, or tags stored in an unusual type) are now listed, which also restores GPS for some phones. EXIF in WebP photos is read too.
+  - EXIF tags that were silently left out (unknown tags, or tags stored in an unusual type) are now listed, which also restores GPS for some phones. EXIF in WebP and AVIF photos is read too.
   - A photo with empty or invalid GPS values no longer points to a wrong place on the map, and damaged EXIF is reported as damaged instead of "Nothing found".
   - One badly damaged photo no longer stops the analysis of the photos opened after it.
   - Switching to a file that can no longer be read shows blank cells instead of the previous file's bytes.
@@ -34,7 +34,7 @@
 - **AI agents (WebMCP)**
   - New tool `ice_disk_search`: find files by name in a disk image or build a timeline.
 
-ICE is not a certified forensic tool. Check important results with another tool; see [Accuracy and limits (Korean)](https://docs.ice-forensic.com/ko/ice/guide/accuracy) for what was tested and what is not supported.
+ICE is not a certified forensic tool. Check important results with another tool; see [Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits) for what was tested and what is not supported.
 
 <details>
 <summary>한국어</summary>
@@ -65,7 +65,7 @@ ICE is not a certified forensic tool. Check important results with another tool;
 - **지도를 저절로 불러오지 않음** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
   - **지도 보기**를 눌러야 사진의 좌표가 OpenStreetMap으로 전송됩니다. 예전처럼 자동으로 보려면 설정에서 켜세요.
 - **사진 분석과 헥스 뷰어의 정확도 개선**
-  - 말없이 빠지던 EXIF 태그(모르는 태그, 규격과 다른 종류로 적힌 태그)를 모두 보여 줍니다. 일부 휴대폰 사진의 GPS도 이제 나옵니다. WebP 사진의 EXIF도 읽습니다.
+  - 말없이 빠지던 EXIF 태그(모르는 태그, 규격과 다른 종류로 적힌 태그)를 모두 보여 줍니다. 일부 휴대폰 사진의 GPS도 이제 나옵니다. WebP와 AVIF 사진의 EXIF도 읽습니다.
   - GPS 값이 비었거나 잘못된 사진이 지도에서 엉뚱한 곳을 가리키지 않고, 손상된 EXIF는 "찾은 정보 없음"이 아니라 손상으로 알립니다.
   - 심하게 망가진 사진 하나 때문에 그 뒤에 연 사진까지 분석하지 못하던 문제를 고쳤습니다.
   - 더는 읽을 수 없는 파일의 탭으로 바꾸면 앞 파일의 바이트가 남지 않고 빈칸으로 보입니다.

@@ -240,6 +240,8 @@ it('첫 글자: 한글과 이모지도 깨지지 않음', () => {
   expect(firstUtf8(utf8)).toBe('가');
   expect(firstUtf8(new TextEncoder().encode('😀a'))).toBe('😀');
   expect(firstUtf8(utf8.slice(1))).toBe('\ufffd');
+  expect(firstUtf8(bytes(0xff, 0x41, 0x42))).toBe('\ufffd');
+  expect(firstUtf16(bytes(0x00, 0xd8, 0x41, 0x00), true)).toBe('\ufffd');
   const utf16 = new Uint8Array(new Uint16Array([0xd83d, 0xde00, 0x41]).buffer);
   expect(firstUtf16(utf16, true)).toBe('😀');
   expect(firstUtf16(utf16.slice(4), true)).toBe('A');

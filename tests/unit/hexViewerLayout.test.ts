@@ -89,6 +89,7 @@ it.each([
   ['%48%65', [0x48, 0x65]],
   ['hello', null],
   ['486', null],
+  ['0x48656', null],
   ['', null],
 ])('Hex 변환 입력 %s', (text, expected) => {
   const got = parseHexInput(text);

@@ -52,11 +52,11 @@ Restart Claude Code, then ask something like "Open www.ice-forensic.com, upload 
 
 ## PC Version
 
-![PC version sample image](/images/sample/sample.webp)
+![PC version sample image](/images/sample/sample_en.webp)
 
 ## Mobile Version
 
-![Mobile version sample image](/images/sample/sample_mobile.webp)
+![Mobile version sample image](/images/sample/sample_mobile_en.webp)
 
 ## 📝 [Release Notes](https://github.com/ParkJeongKyun/ICE/releases)
 
@@ -94,6 +94,7 @@ Sites and libraries that helped with site development. Thank you!
 - [h2non/filetype - File Type Detection Library (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
+- [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/) - Disk image engine ([licenses](/licenses/disk-engine.txt))
 - [YARA-X - YARA rule engine](https://github.com/VirusTotal/yara-x) ([license](/licenses/yara-x.txt))
 - [Leaflet - JavaScript Map Library](https://leafletjs.com/)
 - [OpenStreetMap - Map Data](https://www.openstreetmap.org/)

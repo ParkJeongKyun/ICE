@@ -129,3 +129,10 @@ export function holdRequests(page: Page, pattern: RegExp) {
 
   return { requested, release };
 }
+
+/** 탐색기의 닫기 단추를 누른 뒤 나오는 확인 창에서 닫기 */
+export async function confirmClose(page: Page) {
+  const dialog = page.getByRole('dialog', { name: /닫을까요/ });
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}

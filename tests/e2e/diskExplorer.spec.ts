@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
   EXIF_MAKE,
   FIXTURES,
+  confirmClose,
   openFile,
   presetConfig,
   selectedOffset,
@@ -94,12 +96,13 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(page.getByRole('tab', { name: /_LD\.TXT/ })).toBeVisible();
     await expect(page.getByText(`/_LD.TXT (${t.deleted})`)).toBeVisible();
 
-    // 탐색기에서 닫으면 트리가 사라지고, 탭 위 줄에 다시 추가하는 단추 (자동으로 되살리지 않음)
+    // 탐색기에서 닫으면 이미지와 그 안에서 연 파일의 탭도 모두 닫힘, 다시 열면 처음처럼
     await page.getByRole('tab', { name: /disk\.img/ }).click();
     await tree(page).getByRole('button', { name: t.close }).click();
+    await confirmClose(page);
     await expect(tree(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: t.open })).toBeVisible();
-    await page.getByRole('button', { name: t.open }).click();
+    await expect(fileTabs(page)).toHaveCount(0);
+    await openFile(page, FIXTURES.disk);
     await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
       timeout: 60_000,
     });
@@ -331,11 +334,37 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(page.getByText(EXIF_MAKE)).toBeVisible();
     await expect(list).toHaveCount(0);
     await expect(tree(page)).toBeVisible();
+    // 연 사진도 이미지 아래에 한 줄로 (디스크 이미지는 이미지 줄 하나뿐)
+    // 긴 파티션 이름이 있어도 오른쪽 끝의 단추가 칸 밖으로 잘리지 않음
+    await expect(
+      page.getByRole('button', { name: t.collapseAll })
+    ).toBeInViewport({ ratio: 1 });
+    const photo = node(page, basename(FIXTURES.jpeg));
+    await expect(photo).toHaveAttribute('aria-selected', 'true');
+    await expect(node(page, 'disk.img')).toHaveCount(1);
 
     // 디스크 이미지 탭으로 돌아오면 다시 보임
     await page.getByRole('tab', { name: /disk\.img/ }).click();
     await expect(list).toBeVisible();
     await expect(tree(page)).toBeVisible();
+    await expect(photo).toHaveAttribute('aria-selected', 'false');
+
+    // 탐색기의 줄을 누르면 그 탭으로, 이름으로 찾으면 그 줄만, 줄에서 닫으면 탭도 닫힘
+    await photo.click();
+    await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+    await expect(photo).toHaveAttribute('aria-selected', 'true');
+    const filter = page.getByRole('searchbox', { name: t.filter });
+    await filter.fill('없는 이름');
+    await expect(photo).toHaveCount(0);
+    await filter.fill(basename(FIXTURES.jpeg));
+    await expect(photo).toBeVisible();
+    await expect(page.getByText(t.noMatch)).toHaveCount(0);
+    await filter.fill('');
+    await photo.getByRole('button', { name: ko.common.close }).click();
+    await confirmClose(page);
+    await expect(fileTabs(page)).toHaveCount(1);
+    await expect(photo).toHaveCount(0);
+    await expect(node(page, 'disk.img')).toBeVisible();
   });
 
   test('나뉜 E01: 나머지 파일을 더해 열기', async ({ page }) => {

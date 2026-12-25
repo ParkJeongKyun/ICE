@@ -148,7 +148,9 @@ const entryJson = (e: DiskEntry, detail = false) => ({
         ? 'another deleted file used the same clusters; the content may belong to that file'
         : e.doubt === 'cloud'
           ? 'an online-only file that was only partly downloaded; the missing parts read as zeros'
-          : 'could not check whether another file now uses its space',
+          : e.doubt === 'unproven'
+            ? 'recovered from before a format; the content could not be confirmed to match the file name'
+            : 'could not check whether another file now uses its space',
   }),
   ...(e.elsewhere === 'place'
     ? {

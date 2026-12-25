@@ -124,14 +124,14 @@ const RootLayout: React.FC = () => {
                 Free &amp; Open Source
               </Badge>
             </BadgeRow>
-            <Tagline>
+            <Tagline as="h1">
               Browser-based digital forensics — no install, no account required.
             </Tagline>
           </HeroSection>
 
           <Divider />
 
-          <SectionLabel>Select language / 언어 선택</SectionLabel>
+          <SectionLabel as="h2">Select language / 언어 선택</SectionLabel>
           <LangRow>
             <LangBtn
               as="a"
@@ -176,7 +176,7 @@ const RootLayout: React.FC = () => {
           <Divider />
 
           <PreviewImg
-            src="/images/sample/sample.webp"
+            src="/images/sample/sample_en.webp"
             alt="ICE Forensic Interface Preview"
             width={500}
             height={234}
@@ -185,7 +185,7 @@ const RootLayout: React.FC = () => {
 
           <Divider />
 
-          <SectionLabel>Featured Interview</SectionLabel>
+          <SectionLabel as="h2">Featured Interview</SectionLabel>
           <ForensicInterviewCard
             title="JeongKyun Park, Information Security Student And Independent Developer, Korea Cyber University"
             date="17th March 2026"
@@ -199,7 +199,7 @@ const RootLayout: React.FC = () => {
 
           <Divider />
 
-          <SectionLabel>Tools</SectionLabel>
+          <SectionLabel as="h2">Tools</SectionLabel>
           <FeatureList>
             {FEATURES.map((f) => (
               <FeatureItem key={f.label}>

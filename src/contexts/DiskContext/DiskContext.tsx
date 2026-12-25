@@ -120,6 +120,11 @@ interface DiskContextType {
   autoHandled: (file: File) => boolean;
   /** 디스크 이미지를 열면 탐색기에 자동으로 추가하는지 (설정) */
   autoAdd: boolean;
+  /** 직접 연 파일 중 디스크 이미지가 아닌 것 (탐색기의 이미지 아래에 함께 보임) */
+  plainFiles: ReadonlySet<File>;
+  /** 이미지를 빼면 함께 닫을 탭: 이미지 파일과 그 안에서 연 파일 */
+  tabsOf: (key: string) => TabKey[];
+  /** 이미지를 탐색기에서 빼고, 이미지 파일과 그 안에서 연 파일의 탭도 닫음 */
   removeImage: (key: string) => void;
   toggle: (place: DiskPlace) => void;
   /** 모든 폴더 접기 (이미지만 남김) */
@@ -211,7 +216,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   // 디스크 작업은 전용 워커에서 (분석·검색을 막지 않고, 진행 중 표시로 화면을 잠그지 않음)
   const { getDiskManager, createHashManager } = useWorker();
   const { processFile } = useFileProcessor();
-  const { tabData, setActiveKey } = useTab();
+  const { tabData, setActiveKey, closeTabs } = useTab();
   const [images, setImages] = useState<DiskImage[]>([]);
   const [folders, setFolders] = useState<Record<string, DiskEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -580,6 +585,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   const { config } = useConfig();
   const autoAdd = config.analysis.diskExplorer;
   const seenFiles = useRef(new WeakSet<File>());
+  const [plainFiles, setPlainFiles] = useState<ReadonlySet<File>>(new Set());
   const addImageRef = useRef(addImage);
   addImageRef.current = addImage;
   // 꺼 둔 동안 연 파일도 살펴본 것으로 침 (나중에 켜도 이미 연 탭이 한꺼번에 들어오지 않게)
@@ -589,10 +595,12 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       // 이미지 안에서 꺼낸 파일은 그대로 (안에 든 디스크 이미지는 사용자가 직접 추가)
       if (!file || tab.diskSource || seenFiles.current.has(file)) continue;
       seenFiles.current.add(file);
-      if (!autoAdd) continue;
       looksLikeDiskImage(file)
-        .then((yes) => yes && addImageRef.current(file))
-        .catch(() => undefined);
+        .catch(() => false) // 읽지 못하는 파일
+        .then((yes) => {
+          if (!yes) setPlainFiles((prev) => new Set(prev).add(file));
+          else if (autoAdd) addImageRef.current(file);
+        });
     }
   }, [tabData, autoAdd]);
 
@@ -602,18 +610,36 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     [autoAdd]
   );
 
+  const tabsOf = useCallback(
+    (key: string) => {
+      const own = images.filter((i) => i.key === key).flatMap(filesOf);
+      // 그 안에서 꺼내 탐색기에 따로 넣은 이미지의 탭은 그대로
+      const others = images.filter((i) => i.key !== key).flatMap(filesOf);
+      return Object.entries(tabData)
+        .filter(
+          ([, { file, diskSource }]) =>
+            own.includes(file) ||
+            (diskSource?.imageKey === key && !others.includes(file))
+        )
+        .map(([tab]) => tab);
+    },
+    [images, tabData]
+  );
+
   const removeImage = useCallback(
     (key: string) => {
       const image = imageOf(key);
+      if (!image) return;
       // 자동 추가로 다시 들어오지 않게
-      image && filesOf(image).forEach((f) => seenFiles.current.add(f));
-      if (image?.info)
+      filesOf(image).forEach((f) => seenFiles.current.add(f));
+      closeTabs(tabsOf(key));
+      if (image.info)
         getDiskManager()
           .execute('DISK_CLOSE', { session: image.info.session })
           .catch(() => undefined);
       forget(key);
     },
-    [getDiskManager, imageOf, forget]
+    [getDiskManager, imageOf, forget, tabsOf, closeTabs]
   );
 
   const toggle = useCallback((place: DiskPlace) => {
@@ -897,6 +923,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       bringSegments,
       autoHandled,
       autoAdd,
+      plainFiles,
+      tabsOf,
       removeImage,
       toggle,
       collapseAll,
@@ -943,6 +971,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       bringSegments,
       autoHandled,
       autoAdd,
+      plainFiles,
+      tabsOf,
       removeImage,
       toggle,
       listFolder,

@@ -56,7 +56,7 @@ const AddBtn = styled.button`
  * - 디스크 이미지에서 연 파일: 경로 (VS Code 경로 표시처럼) 이미지 › 파티션 › 폴더 › 파일,
  *   누르면 왼쪽 탐색기에서 그 자리까지 펼침
  * - 디스크 이미지 파일인데 탐색기에 없으면: '탐색기에 추가' 단추
- *   (자동 추가를 끈 경우, 탐색기에서 닫은 경우, 이미지 안에서 꺼낸 디스크 이미지는 경로 끝에)
+ *   (자동 추가를 끈 경우, 이미지 안에서 꺼낸 디스크 이미지는 경로 끝에)
  */
 const DiskBreadcrumb: React.FC = () => {
   const t = useTranslations('diskExplorer');
