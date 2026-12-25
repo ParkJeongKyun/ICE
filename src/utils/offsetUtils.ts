@@ -11,6 +11,8 @@ export const parseOffsetInput = (
   numberBase: NumberBase
 ): number => {
   const radix = getRadix(numberBase);
-  const cleanInput = input.replace(/^(0x|0o|0b)/i, '');
+  // 지금 진법의 앞머리만 (16진수의 0B12는 2진수 표시가 아니라 숫자)
+  const prefix = { 16: /^0x/i, 8: /^0o/i, 2: /^0b/i }[radix];
+  const cleanInput = prefix ? input.replace(prefix, '') : input;
   return parseInt(cleanInput, radix);
 };

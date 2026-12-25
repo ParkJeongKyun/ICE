@@ -604,7 +604,9 @@ function createTools(state: () => AppState): ToolDefinition[] {
             ? {
                 ...exifInfo,
                 thumbnail: exifInfo.thumbnail
-                  ? `(base64 image, ${exifInfo.thumbnail.length} chars, omitted)`
+                  ? exifInfo.thumbnailMade
+                    ? '(none in the file; ICE shows a preview it made from the image)'
+                    : `(base64 image, ${exifInfo.thumbnail.length} chars, omitted)`
                   : '',
                 tagInfos: exifInfo.tagInfos?.map((tag) => ({
                   ...tag,

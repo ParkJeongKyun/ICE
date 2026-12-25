@@ -166,6 +166,7 @@ const ExifTagsCollapse: React.FC = () => {
                   </CellHeaderDiv>
                   <CellBodyDiv>
                     {thumbnail &&
+                    !activeData?.exifInfo?.thumbnailMade &&
                     (item.tag === 'JPEGInterchangeFormat' ||
                       item.tag === 'ThumbJPEGInterchangeFormat') ? (
                       <ThumbDiv>

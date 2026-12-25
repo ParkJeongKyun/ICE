@@ -157,3 +157,21 @@ test.describe('엔진 로딩', () => {
     expect(await closeTriggersLeavePrompt(page)).toBe(false);
   });
 });
+
+test('엔진이 멈출 만큼 망가진 사진을 연 뒤에도 정상 사진은 분석됨', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  // APP1의 길이가 0인 JPEG
+  const bad = Buffer.alloc(4096);
+  bad.set([0xff, 0xd8, 0xff, 0xe1, 0, 0, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+  await openFile(page, {
+    name: 'bad.jpg',
+    mimeType: 'image/jpeg',
+    buffer: bad,
+  });
+  await expect(page.getByRole('tab', { name: 'bad.jpg' })).toBeVisible();
+  await page.waitForTimeout(1000);
+  await openFile(page, FIXTURES.jpeg);
+  await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+});

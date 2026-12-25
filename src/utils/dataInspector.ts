@@ -158,10 +158,12 @@ export function bytesToOLETIME(
   const buf = new ArrayBuffer(MIN_BYTE_LENGTHS.OLETIME);
   new Uint8Array(buf).set(bytes.slice(0, MIN_BYTE_LENGTHS.OLETIME));
   const days = new DataView(buf).getFloat64(0, littleEndian);
-  if (isNaN(days)) return '-';
-  const ms = days * 24 * 60 * 60 * 1000;
-  const date = new Date(Date.UTC(1899, 11, 30) + ms);
-  return isNaN(date.getTime()) ? '-' : getUtcWallDate(date, format);
+  // OLE가 나타낼 수 있는 범위: 100-01-01 ~ 9999-12-31
+  if (!(days > -657435 && days < 2958466)) return '-';
+  // 날짜가 음수여도 시각은 앞으로 셈 (-1.25는 하루 전 날의 06:00)
+  const day = Math.trunc(days);
+  const ms = Math.round((day + Math.abs(days - day)) * 86_400_000);
+  return getUtcWallDate(Date.UTC(1899, 11, 30) + ms, format);
 }
 
 // Windows FILETIME (8 bytes)
@@ -307,7 +309,7 @@ export function bytesToTimeT64(
       (BigInt(bytes[1]) << 48n) |
       (BigInt(bytes[0]) << 56n);
   }
-  const date = new Date(Number(val) * 1000);
+  const date = new Date(Number(BigInt.asIntN(64, val)) * 1000);
   return isNaN(date.getTime()) ? '-' : getZonedDate(date, format, timeZone);
 }
 

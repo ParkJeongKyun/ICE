@@ -54,6 +54,7 @@ export const TOAST_DEFAULTS: Record<
 
   // 복사
   COPY_SUCCESS: { type: 'info', duration: 3000 },
+  COPY_CUT: { type: 'warning', duration: 8000 },
   COPY_ERROR: { type: 'error', duration: 5000 },
 
   // 데이터 변환

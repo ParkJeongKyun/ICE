@@ -50,6 +50,8 @@ describe('parseOffsetInput', () => {
     ['777', 'octal', 511],
     ['0b101', 'binary', 5],
     ['100', 'decimal', 100],
+    // 16진수의 0B는 2진수 표시가 아니라 숫자
+    ['0B12', 'hexadecimal', 0x0b12],
   ] as const)('%s (%s)', (input, base, expected) => {
     expect(parseOffsetInput(input, base)).toBe(expected);
   });

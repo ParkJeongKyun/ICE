@@ -233,3 +233,22 @@ test.describe('탭 전환', () => {
     await expect.poll(() => inspectedUInt32(page)).toBe(0x7f_fff0);
   });
 });
+
+test('키보드: Tab으로 들어가 방향키로 한 칸씩 (마우스 없이도)', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, patternFile(4096));
+  const hex = page.getByTestId('hex-viewer');
+  await expect(hex).toBeVisible();
+  await hex.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => selectedOffset(page)).toBe(1);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => selectedOffset(page)).toBe(17);
+  // 마우스로 누른 뒤에도 한 번에 한 칸
+  await page.getByTestId('hex-canvas').click({ position: { x: 120, y: 10 } });
+  const from = (await selectedOffset(page))!;
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => selectedOffset(page)).toBe(from + 1);
+});

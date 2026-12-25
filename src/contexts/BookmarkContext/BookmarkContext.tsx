@@ -136,6 +136,15 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
     [change]
   );
 
+  /** 이미 적었으면 그대로 (저장한 것이 저장 안 한 것이 되지 않게) */
+  const markChanged = useCallback(
+    (id: string) => {
+      if (latest.current.some((b) => b.id === id && !b.changed))
+        patch(id, { changed: true });
+    },
+    [patch]
+  );
+
   const { stored, leftovers, hideLeftovers, switchTo, removeLeftover } =
     useCaseDraft(bookmarks, info, dirty);
   // 브라우저에도 파일로도 저장하지 못한 것이 있으면 페이지를 나갈 때 확인
@@ -174,7 +183,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
     async (b: Bookmark, file: File) => {
       try {
         if (!(await sameBytes(b, file))) {
-          patch(b.id, { changed: true });
+          markChanged(b.id);
           return false;
         }
         if (!b.hashes || file.size > AUTO_HASH_BYTES)
@@ -182,7 +191,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
         const now = await digest(file);
         const same = now.sha256 === b.hashes.sha256.toLowerCase();
         // 다르면 다르다고 남김 (알림은 사라지고 보고서에는 확인하지 않은 것처럼 나오므로)
-        if (!same) patch(b.id, { changed: true });
+        if (!same) markChanged(b.id);
         else if (b.hashes.imported || b.changed)
           patch(b.id, { hashes: now, changed: undefined });
         return same;
@@ -190,7 +199,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
         return undefined;
       }
     },
-    [digest, patch]
+    [digest, patch, markChanged]
   );
 
   const hash = useCallback(
@@ -202,7 +211,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
         if (cancelled.current.has(id)) return;
         running.current = id;
         const differs = () => {
-          patch(id, { changed: true });
+          markChanged(id);
           eventBus.emit('toast', { code: 'BOOKMARK_CHANGED' });
         };
         try {
@@ -234,7 +243,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
         return next;
       });
     },
-    [digest, patch]
+    [digest, patch, markChanged]
   );
 
   const cancelHash = useCallback(
@@ -324,14 +333,22 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
     // 이미 있는 북마크와 내용(메모 등)이 다르면 새 항목으로 더함 (어느 쪽도 말없이 버리지 않게)
     const known = new Map(bookmarks.map((b) => [b.id, bookmarkKey(b)]));
     const added: Bookmark[] = [];
+    const changed = new Set<string>();
     for (const b of file.bookmarks) {
       const old = known.get(b.id);
-      if (old === bookmarkKey(b)) continue;
+      if (old === bookmarkKey(b)) {
+        // 다른 사람이 다시 확인해 다르다고 적은 것은 이어받음
+        if (b.changed) changed.add(b.id);
+        continue;
+      }
       const item = old ? { ...b, id: crypto.randomUUID() } : b;
       known.set(item.id, bookmarkKey(item));
       added.push(item);
     }
-    setBookmarks((list) => [...list, ...added]);
+    setBookmarks((list) => [
+      ...list.map((b) => (changed.has(b.id) ? { ...b, changed: true } : b)),
+      ...added,
+    ]);
     const memo = mergeMemo(written, file.info.memo);
     // 빈 상태에서 그대로 불러온 것은 이미 저장된 내용
     setDirty(

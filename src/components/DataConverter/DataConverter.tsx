@@ -65,8 +65,9 @@ const DataConverter: React.FC = () => {
           .join(' ');
         setOutputValue(hex.toUpperCase());
       } else {
-        const cleanHex = inputValue.replace(/[^0-9a-fA-F]/g, '');
-        if (cleanHex.length % 2 !== 0) throw new Error('Invalid Hex');
+        // 0x와 구분 기호만 떼고, 다른 글자가 있으면 틀린 값으로 풀지 않음
+        const cleanHex = inputValue.replace(/0x|\\x|[\s,;:-]/gi, '');
+        if (!/^([0-9a-f]{2})+$/i.test(cleanHex)) throw new Error('Invalid Hex');
         const bytes = new Uint8Array(
           cleanHex.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
         );

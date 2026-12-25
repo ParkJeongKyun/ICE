@@ -369,7 +369,9 @@ export const useHexViewerSelection = ({
         await navigator.clipboard.writeText(
           format === 'hex' ? result.trim() : result
         );
-        eventBus.emit('toast', { code: 'COPY_SUCCESS' });
+        eventBus.emit('toast', {
+          code: actualEnd < end ? 'COPY_CUT' : 'COPY_SUCCESS',
+        });
       } catch (error) {
         console.error('Copy failed:', error);
         eventBus.emit('toast', { code: 'COPY_ERROR' });
@@ -406,6 +408,7 @@ export const useHexViewerSelection = ({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const { key } = e;
+      if (!fileSize) return; // 빈 파일에는 고를 바이트가 없음
       if (
         ![
           'ArrowUp',

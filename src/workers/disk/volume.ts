@@ -350,6 +350,7 @@ export class Volume {
       out.push(...this.entries(n, name, dir, parent, inDeleted));
     }
     out.forEach((it) => this.applyDoubt(it));
+    if (this.fat) this.sharedInside(out);
     uniqueNames(out, dir);
     return out;
   }
@@ -420,6 +421,10 @@ export class Volume {
     if (this.ntfs && !isDir && !virtual && !main && !meta.index)
       if (meta.broken || (n.addr >= 24 && parent !== EXTEND))
         it.elsewhere = 'place';
+    if (!isDir && !validSize(main ? main[3] : meta.size)) {
+      it.elsewhere = 'place';
+      return [it];
+    }
     if (!isDir && main) {
       it.size = main[3];
       it.attr = main;
@@ -436,7 +441,7 @@ export class Volume {
     // 파일에 딸린 ADS
     if (this.ntfs)
       for (const attr of data) {
-        if (attr[0] === '') continue;
+        if (attr[0] === '' || !validSize(attr[3])) continue;
         const stream: Item = {
           ...it,
           name: `${name}:${attr[0]}`,
@@ -539,7 +544,11 @@ export class Volume {
     else if ((tag & 0xffff0fff) >>> 0 === 0x9000001a) {
       if (this.empty(it)) it.elsewhere = 'cloud';
       // 일부만 내려받음: 나머지는 0으로 읽힘
-      else if (it.attr?.[8].some((run) => run[2] & RUN.sparse))
+      // (NTFS 압축은 원래 빈 조각이 있음)
+      else if (
+        !(it.attr && it.attr[5] & ATTR.packed) &&
+        it.attr?.[8].some((run) => run[2] & RUN.sparse)
+      )
         it.doubt = 'cloud';
     }
   }
@@ -588,6 +597,26 @@ export class Volume {
       if (!shared) it.doubt ??= 'unknown';
       else if (shared.has(this.key(it, attr))) it.doubt = 'shared';
     }
+  }
+
+  /**
+   * FAT: 같은 폴더의 지워진 다른 파일과 자리가 겹치는 것 (볼륨 전체를 보려면 빈 자리를 모두 읽어야 해서 폴더 안에서만)
+   * 시작과 크기가 같으면 이름만 바꾼 같은 파일
+   */
+  private sharedInside(items: Item[]) {
+    const seen = new Map<string, number>();
+    const spans: Parameters<typeof overlapping>[0] = [];
+    items.forEach((it, i) => {
+      const run = it.attr?.[8][0];
+      if (!it.deleted || it.dir || !run) return;
+      const same = `${run[0]}|${it.size}`;
+      const file = seen.get(same) ?? i;
+      seen.set(same, file);
+      for (const [block, count] of it.attr![8])
+        spans.push([block, block + count, String(i), file]);
+    });
+    for (const i of overlapping(spans))
+      if (!items[+i].overwritten) items[+i].doubt = 'shared';
   }
 
   private key = (it: Item, attr: AttrAnswer) =>
@@ -753,6 +782,9 @@ export class Volume {
   }
 }
 
+/** 손상된 기록에는 음수나 말이 안 되는 크기가 적혀 있을 수 있음 */
+const validSize = (n: number) => n >= 0 && n <= Number.MAX_SAFE_INTEGER;
+
 /** FAT의 8.3 이름 ("FILE2   DLL" → "FILE2.DLL") */
 function shortName(name: string): string {
   const ext = name.slice(8, 11).trim();
@@ -775,13 +807,19 @@ export function overlapping(
 ): Set<string> {
   const out = new Set<string>();
   spans.sort((a, b) => a[0] - b[0]);
-  let far = 0; // 앞의 것들 가운데 가장 뒤까지 간 것
-  for (let i = 1; i < spans.length; i++) {
-    if (spans[i][0] < spans[far][1] && spans[i][3] !== spans[far][3]) {
-      out.add(spans[i][2]);
-      out.add(spans[far][2]);
+  // 앞의 것들 가운데 가장 뒤까지 간 것과, 주인이 다른 것 가운데 가장 뒤까지 간 것
+  let [far, other] = [spans[0], undefined as (typeof spans)[0] | undefined];
+  for (const span of spans.slice(1)) {
+    const rival = span[3] === far[3] ? other : far;
+    if (rival && span[0] < rival[1]) {
+      out.add(span[2]);
+      out.add(rival[2]);
     }
-    if (spans[i][1] > spans[far][1]) far = i;
+    if (span[1] > far[1]) {
+      if (span[3] !== far[3]) other = far;
+      far = span;
+    } else if (span[3] !== far[3] && (!other || span[1] > other[1]))
+      other = span;
   }
   return out;
 }

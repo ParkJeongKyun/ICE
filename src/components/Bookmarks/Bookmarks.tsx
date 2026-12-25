@@ -160,7 +160,7 @@ const Bookmarks: React.FC = () => {
                     </InlineButton>
                   </Detail>
                 ) : (
-                  (!b.hashes || b.hashes.imported) &&
+                  (!b.hashes || b.hashes.imported || b.changed) &&
                   file && (
                     <InlineButton onClick={() => hash(b, file)}>
                       {t(b.hashes ? 'hashAgain' : 'hash')}

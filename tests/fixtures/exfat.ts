@@ -12,7 +12,14 @@ export function entry(
     dir = false,
     valid = size,
     gone = false,
-  }: { dir?: boolean; valid?: number; gone?: boolean } = {}
+    pieces = false,
+  }: {
+    dir?: boolean;
+    valid?: number;
+    gone?: boolean;
+    /** 조각나서 FAT을 따라가야 함 */
+    pieces?: boolean;
+  } = {}
 ) {
   const names = Math.ceil(name.length / 15);
   const b = Buffer.alloc(32 * (2 + names));
@@ -20,7 +27,7 @@ export function entry(
   b.writeUInt16LE(dir ? 0x10 : 0x20, 4);
   const stamp = ((((2024 - 1980) << 9) | (5 << 5) | 1) << 16) | (12 << 11);
   for (const offset of [8, 12, 16]) b.writeUInt32LE(stamp >>> 0, offset);
-  b.set([0xc0, 3, 0, name.length], 32);
+  b.set([0xc0, pieces ? 1 : 3, 0, name.length], 32);
   b.writeBigUInt64LE(BigInt(valid), 40);
   b.writeUInt32LE(first, 52);
   b.writeBigUInt64LE(BigInt(size), 56);

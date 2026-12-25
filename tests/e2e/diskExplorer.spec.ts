@@ -729,3 +729,16 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(page.getByRole('button', { name: t.open })).toHaveCount(0);
   });
 });
+
+test('손상된 E01의 무결성 검증: 불일치와 함께 손상된 곳이 있다고 알림', async ({
+  page,
+}) => {
+  const buffer = readFileSync(FIXTURES.ewf);
+  for (let i = 0; i < 16; i++) buffer[123066 + i] ^= 0xff;
+  await page.goto('/ko');
+  await openFile(page, { name: 'bad.E01', mimeType: '', buffer });
+  await page
+    .getByRole('button', { name: ko.diskExplorer.verifyRun })
+    .click({ timeout: 60_000 });
+  await expect(page.getByText(ko.diskExplorer.verifyDamaged)).toBeVisible();
+});

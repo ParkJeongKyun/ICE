@@ -25,7 +25,6 @@ interface UseHexViewerRenderProps {
   } | null>;
   getByte: (index: number) => number | null;
   canvasSizeRef: RefObject<{ width: number; height: number }>;
-  isInitialLoadingRef: RefObject<boolean>;
   hasValidDataRef: RefObject<boolean>;
   // Optional preview selection for high-frequency drags (Ref + RAF)
   selectionPreviewRef?: RefObject<SelectionState | null>;
@@ -39,7 +38,6 @@ export const useHexViewerRender = ({
   colorsRef,
   getByte,
   canvasSizeRef,
-  isInitialLoadingRef,
   hasValidDataRef,
   selectionPreviewRef,
   layoutConfig,
@@ -315,11 +313,10 @@ export const useHexViewerRender = ({
     }
     offCtx.restore();
 
-    if (validByteCount > 0 || isInitialLoadingRef.current) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(offscreenCanvas, 0, 0);
-      if (validByteCount > 0) hasValidDataRef.current = true;
-    }
+    // 아직 읽지 못한 자리는 빈칸으로: 앞에 그린 다른 파일이나 다른 위치의 바이트가 남아 있지 않게
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(offscreenCanvas, 0, 0);
+    if (validByteCount > 0) hasValidDataRef.current = true;
   }, [
     canvasRef,
     firstRowRef,
@@ -342,7 +339,6 @@ export const useHexViewerRender = ({
     formatOffset,
     OFFSET_START_X,
     hasValidDataRef,
-    isInitialLoadingRef,
     selectionPreviewRef,
   ]);
 

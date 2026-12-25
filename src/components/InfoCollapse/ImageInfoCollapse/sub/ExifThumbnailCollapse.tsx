@@ -19,6 +19,9 @@ const ExifThumbnailCollapse: React.FC = () => {
         thumbnail ? (
           <ThumbDiv>
             <Thumbnail src={thumbnail} />
+            {activeData?.exifInfo?.thumbnailMade && (
+              <NoDataMessage>{t('exifThumbnail.made')}</NoDataMessage>
+            )}
           </ThumbDiv>
         ) : (
           <NoDataMessage>{t('common.noData')}</NoDataMessage>

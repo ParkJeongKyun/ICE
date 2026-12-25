@@ -5,6 +5,7 @@
 #include <tsk/libtsk.h>
 #include <tsk/fs/tsk_fs_i.h>
 #include <tsk/fs/tsk_fatfs.h>
+#include <tsk/fs/tsk_exfatfs.h>
 #include <tsk/fs/tsk_ntfs.h>
 #include <libewf.h>
 #include <emscripten.h>
@@ -281,6 +282,24 @@ std::string linksJson(TSK_FS_FILE *f) {
 
 int64_t le32(const uint8_t *b) { return b[0] | b[1] << 8 | b[2] << 16 | static_cast<int64_t>(b[3]) << 24; }
 
+// exFAT: 파일 항목(0x85, 지웠으면 0x05)과 이어지는 스트림 항목
+// 조각난 폴더에서 조각의 경계에 걸리면 스트림 항목은 바로 뒤가 아니라 다음 조각에 있음 → 찾는 일은 TSK가
+struct ExfatEntry {
+  uint8_t file[32];
+  uint8_t stream[32];
+  bool found = false; // 스트림 항목을 찾음
+};
+bool exfatEntry(TSK_FS_INFO *fs, TSK_INUM_T inode, ExfatEntry &out) {
+  auto fat = reinterpret_cast<FATFS_INFO *>(fs);
+  auto sector = FATFS_INODE_2_SECT(fat, inode);
+  TSK_OFF_T at = static_cast<TSK_OFF_T>(sector) * fat->ssize + FATFS_INODE_2_OFF(fat, inode);
+  if (tsk_fs_read(fs, at, reinterpret_cast<char *>(out.file), 32) < 32 || (out.file[0] & 0x7F) != 5) return false;
+  static_assert(sizeof(FATFS_DENTRY) == 32);
+  out.found = exfatfs_find_file_stream_dentry(fat, inode, sector, fatfs_is_sectalloc(fat, sector) == 1, out.file[0], reinterpret_cast<FATFS_DENTRY *>(out.stream)) == 0;
+  tsk_error_reset();
+  return true;
+}
+
 // 파일의 메타데이터 (이름은 따로)
 std::string metaJson(TSK_FS_INFO *fs, TSK_FS_FILE *f, bool runs) {
   auto m = f->meta;
@@ -290,14 +309,16 @@ std::string metaJson(TSK_FS_INFO *fs, TSK_FS_FILE *f, bool runs) {
                     ",\"times\":[" + num(millis(m->crtime, m->crtime_nano)) + "," + num(millis(m->mtime, m->mtime_nano)) + "," +
                     num(millis(m->ctime, m->ctime_nano)) + "," + num(millis(m->atime, m->atime_nano)) + "]";
   if (fs->ftype == TSK_FS_TYPE_EXFAT && m->addr >= fs->first_inum && m->type != TSK_FS_META_TYPE_VIRT && m->type != TSK_FS_META_TYPE_VIRT_DIR) {
-    // TSK는 시각마다의 UTC와의 차이를 보지 않음: 파일 항목(0x85, 지웠으면 0x05)의 22~24번째 바이트
-    auto fat = reinterpret_cast<FATFS_INFO *>(fs);
-    uint8_t e[64];
-    TSK_OFF_T at = static_cast<TSK_OFF_T>(FATFS_INODE_2_SECT(fat, m->addr)) * fat->ssize + FATFS_INODE_2_OFF(fat, m->addr);
-    if (tsk_fs_read(fs, at, reinterpret_cast<char *>(e), 64) >= 32 && (e[0] & 0x7F) == 5)
-      // 뒤의 것은 조각나지 않아 자리를 정확히 아는지 (NoFatChain)
-      out += ",\"zones\":[" + num(e[22]) + "," + num(e[23]) + "," + num(e[24]) + "],\"whole\":" + ((e[32] & 0x7F) == 0x40 && e[33] & 2 ? "true" : "false") + ",\"first\":" + num(le32(e + 52)) +
-             ",\"valid\":" + num(static_cast<int64_t>(le32(e + 40)) + (static_cast<int64_t>(le32(e + 44)) << 32));
+    // TSK는 시각마다의 UTC와의 차이를 보지 않음: 파일 항목의 22~24번째 바이트
+    ExfatEntry e;
+    if (exfatEntry(fs, m->addr, e)) {
+      auto s = e.stream;
+      out += ",\"zones\":[" + num(e.file[22]) + "," + num(e.file[23]) + "," + num(e.file[24]) + "]";
+      // whole: 조각나지 않아 자리를 정확히 아는지 (NoFatChain)
+      if (e.found)
+        out += std::string(",\"whole\":") + (s[1] & 2 ? "true" : "false") + ",\"first\":" + num(le32(s + 20)) +
+               ",\"valid\":" + num(static_cast<int64_t>(le32(s + 8)) + (static_cast<int64_t>(le32(s + 12)) << 32));
+    }
   }
   if (ntfs)
     for (int i = 0, n = tsk_fs_file_attr_getsize(f); i < n; i++) {
@@ -377,9 +398,8 @@ bool chained(Image *img, TSK_FS_INFO *fs, const TSK_FS_META *m) {
     if (!ex && fs->ftype != TSK_FS_TYPE_FAT32) return true; // 자리가 정해져 있음
   } else if (ex) {
     // 조각나지 않은 폴더는 사슬을 적지 않음 (NoFatChain)
-    uint8_t e[64];
-    TSK_OFF_T at = static_cast<TSK_OFF_T>(FATFS_INODE_2_SECT(fat, m->addr)) * fat->ssize + FATFS_INODE_2_OFF(fat, m->addr);
-    if (tsk_fs_read(fs, at, reinterpret_cast<char *>(e), 64) < 64 || (e[32] == 0xC0 && e[33] & 2)) return true;
+    ExfatEntry e;
+    if (!exfatEntry(fs, m->addr, e) || !e.found || e.stream[1] & 2) return true;
   }
   auto cluster = static_cast<const TSK_DADDR_T *>(m->content_ptr)[0];
   for (TSK_DADDR_T n = 0; n <= fat->lastclust && n < 1 << 22; n++) {

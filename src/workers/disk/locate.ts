@@ -214,11 +214,13 @@ export class Locator {
           this.own(it, hit, packed ? { packed } : { slack: true });
       });
     if (!this.wantHard || !it.size) return;
-    const joints = packed
-      ? undefined
-      : extents
-        ? jointsOf(extents)
-        : this.fixups(it);
+    // WOF는 압축한 내용이 레코드 안에 들 만큼 작을 수도 있음
+    const joints =
+      packed || it.wof
+        ? undefined
+        : extents
+          ? jointsOf(extents)
+          : this.fixups(it);
     if (joints && !joints.length) return;
     const key = it.id && `${partition}|${it.id}|${it.ads ? it.name : ''}`;
     if (key) {

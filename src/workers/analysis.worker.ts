@@ -13,7 +13,7 @@ import {
   WasmPeFunction,
   WasmTextChunkFunction,
 } from '@/types/worker/analysis.worker.types';
-import type { AnalysisStatus } from '@/types';
+import type { AnalysisStatus, PeInfo } from '@/types';
 import { createMD5, createSHA1, type IHasher } from 'hash-wasm';
 import { createStats, calculateProgressInterval } from './utils';
 import {
@@ -316,15 +316,19 @@ class AnalysisWorker {
    */
   private async runGoWasm(
     path: string,
-    fnNames: WasmFunctionName[]
+    fnNames: WasmFunctionName[],
+    /** 엔진이 멈춤 (조작된 파일 때문에 죽음): 다음 파일부터 새로 띄우게 */
+    onExit: () => void
   ): Promise<void> {
     try {
+      // 멈춘 엔진의 함수가 남아 있으면 준비된 것으로 보임
+      for (const name of fnNames) delete self[name];
       const go = new self.Go!();
       const result = await instantiateWasmWithCache(path, go.importObject);
 
-      go.run(result.instance).catch((err) =>
-        console.error(`[Worker] go.run error (${path}):`, err)
-      );
+      go.run(result.instance)
+        .catch((err) => console.error(`[Worker] go.run error (${path}):`, err))
+        .finally(onExit);
 
       await this.waitForFunctions(fnNames);
     } catch (error) {
@@ -343,7 +347,10 @@ class AnalysisWorker {
         throw new Error('Go class not found');
       }
 
-      await this.runGoWasm(WASM_MANIFEST.core, ['detectTypeFunc']);
+      await this.runGoWasm(WASM_MANIFEST.core, ['detectTypeFunc'], () => {
+        this.coreReady = false;
+        this.coreLoading = null;
+      });
 
       this.wasmDetectTypeFunc = self.detectTypeFunc!;
       this.coreReady = true;
@@ -388,14 +395,17 @@ class AnalysisWorker {
     engineType: EngineType,
     path: string
   ): Promise<void> {
+    const stopped = () => {
+      this.engineReady[engineType] = false;
+    };
     if (engineType === 'image') {
-      await this.runGoWasm(path, ['exifFunc', 'textChunkFunc']);
+      await this.runGoWasm(path, ['exifFunc', 'textChunkFunc'], stopped);
       this.wasmExifFunc = self.exifFunc!;
       this.wasmTextChunkFunc = self.textChunkFunc!;
     } else if (engineType === 'disk') {
       this.disks = new DiskSessions(await this.loadDiskEngine(path));
     } else {
-      await this.runGoWasm(path, ['peFunc']);
+      await this.runGoWasm(path, ['peFunc'], stopped);
       this.wasmPeFunc = self.peFunc!;
     }
     this.engineReady[engineType] = true;
@@ -545,7 +555,10 @@ class AnalysisWorker {
       const wasmResult = this.wasmPeFunc!(file, mimeType, extension);
       failed = !wasmResult?.success;
       if (wasmResult && wasmResult.success && wasmResult.found) {
-        peData = this.parseJsonData(wasmResult.data);
+        peData = this.parseJsonData(wasmResult.data) as PeInfo;
+        // 인증서 표의 주소는 가상 주소가 아니라 파일 안 위치 (PE 규격)
+        for (const d of peData?.dataDirectories ?? [])
+          if (d.name === 'Certificate') d.fileOffset = d.virtualAddress;
       }
     } catch (e) {
       failed = true;

@@ -81,7 +81,11 @@
   },
   "COPY_SUCCESS": {
     "title": "Copy Success",
-    "message": "Copied to clipboard.\n(Max 256KB)"
+    "message": "Copied to clipboard."
+  },
+  "COPY_CUT": {
+    "title": "Only Part Copied",
+    "message": "Up to 256KB can be copied at once, so only the first 256KB of the selection was copied."
   },
   "COPY_ERROR": {
     "title": "Copy Failed",

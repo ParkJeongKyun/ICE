@@ -65,12 +65,12 @@ export function useVirtualRows({
   }, [resetKey, visible, headHeight, rowHeight]);
 
   // 고른 줄이 보이도록 스크롤 (열 머리 줄에 가리지 않게)
-  const moveTo = (i: number) => {
+  const moveTo = (i: number, scroll = true) => {
     const next = Math.max(0, Math.min(count - 1, i));
     picked.current = true;
     setCursor(next);
     const grid = gridRef.current;
-    if (!grid) return;
+    if (!grid || !scroll) return;
     const top = headHeight + next * rowHeight;
     if (top < grid.scrollTop + headHeight) grid.scrollTop = top - headHeight;
     else if (top + rowHeight > grid.scrollTop + grid.clientHeight)
@@ -106,7 +106,11 @@ export function useVirtualRows({
     moveByKey,
     /** 고른 줄을 다른 번호로 (고르지 않았으면 그대로) */
     follow: (i: number) => {
-      if (picked.current) moveTo(i);
+      if (!picked.current) return;
+      // 다른 곳을 보고 있었으면 끌고 오지 않음
+      const grid = gridRef.current;
+      const at = grid ? (cursor + 1) * rowHeight - grid.scrollTop : 0;
+      moveTo(i, !!grid && at > 0 && at < grid.clientHeight);
     },
     onScroll: (e: React.UIEvent<HTMLElement>) => {
       const { scrollTop: top } = e.currentTarget;

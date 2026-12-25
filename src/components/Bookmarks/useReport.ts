@@ -82,9 +82,8 @@ export function useReport() {
     (b: Bookmark) =>
       [
         entryState(b.disk ?? {}, tDisk),
-        b.changed
-          ? t('changedContent')
-          : b.hashes?.imported && t('importedHash'),
+        b.changed && t('changedContent'),
+        b.hashes?.imported && t(b.changed ? 'fileHash' : 'importedHash'),
       ]
         .filter(Boolean)
         .join(', '),

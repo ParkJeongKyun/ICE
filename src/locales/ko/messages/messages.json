@@ -81,7 +81,11 @@
   },
   "COPY_SUCCESS": {
     "title": "복사 완료",
-    "message": "클립보드에 복사되었습니다.\n(최대 256KB)"
+    "message": "클립보드에 복사되었습니다."
+  },
+  "COPY_CUT": {
+    "title": "앞부분만 복사됨",
+    "message": "한 번에 256KB까지 복사할 수 있어, 고른 범위의 앞 256KB만 복사했습니다."
   },
   "COPY_ERROR": {
     "title": "복사 실패",

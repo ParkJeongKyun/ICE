@@ -1002,7 +1002,7 @@ export const usePartitionName = () => {
                 p.encrypted
                   ? 'encryptedVolume'
                   : // 읽을 수 있는 종류인데 읽지 못함
-                    p.kind === 'exFAT'
+                    ['exFAT', 'NTFS', 'FAT'].includes(p.kind)
                     ? 'damagedFs'
                     : 'unknownFs'
               )} (${p.kind})`

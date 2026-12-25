@@ -364,6 +364,58 @@ describe('읽기 문제', () => {
     expect(read(gone.path)).toBe(content); // 다른 자리의 내용을 섞지 않음
   });
 
+  it('exFAT: 조각난 폴더의 경계에 걸친 파일도 실제로 쓴 크기를 제자리에서 읽음', () => {
+    const image = emptyExfat();
+    const used = (c: number, next: number) => {
+      image[at(2) + ((c - 2) >> 3)] |= 1 << ((c - 2) & 7);
+      image.writeUInt32LE(next, 512 + 4 * c);
+    };
+    const END = 0xffffffff;
+    // 폴더: 10번 다음은 바로 뒤의 11번이 아니라 14번
+    used(10, 14);
+    used(14, END);
+    [11, 20, 21, 22, 23, 24].forEach((c) => used(c, END));
+    image.set(entry('dir', 10, 1024, { dir: true, pieces: true }), at(3) + 96);
+    image.fill(0x41, at(20), at(25));
+    const files = Buffer.concat(
+      [20, 21, 22, 23, 24, 25].map((c) => entry(`f${c}`, c, 512))
+    ); // 항목 셋씩이라 여섯째 파일의 첫 항목이 10번의 마지막
+    image.set(files.subarray(0, 512), at(10));
+    image.set(files.subarray(512), at(14));
+    used(25, END);
+    image.fill(0x41, at(25), at(26));
+
+    const { session } = disks.open([source('x.img', image)]);
+    const { entries, partial } = disks.list(session, 0, '/dir');
+    expect(partial).toBe(false);
+    expect(entries.map((e) => e.name)).toContain('f25');
+    for (const { path } of entries)
+      expect(
+        disks.read(session, 0, path, 0, 512).every((v) => v === 0x41)
+      ).toBe(true);
+  });
+
+  it('FAT 계열: 같은 폴더의 지워진 두 파일이 한 자리를 썼으면 내용 불확실, 이름만 바꾼 것은 아님', () => {
+    const image = emptyExfat();
+    image.set(
+      Buffer.concat([
+        entry('a', 20, 512, { gone: true }),
+        entry('b', 20, 300, { gone: true }),
+        entry('old', 30, 512, { gone: true }),
+        entry('new', 30, 512, { gone: true }),
+      ]),
+      at(3) + 96
+    );
+    const { session } = disks.open([source('x.img', image)]);
+    const { entries } = disks.list(session, 0, '/');
+    expect(entries.map((e) => [e.name, e.doubt])).toEqual([
+      ['a', 'shared'],
+      ['b', 'shared'],
+      ['old', undefined],
+      ['new', undefined],
+    ]);
+  });
+
   it('지워진 폴더 찾기를 다시 하다가 그만두거나 뽑아도 앞서 찾은 것은 남음', () => {
     const usb = pluggable(
       'a.img',
@@ -407,6 +459,26 @@ describe('자리', () => {
         [12, 13, 'c2', 3],
       ])
     ).toEqual(new Set(['a', 'b']));
+    // 모든 쌍을 비교한 것과 같음 (한 주인의 조각이 여럿이어도)
+    let seed = 1;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let round = 0; round < 300; round++) {
+      const spans = Array.from({ length: 8 }, (_, i) => {
+        const from = random(30);
+        return [from, from + 1 + random(9), `${i}`, random(3)] as [
+          number,
+          number,
+          string,
+          number,
+        ];
+      });
+      const owners = new Set<number>();
+      for (const a of spans)
+        for (const b of spans)
+          if (a[3] !== b[3] && a[0] < b[1] && b[0] < a[1]) owners.add(a[3]);
+      const found = overlapping([...spans]);
+      expect(new Set([...found].map((key) => spans[+key][3]))).toEqual(owners);
+    }
   });
 });
 

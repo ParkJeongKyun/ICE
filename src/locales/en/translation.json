@@ -261,7 +261,8 @@
     "analysisLoading": "Skipped while the engine was loading"
   },
   "exifThumbnail": {
-    "title": "Thumbnail"
+    "title": "Thumbnail",
+    "made": "The file has no embedded thumbnail; this preview was made by ICE"
   },
   "map": {
     "title": "Map",
@@ -676,6 +677,7 @@
     "type": "Type",
     "noHash": "Not calculated",
     "importedHash": "hashes loaded from file (not rechecked)",
+    "fileHash": "hashes are the ones in the loaded file",
     "changedContent": "content differs from when it was bookmarked",
     "hashAgain": "Recheck hashes",
     "range": "Selected Range",

@@ -212,7 +212,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     colorsRef,
     getByte,
     canvasSizeRef,
-    isInitialLoadingRef,
     hasValidDataRef,
     selectionPreviewRef,
     layoutConfig,
@@ -257,7 +256,16 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
 
       const clampedRow = Math.max(0, Math.min(newFirstRow, maxFirstRow));
       firstRowRef.current = clampedRow;
-      setScrollPositions((prev) => ({ ...prev, [activeKey]: clampedRow }));
+      // 줄 번호로 기억하므로 다른 탭의 것도 같은 바이트로
+      setScrollPositions((prev) => ({
+        ...Object.fromEntries(
+          Object.entries(prev).map(([key, row]) => [
+            key,
+            Math.floor((row * oldBytesPerRow) / bytesPerRow),
+          ])
+        ),
+        [activeKey]: clampedRow,
+      }));
 
       prevBytesPerRowRef.current = bytesPerRow;
       handleDragRepaint();

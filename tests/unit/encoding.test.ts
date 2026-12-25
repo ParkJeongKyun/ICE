@@ -35,6 +35,11 @@ describe('byteToChar', () => {
     expect(byteToChar(0x40, 'ebcdic')).toBe(' ');
     expect(byteToChar(0x4b, 'ebcdic')).toBe('.');
     expect(byteToChar(0x7d, 'ebcdic')).toBe("'");
+    expect(
+      [0x4a, 0x5f, 0x6a, 0xba, 0xc0, 0xe0]
+        .map((b) => byteToChar(b, 'ebcdic'))
+        .join('')
+    ).toBe('¢¬¦[{\\');
     // ASCII 'A'(0x41)는 EBCDIC에서 글자가 아님
     expect(byteToChar(0x41, 'ebcdic')).toBe('.');
   });

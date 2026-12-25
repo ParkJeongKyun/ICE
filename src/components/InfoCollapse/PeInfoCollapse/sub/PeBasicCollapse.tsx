@@ -15,7 +15,7 @@ import {
   SubHeader,
   ToneText,
 } from '../../InfoCollapse.styles';
-import PeInfoRow, { HIGH_ENTROPY_THRESHOLD } from '../PeInfoRow';
+import PeInfoRow, { HIGH_ENTROPY_THRESHOLD, isInFile } from '../PeInfoRow';
 import { formatOffset } from '@/utils/formatters';
 
 const PeBasicCollapse: React.FC = () => {
@@ -51,10 +51,17 @@ const PeBasicCollapse: React.FC = () => {
       <PeInfoRow field="imageBase">{basic.imageBase}</PeInfoRow>
       <PeInfoRow
         field="entryPoint"
-        onJump={() => onJumpToOffset(basic.entryPointOffset)}
+        onJump={
+          isInFile(basic.entryPointOffset)
+            ? () => onJumpToOffset(basic.entryPointOffset)
+            : undefined
+        }
       >
         {basic.entryPoint} (
-        {formatOffset(basic.entryPointOffset, config.ui.numberBase)})
+        {isInFile(basic.entryPointOffset)
+          ? formatOffset(basic.entryPointOffset, config.ui.numberBase)
+          : '-'}
+        )
       </PeInfoRow>
 
       {hashes && (

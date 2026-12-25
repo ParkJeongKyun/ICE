@@ -18,29 +18,6 @@ export function isImageMimeType(mimeType: string): boolean {
 }
 
 /**
- * Uint32 배열을 Uint8ClampedArray로 변환
- * TIFF 디코더 결과를 Canvas ImageData로 사용하기 위함
- */
-function assign32(
-  target: Uint8ClampedArray,
-  source: Uint32Array | Uint8Array
-): void {
-  if (source instanceof Uint32Array) {
-    // RGBA 패킹된 32-bit 값 → RGBA 8-bit 4개 값
-    for (let i = 0; i < source.length; i++) {
-      const val = source[i];
-      target[i * 4 + 0] = (val >> 0) & 0xff; // R
-      target[i * 4 + 1] = (val >> 8) & 0xff; // G
-      target[i * 4 + 2] = (val >> 16) & 0xff; // B
-      target[i * 4 + 3] = (val >> 24) & 0xff; // A
-    }
-  } else {
-    // 이미 8-bit 배열인 경우 그대로 복사
-    target.set(source);
-  }
-}
-
-/**
  * 썸네일 크기 계산 (비율 유지)
  */
 function calculateThumbnailSize(
@@ -152,7 +129,8 @@ async function generateTiffThumbnail(file: File): Promise<string | null> {
           firstImage.width,
           firstImage.height
         );
-        assign32(imageData.data, firstImage.data);
+        // 색의 배치(RGB, 회색, 팔레트, 16비트 등)를 풀어서
+        imageData.data.set(utif.toRGBA8(firstImage));
         ctx.putImageData(imageData, 0, 0);
 
         const { width, height } = calculateThumbnailSize(

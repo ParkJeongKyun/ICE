@@ -4,7 +4,7 @@
 # 준비물: curl, python3, git (emscripten은 처음 한 번 .build에 받음)
 set -euo pipefail
 cd "$(dirname "$0")"
-here=$PWD build=${ICE_ENGINE_BUILD:-$PWD/.build} out=$PWD/../../public/wasm
+here=$PWD cache=${ICE_ENGINE_BUILD:-$PWD/.build} out=$PWD/../../public/wasm
 name=${1:?출력 이름이 필요함}
 
 EMSDK=7.0.5
@@ -12,29 +12,36 @@ TSK=4.15.0 TSK_SHA=3a8c1e7d18a9b81f3e5e8aa78313974aceaafc6e051d636bc92cd7168286e
 WIM=1.14.5 WIM_SHA=84221a3abd5b91228f15f8e6065c335a336237b5738197b75bf419eea561a194
 EWF=20140817 EWF_SHA=6dbbefe68e913243dc000b9daaf59f293e33c2340024f7dfb144f1ad90b06544
 
+# 버전이나 설정(이 파일)이 바뀌면 새 폴더에서 처음부터 (앞의 것이 섞이지 않게)
+build=$cache/$(shasum build.sh | cut -c1-12)
+export obj=$build/obj
+mkdir -p "$obj"
+
 fetch() { # 주소 검사값 폴더
   [ -d "$build/$3" ] && return
-  curl -fsSL "$1" -o "$build/$3.tar.gz"
-  echo "$2  $build/$3.tar.gz" | shasum -a 256 -c - >/dev/null
-  tar xzf "$build/$3.tar.gz" -C "$build"
+  local file=$cache/$3.tar.gz
+  [ -f "$file" ] || curl -fsSL "$1" -o "$file"
+  echo "$2  $file" | shasum -a 256 -c - >/dev/null
+  mkdir -p "$build/unpack"
+  tar xzf "$file" -C "$build/unpack"
+  mv "$build/unpack/$3" "$build/$3"
 }
 fetch "https://github.com/sleuthkit/sleuthkit/releases/download/sleuthkit-$TSK/sleuthkit-$TSK.tar.gz" $TSK_SHA sleuthkit-$TSK
 fetch "https://github.com/libyal/libewf-legacy/releases/download/$EWF/libewf-$EWF.tar.gz" $EWF_SHA libewf-$EWF
 fetch "https://wimlib.net/downloads/wimlib-$WIM.tar.gz" $WIM_SHA wimlib-$WIM
-if [ ! -d "$build/emsdk" ]; then
-  git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git "$build/emsdk"
+emsdk=$cache/emsdk-$EMSDK
+if [ ! -f "$emsdk/ready" ]; then
+  rm -rf "$emsdk"
+  git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git "$emsdk"
+  "$emsdk/emsdk" install $EMSDK >/dev/null
+  "$emsdk/emsdk" activate $EMSDK >/dev/null
+  touch "$emsdk/ready"
 fi
-if ! grep -qs "$EMSDK" "$build/emsdk/upstream/emscripten/emscripten-version.txt"; then
-  "$build/emsdk/emsdk" install $EMSDK >/dev/null && "$build/emsdk/emsdk" activate $EMSDK >/dev/null
-fi
-source "$build/emsdk/emsdk_env.sh" >/dev/null 2>&1
+source "$emsdk/emsdk_env.sh" >/dev/null 2>&1
 
 tsk=$build/sleuthkit-$TSK ewf=$build/libewf-$EWF wim=$build/wimlib-$WIM jobs=${JOBS:-6}
 # 스레드를 쓰지 않음: SharedArrayBuffer는 GitHub Pages에서 쓸 수 없음
 common=(-O2 -DNDEBUG -DHAVE_CONFIG_H -sUSE_ZLIB=1 -Wno-everything)
-# 버전이나 설정이 바뀌면 처음부터 다시 (앞의 것이 섞이지 않게)
-export obj=$build/obj-$(echo "$EMSDK $TSK $WIM $EWF ${common[*]}" | shasum | cut -c1-12)
-mkdir -p "$obj"
 
 if [ ! -f "$ewf/libewf/.libs/libewf.a" ]; then
   (cd "$ewf" && emconfigure ./configure --disable-shared --enable-static --without-openssl --without-libuuid \

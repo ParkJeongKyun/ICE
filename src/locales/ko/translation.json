@@ -261,7 +261,8 @@
     "analysisLoading": "엔진 준비 중이라 건너뜀"
   },
   "exifThumbnail": {
-    "title": "썸네일"
+    "title": "썸네일",
+    "made": "파일에 든 썸네일이 없어 ICE가 만든 미리보기입니다"
   },
   "map": {
     "title": "지도",
@@ -676,6 +677,7 @@
     "type": "형식",
     "noHash": "계산하지 않음",
     "importedHash": "해시는 불러온 값 (다시 확인하지 않음)",
+    "fileHash": "해시는 불러온 파일에 적힌 값",
     "changedContent": "북마크할 때와 내용이 다름",
     "hashAgain": "해시 다시 확인",
     "range": "고른 범위",

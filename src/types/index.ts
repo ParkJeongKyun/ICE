@@ -27,6 +27,8 @@ export interface IfdInfo {
 // EXIF 정보
 export interface ExifInfo {
   thumbnail: string;
+  /** 파일에 든 썸네일이 아니라 ICE가 그림을 줄여 만든 것 */
+  thumbnailMade?: boolean;
   baseOffset: number;
   dataSize: number;
   endOffset: number;

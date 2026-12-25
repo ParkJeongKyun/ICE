@@ -17,6 +17,9 @@ export const HIGH_ENTROPY_THRESHOLD = 7.0;
 /** RVA 등 PE 내부 주소는 설정과 무관하게 16진수로 표시 */
 export const toHex = (value: number) => `0x${value.toString(16)}`;
 
+/** 파일 안 위치인지 (어느 섹션에도 없는 주소면 엔진이 이 값을 줌) */
+export const isInFile = (offset: number) => offset !== 0xffffffff;
+
 interface PeInfoRowProps {
   /** peInfo.json의 항목 키 (name은 라벨, description은 툴팁) */
   field: string;

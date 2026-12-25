@@ -204,3 +204,28 @@ describe('GUID', () => {
     );
   });
 });
+
+describe('OLE 날짜와 64비트 time_t', () => {
+  const ole = (days: number) => {
+    const b = new Uint8Array(8);
+    new DataView(b.buffer).setFloat64(0, days, true);
+    return bytesToOLETIME(b, true);
+  };
+  it('하루의 모든 초가 그대로 (1초 이르게 나오지 않음)', () => {
+    for (let s = 0; s < 86_400; s += 7) {
+      const at = new Date(Date.UTC(2023, 2, 15) + s * 1000).toISOString();
+      expect(ole(45000 + s / 86_400)).toBe(at.slice(0, 19).replace('T', ' '));
+    }
+  });
+  it('음수의 시각은 앞으로 세고, 나타낼 수 없는 값은 날짜로 보이지 않음', () => {
+    expect(ole(-1.25)).toBe('1899-12-29 06:00:00');
+    for (const days of [1e8, -1e8, NaN, Infinity]) expect(ole(days)).toBe('-');
+  });
+  it('1970년 전의 64비트 time_t', () => {
+    const b = new Uint8Array(8);
+    new DataView(b.buffer).setBigInt64(0, -86_400n, true);
+    expect(bytesToTimeT64(b, true, 'ISO', 'utc')).toContain(
+      '1969-12-31 00:00:00'
+    );
+  });
+});

@@ -246,6 +246,7 @@ export class WorkerManager {
           .then((generatedThumbnail) => {
             if (generatedThumbnail) {
               typedData.exifInfo.thumbnail = generatedThumbnail;
+              typedData.exifInfo.thumbnailMade = true;
             }
             this.resolveRequest(id, req, typedData, stats);
           })
