@@ -66,16 +66,12 @@ const PeSecurityTlsCollapse: React.FC = () => {
           <SubHeader>{t('certificates.name')}</SubHeader>
           {certificates.map((cert, i) => (
             <CertificateItem key={i}>
-              <PeInfoRow field="certSubject" compact>
-                {cert.subject}
-              </PeInfoRow>
-              <PeInfoRow field="certIssuer" compact>
-                {cert.issuer}
-              </PeInfoRow>
+              <PeInfoRow field="certSubject">{cert.subject}</PeInfoRow>
+              <PeInfoRow field="certIssuer">{cert.issuer}</PeInfoRow>
               <PeInfoRow field="certSerial" mono>
                 {cert.serial}
               </PeInfoRow>
-              <PeInfoRow field="certValidity" compact>
+              <PeInfoRow field="certValidity">
                 {cert.notBefore} ~ {cert.notAfter}
               </PeInfoRow>
             </CertificateItem>

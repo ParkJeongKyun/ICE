@@ -14,7 +14,7 @@ const OffsetJump: React.FC<{ offset: number }> = ({ offset }) => {
   if (!isInFile(offset)) return null;
   return (
     <JumpButton onClick={() => jump(offset)} aria-label={t('jumpToOffset')}>
-      <ChevronRightIcon width={12} height={12} />
+      <ChevronRightIcon />
     </JumpButton>
   );
 };

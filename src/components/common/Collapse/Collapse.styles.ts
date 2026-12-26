@@ -43,10 +43,15 @@ export const CollapseContent = styled.div<{
   text-overflow: ellipsis;
 `;
 
-/** 접는 줄 대신 쓰는 작은 제목 */
+/** 접는 줄 없이 내용만 (아래 선은 담은 칸이 그음: 여기서도 그으면 두 줄로 보임) */
+export const PlainContent = styled(CollapseContent)`
+  border-bottom: none;
+`;
+
+/** 접는 줄 대신 쓰는 작은 제목 (분석 안의 작은 제목 SubHeader와 같은 모양) */
 export const PlainTitle = styled.h3<{ $inset?: boolean }>`
-  margin: ${({ $inset }) => ($inset ? '0 10px 6px' : '0 0 6px')};
-  padding: 6px 0 4px;
+  margin: ${({ $inset }) => ($inset ? '0 10px 4px' : '0 0 4px')};
+  padding: 4px 5px;
   border-bottom: 1px dashed var(--main-line-color);
   font-size: 0.72rem;
   font-weight: 700;

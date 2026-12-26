@@ -29,7 +29,12 @@ test('실행 파일: 부분을 골라 보고, 위치를 누르면 헥스로, 헥
   await expect(pane).toContainText('PE32', { timeout: 60_000 });
   await expect(hex).toBeVisible();
   // 왼쪽 칸에는 탐색기와 파일 정보만
-  const left = page.getByText(peInfo.groups.sections, { exact: true });
+  // (왼쪽 정보 칸에 있으면 접는 줄이라 aria-expanded가 있음)
+  const left = page.getByRole('button', {
+    name: peInfo.groups.sections,
+    exact: true,
+    expanded: true,
+  });
   await expect(left).toHaveCount(0);
   // 없는 부분은 메뉴에도 없음
   await expect(button(page, f.imports)).toHaveCount(0);
@@ -65,7 +70,7 @@ test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스�
   // 좌표가 없는 사진에는 지도도 없음
   await expect(button(page, f.map)).toHaveCount(0);
   await button(page, f.structure).click();
-  await expect(pane).toContainText(ko.ifdInfo.title);
+  await expect(pane).toContainText(ko.ifdInfo.ifdTagCount);
   await expect(pane).not.toContainText(EXIF_MAKE);
 
   await openFile(page, FIXTURES.png);
@@ -136,7 +141,55 @@ test('좁은 화면에서는 분석이 정보 칸에', async ({ page }) => {
   await page.goto('/ko');
   await openFile(page, exe);
   await expect(
-    page.getByText(peInfo.groups.sections, { exact: true })
+    page.getByRole('button', {
+      name: peInfo.groups.sections,
+      exact: true,
+      expanded: true,
+    })
   ).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('region', { name: f.title })).toHaveCount(0);
+});
+
+test('분석과 헥스를 함께: 내용이 짧으면 바로 아래가 헥스이고 사이의 선은 하나, 길면 정한 높이까지', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, exe);
+  const pane = page.getByRole('region', { name: f.title });
+  await expect(pane).toContainText('PE32', { timeout: 60_000 });
+  const hex = page.getByTestId('hex-viewer');
+  /** 마지막 줄 아래의 빈 자리, 칸과 헥스 사이, 칸 안에서 아래에 그은 선의 수 */
+  const layout = async () => {
+    const top = (await hex.boundingBox())!.y;
+    return pane.evaluate((el, hexTop) => {
+      const box = el.getBoundingClientRect();
+      const rows = [...el.querySelectorAll('*')].filter(
+        (e) => !e.children.length && e.textContent
+      );
+      const last = Math.max(
+        ...rows.map((e) => e.getBoundingClientRect().bottom)
+      );
+      const lines = [el, ...el.querySelectorAll('*')].filter(
+        (e) =>
+          parseFloat(getComputedStyle(e).borderBottomWidth) > 0 &&
+          e.getBoundingClientRect().bottom > last
+      );
+      return {
+        blank: box.bottom - last,
+        gap: Math.round(hexTop - box.bottom),
+        lines: lines.length,
+        height: box.height,
+      };
+    }, top);
+  };
+  await button(page, f.signing).click();
+  const short = await layout();
+  expect(short.blank).toBeLessThan(20);
+  expect(short.gap).toBe(0);
+  expect(short.lines).toBe(1);
+  // 긴 내용은 칸 안에서 스크롤
+  await button(page, f.headers).click();
+  const long = await layout();
+  expect(long.gap).toBe(0);
+  expect(long.height).toBeLessThan(360);
 });

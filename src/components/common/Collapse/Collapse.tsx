@@ -4,6 +4,7 @@ import {
   CollapseContainer,
   CollapseContent,
   CollapseHeader,
+  PlainContent,
   PlainTitle,
   Title,
 } from './Collapse.styles';
@@ -64,12 +65,12 @@ const Collapse: React.FC<CollapseProps> = ({
 
   if (plain)
     return (
-      <CollapseContent $removePadding={removePadding}>
+      <PlainContent $removePadding={removePadding}>
         {plain === 'titled' && (
           <PlainTitle $inset={removePadding}>{title}</PlainTitle>
         )}
         {children}
-      </CollapseContent>
+      </PlainContent>
     );
 
   return (

@@ -7,11 +7,10 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import OffsetJump from '../OffsetJump';
 import Collapse from '@/components/common/Collapse/Collapse';
 import {
-  ImportGroupItem,
-  ImportLibraryName,
-  ImportList,
-  ImportNameList,
-  ImportNameTag,
+  CellBodyDiv,
+  CellHeaderDiv,
+  ContentDiv,
+  ImportNames,
   SectionTable,
   SubHeader,
 } from '../../InfoCollapse.styles';
@@ -33,19 +32,21 @@ const PeImportsExportsCollapse: React.FC = () => {
       {imports.length > 0 && (
         <>
           <SubHeader>{t('imports.name')}</SubHeader>
-          <ImportList>
-            {imports.map((lib, i) => (
-              <ImportGroupItem key={i}>
-                <ImportLibraryName>{lib.library}</ImportLibraryName>
-                <ImportNameList>
+          {imports.map((lib, i) => (
+            <ContentDiv key={i}>
+              <CellHeaderDiv style={{ alignItems: 'flex-start' }}>
+                {lib.library}
+              </CellHeaderDiv>
+              <CellBodyDiv>
+                <ImportNames>
                   {/* Go는 빈 slice를 null로 직렬화함 */}
                   {(lib.imports ?? []).map((imp, j) => (
-                    <ImportNameTag key={j}>{imp.name}</ImportNameTag>
+                    <span key={j}>{imp.name}</span>
                   ))}
-                </ImportNameList>
-              </ImportGroupItem>
-            ))}
-          </ImportList>
+                </ImportNames>
+              </CellBodyDiv>
+            </ContentDiv>
+          ))}
         </>
       )}
 

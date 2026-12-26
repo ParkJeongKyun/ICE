@@ -260,17 +260,18 @@
     "appropriateExtension": "Appropriate Extension",
     "appropriateExtensionMessage": "Extension based on signature/footer",
     "analysis": "Analysis",
+    "analysisMessage": "Pictures (EXIF, PNG text) and executables (EXE, DLL) are analyzed, judged by content rather than file name",
     "analysisDone": "Done",
     "analysisEmpty": "Nothing found",
-    "analysisFailed": "Could not be parsed (may be damaged)",
-    "analysisUnsupported": "None (content is not a picture, EXE or DLL)",
+    "analysisFailed": "Could not be read: damaged or malformed",
+    "analysisUnsupported": "Unsupported format",
     "analysisLoading": "Skipped while the engine was loading",
     "analysisTooLarge": "Not analyzed: larger than 256 MB",
     "nameTimes": "$FILE_NAME times"
   },
   "exifThumbnail": {
     "title": "Thumbnail",
-    "made": "The file has no embedded thumbnail; this preview was made by ICE"
+    "made": "The file has no thumbnail data; this preview was made by ICE"
   },
   "map": {
     "title": "Map",

@@ -88,10 +88,6 @@
     "name": "Optional Header",
     "description": "The header specifying detailed settings required by the operating system loader to map the executable into memory."
   },
-  "dataDirectories": {
-    "name": "Data Directories",
-    "description": "An array defining the location (RVA) and size of key data structures like imports, exports, resources, and certificates."
-  },
   "sections": {
     "name": "Sections",
     "description": "Logical subdivisions of the PE file containing actual code, data, resources, etc."

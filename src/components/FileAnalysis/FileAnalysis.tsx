@@ -33,10 +33,15 @@ const PARTS: Record<PartId, React.ReactNode> = {
   tags: <ExifTagsCollapse />,
   map: <MapCollapse />,
   structure: (
-    <PlainCollapse titled>
-      <ExifInfoCollapse />
-      <IfdInfoCollapse />
-    </PlainCollapse>
+    <>
+      <PlainCollapse titled>
+        <ExifInfoCollapse />
+      </PlainCollapse>
+      {/* 묶음마다 IFD 이름이 제목이라 큰 제목은 없이 */}
+      <PlainCollapse>
+        <IfdInfoCollapse />
+      </PlainCollapse>
+    </>
   ),
   text: (
     <PlainCollapse titled>
@@ -70,7 +75,15 @@ const FileAnalysis: React.FC = () => {
       <Body
         key={part}
         ref={body}
-        style={together ? { height } : { flex: '1 1 0' }}
+        $fill={part === 'map'}
+        // 헥스와 함께면 내용이 짧을 때 그만큼만 (남는 자리는 헥스가 씀), 지도는 정한 높이를 가득
+        style={
+          !together
+            ? { flex: '1 1 0' }
+            : part === 'map'
+              ? { height }
+              : { maxHeight: height }
+        }
       >
         <PlainCollapse>{PARTS[part]}</PlainCollapse>
       </Body>

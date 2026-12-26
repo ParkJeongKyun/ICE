@@ -2,11 +2,11 @@
   "title": "PE 정보",
   "groups": {
     "basic": "PE 정보",
-    "headers": "Headers",
-    "directories": "Directories",
-    "sections": "Sections",
-    "importsExports": "Imports & Exports",
-    "certificatesTls": "Certificates & TLS"
+    "headers": "헤더",
+    "directories": "디렉터리",
+    "sections": "섹션",
+    "importsExports": "임포트·익스포트",
+    "certificatesTls": "보안·서명"
   },
   "basic": {
     "name": "기본 정보",
@@ -87,10 +87,6 @@
   "optionalHeader": {
     "name": "옵셔널 헤더",
     "description": "PE 파일이 운영체제에 의해 메모리에 로드될 때 필요한 상세 설정을 포함하는 핵심 헤더입니다."
-  },
-  "dataDirectories": {
-    "name": "데이터 디렉터리",
-    "description": "임포트/익스포트 테이블, 리소스, 인증서 등 주요 구조체들의 위치와 크기를 정의하는 배열입니다."
   },
   "sections": {
     "name": "섹션 목록",

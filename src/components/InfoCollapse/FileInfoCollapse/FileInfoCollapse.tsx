@@ -121,7 +121,11 @@ const FileInfoCollapse: React.FC = () => {
             {activeData?.analysis &&
               !(explorerImage && activeData.analysis === 'unsupported') && (
                 <ContentDiv>
-                  <CellHeaderDiv>{t('fileInfo.analysis')}</CellHeaderDiv>
+                  <CellHeaderDiv>
+                    <Tooltip text={t('fileInfo.analysisMessage')}>
+                      {t('fileInfo.analysis')}
+                    </Tooltip>
+                  </CellHeaderDiv>
                   <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
                 </ContentDiv>
               )}

@@ -8,10 +8,9 @@ import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
 import {
   AnomalyItem,
-  AnomalyList,
+  CellBodyDiv,
   CellHeaderDiv,
   ContentDiv,
-  PeValueDiv,
   SubHeader,
   ToneText,
 } from '../../InfoCollapse.styles';
@@ -83,7 +82,7 @@ const PeBasicCollapse: React.FC = () => {
           {Object.entries(versionInfo).map(([key, value]) => (
             <ContentDiv key={key}>
               <CellHeaderDiv>{key}</CellHeaderDiv>
-              <PeValueDiv $compact>{value}</PeValueDiv>
+              <CellBodyDiv>{value}</CellBodyDiv>
             </ContentDiv>
           ))}
         </>
@@ -92,11 +91,9 @@ const PeBasicCollapse: React.FC = () => {
       {anomalies && anomalies.length > 0 && (
         <>
           <SubHeader>{t('anomalies.name')}</SubHeader>
-          <AnomalyList>
-            {anomalies.map((anomaly, i) => (
-              <AnomalyItem key={i}>⚠️ {anomaly}</AnomalyItem>
-            ))}
-          </AnomalyList>
+          {anomalies.map((anomaly, i) => (
+            <AnomalyItem key={i}>{anomaly}</AnomalyItem>
+          ))}
         </>
       )}
     </Collapse>

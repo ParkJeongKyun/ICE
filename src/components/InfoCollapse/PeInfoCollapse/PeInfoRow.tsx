@@ -23,8 +23,7 @@ interface PeInfoRowProps {
   children: React.ReactNode;
   /** 지정하면 헥스 뷰어 이동 버튼 표시 */
   onJump?: () => void;
-  /** 해시, 경로 등 긴 값은 작은 글씨로 표시 */
-  compact?: boolean;
+  /** 해시, 경로 등은 글자 폭이 같은 글꼴로 */
   mono?: boolean;
 }
 
@@ -35,7 +34,6 @@ const PeInfoRow: React.FC<PeInfoRowProps> = ({
   field,
   children,
   onJump,
-  compact,
   mono,
 }) => {
   const t = useTranslations('peInfo');
@@ -46,13 +44,11 @@ const PeInfoRow: React.FC<PeInfoRowProps> = ({
         <Tooltip text={t(`${field}.description`)}>{t(`${field}.name`)}</Tooltip>
         {onJump && (
           <JumpButton onClick={onJump} aria-label={t('jumpToOffset')}>
-            <ChevronRightIcon width={12} height={12} />
+            <ChevronRightIcon />
           </JumpButton>
         )}
       </CellHeaderDiv>
-      <PeValueDiv $compact={compact} $mono={mono}>
-        {children}
-      </PeValueDiv>
+      <PeValueDiv $mono={mono}>{children}</PeValueDiv>
     </ContentDiv>
   );
 };

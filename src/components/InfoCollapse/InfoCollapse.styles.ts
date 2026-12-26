@@ -149,24 +149,56 @@ export const ScrollableDataDiv = styled.div`
   }
 `;
 
+/** 표도 이름·값 줄(ContentDiv)과 같은 글자 크기와 줄 높이로 */
 export const SectionTable = styled.table`
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
-  margin-top: 8px;
+  font-size: 0.75rem;
+  line-height: 1.3;
 
-  th {
+  th,
+  td {
+    padding: 2px 5px;
     text-align: left;
-    padding: 4px;
-    border-bottom: 1px solid var(--main-line-color);
+    /* 숫자는 중간에서 끊지 않고, 긴 이름만 끊음 */
+    overflow-wrap: break-word;
+  }
+  td:first-child {
+    /* 섹션 이름(8자까지)은 한 줄에 */
+    min-width: 4.6em;
+    overflow-wrap: anywhere;
+  }
+  th {
+    padding: 4px 5px;
+    border-bottom: 1px dashed var(--main-line-color);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--main-color-reverse);
+  }
+  td {
+    color: var(--ice-main-color);
+  }
+  /* 첫 칸은 이름 */
+  td:first-child {
+    font-weight: 500;
     color: var(--main-color);
-    opacity: 0.8;
+  }
+  /* 위치로 가는 단추 */
+  td:last-child:has(button) {
+    width: 24px;
+  }
+  tbody tr:hover {
+    background-color: var(--main-hover-color);
   }
 
-  td {
-    padding: 4px;
-    border-bottom: 1px solid var(--main-hover-color);
-    color: var(--ice-main-color);
+  /* 휴대폰: 여러 칸이 한 줄에 들어가게 */
+  @media (max-width: 640px) {
+    font-size: 11px;
+
+    th,
+    td {
+      padding-inline: 4px;
+    }
   }
 `;
 
@@ -181,18 +213,15 @@ export const NameTimes = styled.details`
   }
 `;
 
+/** 묶음마다 붙는 작은 제목 */
 export const SubHeader = styled.div`
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--main-color-reverse);
-  padding: 4px 6px;
-  margin-top: 8px;
-  margin-bottom: 4px;
+  margin: 8px 0 4px;
+  padding: 4px 5px;
   border-bottom: 1px dashed var(--main-line-color);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  opacity: 0.8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: left;
+  color: var(--main-color-reverse);
 
   &:first-child {
     margin-top: 0;
@@ -201,11 +230,8 @@ export const SubHeader = styled.div`
 
 // === PE 정보 ===
 
-export const PeValueDiv = styled(CellBodyDiv)<{
-  $compact?: boolean;
-  $mono?: boolean;
-}>`
-  ${({ $compact, $mono }) => ($compact || $mono) && 'font-size: 11px;'}
+/** 해시, 일련번호, 경로는 글자 폭이 같은 글꼴로 */
+export const PeValueDiv = styled(CellBodyDiv)<{ $mono?: boolean }>`
   ${({ $mono }) => $mono && 'font-family: monospace;'}
 `;
 
@@ -223,63 +249,26 @@ export const ValueList = styled.div`
   gap: 2px;
 `;
 
-export const AnomalyList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
-
+/** 눈여겨볼 점 한 줄 */
 export const AnomalyItem = styled.div`
-  padding: 8px;
-  border-left: 4px solid var(--ice-main-color-error);
-  border-radius: 4px;
-  background: var(--main-hover-color);
-  font-size: 12px;
-  color: var(--main-color);
-`;
-
-export const ImportList = styled.div`
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 4px;
-  border: 1px solid var(--main-line-color);
-  border-radius: 4px;
-`;
-
-export const ImportGroupItem = styled.div`
-  margin-bottom: 8px;
-  padding: 6px;
-  border-radius: 4px;
-  background: var(--main-hover-color);
-`;
-
-export const ImportLibraryName = styled.div`
-  margin-bottom: 4px;
+  padding: 2px 5px;
+  font-size: 0.75rem;
+  line-height: 1.3;
   text-align: left;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ice-main-color);
+  color: var(--ice-main-color-warning);
 `;
 
-export const ImportNameList = styled.div`
+/** 라이브러리에서 가져다 쓰는 함수 이름들 (이름마다 칸을 띄워 이어 씀) */
+export const ImportNames = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  font-size: 10px;
-  color: var(--main-color);
-`;
-
-export const ImportNameTag = styled.span`
-  padding: 1px 4px;
-  border: 1px solid var(--main-line-color);
-  border-radius: 2px;
-  background: var(--main-bg-color);
+  gap: 1px 14px;
 `;
 
 export const CertificateItem = styled.div`
   &:not(:last-child) {
-    margin-bottom: 16px;
+    margin-bottom: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--main-line-color);
+    border-bottom: 1px dashed var(--main-line-color);
   }
 `;

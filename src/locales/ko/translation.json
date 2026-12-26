@@ -260,17 +260,18 @@
     "appropriateExtension": "적절한 확장자",
     "appropriateExtensionMessage": "시그니처/푸터 기반 확장자",
     "analysis": "분석",
+    "analysisMessage": "파일 이름이 아니라 내용을 보고 사진(EXIF, PNG 텍스트)과 실행 파일(EXE, DLL)을 분석합니다",
     "analysisDone": "완료",
     "analysisEmpty": "찾은 정보 없음",
-    "analysisFailed": "해석하지 못함 (손상되었을 수 있음)",
-    "analysisUnsupported": "안 함 (사진·EXE·DLL이 아닌 내용)",
-    "analysisLoading": "엔진 준비 중이라 건너뜀",
+    "analysisFailed": "손상되었거나 형식에 맞지 않아 읽지 못함",
+    "analysisUnsupported": "지원하지 않는 형식",
+    "analysisLoading": "분석 엔진을 불러오는 중이라 건너뜀",
     "analysisTooLarge": "256MB보다 커서 분석하지 않음",
     "nameTimes": "이름 속성($FILE_NAME)의 시각"
   },
   "exifThumbnail": {
     "title": "썸네일",
-    "made": "파일에 든 썸네일이 없어 ICE가 만든 미리보기입니다"
+    "made": "파일에 썸네일 정보가 없어 ICE가 만든 미리보기입니다"
   },
   "map": {
     "title": "지도",

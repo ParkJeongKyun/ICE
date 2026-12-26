@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import Collapse from '@/components/common/Collapse/Collapse';
-import { SectionTable, SubHeader } from '../../InfoCollapse.styles';
+import { SectionTable } from '../../InfoCollapse.styles';
 import { toHex } from '../PeInfoRow';
 import OffsetJump, { isInFile } from '../OffsetJump';
 import { formatOffset } from '@/utils/formatters';
@@ -20,7 +20,6 @@ const PeDirectoriesCollapse: React.FC = () => {
 
   return (
     <Collapse id="pe-directories" title={t('groups.directories')} open>
-      <SubHeader>{t('dataDirectories.name')}</SubHeader>
       <SectionTable>
         <thead>
           <tr>
