@@ -5,13 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import en from '../../src/locales/en/translation.json';
 import ko from '../../src/locales/ko/translation.json';
 import { buildPe } from '../fixtures/pe';
-import {
-  FIXTURES,
-  confirmRemove,
-  openFile,
-  presetConfig,
-  selectedOffset,
-} from './helpers';
+import { FIXTURES, confirmRemove, openFile, selectedOffset } from './helpers';
 
 const d = ko.diskExplorer;
 const v = ko.centerView;
@@ -36,7 +30,6 @@ function diskWithExe() {
 test('언어를 바꿔도 보던 분석과 나눈 모양 그대로 (열어 둔 이미지의 목록으로 바뀌지 않음)', async ({
   page,
 }) => {
-  await presetConfig(page, { engines: { pe: true } });
   await page.goto('/ko');
   await openFile(page, FIXTURES.disk);
   await expect(page.getByRole('grid', { name: d.fileList })).toBeVisible({
@@ -64,7 +57,6 @@ test('언어를 바꿔도 보던 분석과 나눈 모양 그대로 (열어 둔 �
 test('이미지를 탐색기에서 닫으면 이미지와 꺼내 둔 파일의 탭도 닫히고, 다른 파일은 남음', async ({
   page,
 }) => {
-  await presetConfig(page, { engines: { pe: true } });
   await page.goto('/ko');
   await openFile(page, diskWithExe());
   await node(page, 'DCIM').click({ timeout: 60_000 });
@@ -142,7 +134,6 @@ test('목록만 보다가 선택 창에서 위치를 정하면 헥스 뷰어가 
   const size = 1 << 20;
   // 큰 실행 파일: 분석만 보기가 있는 탭
   const pe = buildPe();
-  await presetConfig(page, { engines: { pe: true } });
   await page.goto('/ko');
   await openFile(page, {
     name: 'big.exe',

@@ -7,6 +7,9 @@ import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import { FIXTURES, openFile, presetConfig } from './helpers';
 
+const openMap = (page: Page) =>
+  page.getByRole('button', { name: ko.fileAnalysis.map, exact: true }).click();
+
 const ADDRESS = '테스트 주소, 중구, 서울특별시, 대한민국';
 
 /** 주소 요청은 가짜 주소로 답하고, 받은 요청 주소를 모아 둠 (지도 타일은 막음) */
@@ -48,6 +51,7 @@ test("'지도 보기'를 누르기 전에는 좌표를 보내지 않고, 누르�
   await presetConfig(page, { analysis: { locationTracking: true } });
   await page.goto('/ko');
   await openFile(page, FIXTURES.jpegGps);
+  await openMap(page);
 
   const show = page.getByRole('button', { name: ko.map.show });
   await expect(show).toBeVisible();
@@ -68,6 +72,7 @@ test('지도 자동으로 보기를 켜면 파일을 다시 열지 않아도 주
   const requests = await mockMapServices(page);
   await page.goto('/ko');
   await openFile(page, FIXTURES.jpegGps);
+  await openMap(page);
   await expect(page.getByRole('button', { name: ko.map.show })).toBeVisible();
   expect(requests).toHaveLength(0);
 
@@ -112,6 +117,7 @@ test('GPS 값이 비었으면 다른 장소를 보이지 않고 알 수 없다�
     mimeType: 'image/jpeg',
     buffer: photo,
   });
+  await openMap(page);
   await expect(page.getByText(ko.map.invalid)).toBeVisible();
   await expect(page.getByRole('button', { name: ko.map.show })).toHaveCount(0);
 
@@ -122,6 +128,7 @@ test('GPS 값이 비었으면 다른 장소를 보이지 않고 알 수 없다�
     mimeType: 'image/jpeg',
     buffer: noRef,
   });
+  await openMap(page);
   await expect(page.getByText(ko.map.noDirection)).toBeVisible();
   await expect(page.getByRole('button', { name: ko.map.show })).toBeVisible();
   expect(sent).toHaveLength(0);

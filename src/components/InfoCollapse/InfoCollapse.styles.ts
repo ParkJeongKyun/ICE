@@ -161,25 +161,15 @@ export const SectionTable = styled.table`
   }
 `;
 
-export const AnalyzerBadgeContainer = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: flex-start;
-  width: 100%;
-`;
-
-export const AnalyzerBadge = styled.span<{ $active?: boolean }>`
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background-color: ${({ $active }) =>
-    $active ? 'var(--ice-main-color)' : 'var(--main-line-color)'};
-  color: ${({ $active }) => ($active ? '#fff' : 'var(--main-color)')};
-  opacity: ${({ $active }) => ($active ? 1 : 0.5)};
-  cursor: help;
-  white-space: nowrap;
+/** 접어 둔 시각들 */
+export const NameTimes = styled.details`
+  summary {
+    padding: 3px 0;
+    text-align: left;
+    font-size: 0.72rem;
+    color: var(--main-color-reverse);
+    cursor: pointer;
+  }
 `;
 
 export const SubHeader = styled.div`

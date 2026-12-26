@@ -17,8 +17,9 @@ const ViewSwitch: React.FC<{
   view: CenterView;
   /** 위 칸에 보이는 것의 이름 */
   label: 'list' | 'analysis';
+  disabled: boolean;
   onChange: (view: CenterView) => void;
-}> = ({ view, label, onChange }) => {
+}> = ({ view, label, disabled, onChange }) => {
   const t = useTranslations('centerView');
   return (
     <Switch role="group" aria-label={t('title')}>
@@ -27,6 +28,7 @@ const ViewSwitch: React.FC<{
           key={v}
           type="button"
           aria-pressed={v === view}
+          disabled={disabled}
           title={t(v === 'list' ? `${label}Hint` : `${v}Hint`)}
           onClick={() => onChange(v)}
         >

@@ -52,7 +52,7 @@ beforeEach(() => {
   });
   const many = Array.from({ length: 1000 }, (_, i) => `string${1000 + i}\0`);
   state.tab = {
-    tabData: { a: open(many.join('')), b: open('user B', 'engineOff') },
+    tabData: { a: open(many.join('')), b: open('user B', 'tooLarge') },
     activeKey: 'b',
     tabOrder: ['a', 'b'],
   };
@@ -92,8 +92,10 @@ it('PE 정보가 없는 이유를 구별하고, 메타데이터에 분석 상태
   expect(await tools.ice_get_pe.execute({ tab: 'a' })).toMatch(
     /could not parse/
   );
-  expect(await tools.ice_get_pe.execute({ tab: 'b' })).toMatch(/turned off/);
+  expect(await tools.ice_get_pe.execute({ tab: 'b' })).toMatch(
+    /larger than 256 MB/
+  );
   expect(
     JSON.parse(await tools.ice_get_metadata.execute({ tab: 'b' }))
-  ).toMatchObject({ analysis: 'engineOff', exif: null });
+  ).toMatchObject({ analysis: 'tooLarge', exif: null });
 });

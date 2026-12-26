@@ -102,23 +102,6 @@ test.describe('검색', () => {
       page.getByRole('button', { name: ko.searcher.more })
     ).toHaveCount(0);
   });
-
-  test('검색 패널을 꺼도 오프셋 이동이 됨', async ({ page }) => {
-    await page.goto('/ko');
-    await page.getByRole('button', { name: ko.settings.title }).click();
-    await page
-      .getByRole('switch', { name: ko.settings.ui.panelVisibility.searcher })
-      .click();
-    await page.keyboard.press('Escape');
-    await openFile(page, FIXTURES.jpeg);
-    await expect(
-      page.getByRole('textbox', { name: ko.searcher.searchLabel })
-    ).toHaveCount(0);
-    const input = page.getByPlaceholder(ko.offsetNavigator.hexPlaceholder);
-    await input.fill('10');
-    await input.press('Enter');
-    await expect.poll(() => selectedOffset(page)).toBe(16);
-  });
 });
 
 test.describe('해시 계산', () => {

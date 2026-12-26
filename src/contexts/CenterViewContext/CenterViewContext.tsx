@@ -38,8 +38,10 @@ interface CenterViewValue {
   switchable: boolean;
   /** 위 칸에 보이는 것 (헥스만 보고 있으면 null): 늘 하나만 (files: 고른 폴더의 목록, search: 이미지 전체를 보는 창) */
   upper: 'files' | 'search' | 'analysis' | null;
-  /** 지금 파일의 분석 (upper가 analysis가 아니면 왼쪽 칸에 보임) */
+  /** 지금 파일의 분석 */
   analysis: FileAnalysisKind | null;
+  /** 화면이 좁아 분석을 아래 정보 칸에 보임 */
+  narrow: boolean;
   /** 디스크 목록 대신 지금 파일의 분석을 위 칸에 */
   showAnalysis: () => void;
 }
@@ -138,6 +140,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         (!!available || !!related?.info?.partitions.some((p) => p.fs)),
       upper: view === 'hex' ? null : available,
       analysis,
+      narrow,
       showAnalysis: () => {
         setOwn(activeKey);
         setPicked((p) => (p[kind] === 'hex' ? { ...p, [kind]: undefined } : p));
@@ -150,6 +153,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
       image,
       related,
       analysis,
+      narrow,
       activeData,
       activeKey,
       openFiles,

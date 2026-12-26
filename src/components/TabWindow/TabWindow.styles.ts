@@ -52,7 +52,11 @@ export const Switch = styled.div`
     font-size: 0.68rem;
     cursor: pointer;
   }
-  button:hover,
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  button:hover:enabled,
   button:focus-visible {
     outline: none;
     color: var(--ice-main-color);

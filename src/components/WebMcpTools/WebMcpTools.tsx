@@ -665,7 +665,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
       async execute(args) {
         const { data } = resolveTab(args.tab);
         if (!data.peData) {
-          // PE 엔진은 설정에서 켜야 동작 (기본값 꺼짐)
+          // 실행 파일이 아니거나, 분석하지 못했거나, 너무 커서 분석하지 않음
           throw new Error(
             isPeFile(
               data.fileInfo.mimeType ?? '',
@@ -675,7 +675,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
                 ? 'ICE analyzed this file but could not parse its PE structure; it may be damaged. Inspect the bytes with ice_read_hex.'
                 : data.analysis === 'loading'
                   ? 'The PE engine is still loading. Ask the user to open the file again shortly.'
-                  : 'PE analysis is turned off in ICE. Ask the user to enable the PE engine in ICE settings and open the file again.'
+                  : 'This executable is larger than 256 MB, so ICE does not analyze its PE structure. Inspect the bytes with ice_read_hex.'
               : 'This file is not a Windows executable, so there is no PE analysis.'
           );
         }

@@ -69,7 +69,7 @@
     },
     {
       "q": "Can it only analyze image files?",
-      "a": "No. The hex viewer, search, data inspector and hashes work on any file. Images, Windows executables and disk images get extra analysis. Executable (PE) analysis has to be turned on in Settings."
+      "a": "No. The hex viewer, search, data inspector and hashes work on any file. Images, Windows executables and disk images get extra analysis."
     },
     {
       "q": "Can it handle large files?",
@@ -257,15 +257,15 @@
     "mimeTypeMessage": "MIME type based on file content",
     "appropriateExtension": "Appropriate Extension",
     "appropriateExtensionMessage": "Extension based on signature/footer",
-    "analyzers": "Used Analysis Engines",
     "analysis": "Analysis",
     "analysisDone": "Done",
     "analysisEmpty": "Nothing found",
     "analysisFailed": "Could not be parsed (may be damaged)",
     "analysisUnsupported": "Not an analyzed type (images, EXE/DLL)",
-    "analysisOff": "Turned off in settings",
-    "analysisEngineOff": "Turned off in settings for this type",
-    "analysisLoading": "Skipped while the engine was loading"
+    "analysisLoading": "Skipped while the engine was loading",
+    "analysisTooLarge": "Not analyzed: larger than 256 MB",
+    "showAnalysis": "Show Analysis",
+    "nameTimes": "$FILE_NAME times"
   },
   "exifThumbnail": {
     "title": "Thumbnail",
@@ -306,18 +306,6 @@
     "jumpUnavailable": "Jump (unavailable)",
     "jumpToPointerTarget": "Jump to pointer target",
     "jumpToData": "Jump to data at: {target} ({bytes} bytes)"
-  },
-  "analyzers": {
-    "analyzerCore": "CORE",
-    "analyzerCoreDesc": "Basic file type and signature detection, searching",
-    "analyzerImage": "IMAGE",
-    "analyzerImageDesc": "Image metadata (EXIF) and chunk analysis",
-    "analyzerPe": "PE",
-    "analyzerPeDesc": "Windows executable header and section analysis",
-    "analyzerApk": "APK",
-    "analyzerApkDesc": "Android package and manifest analysis (Planned)",
-    "analyzerElf": "ELF",
-    "analyzerElfDesc": "Linux executable structure analysis (Planned)"
   },
   "textChunksViewer": {
     "ihdrInfo": "IHDR Info",
@@ -373,37 +361,13 @@
       "note": "Errors and warnings are always shown."
     },
     "analysis": {
-      "title": "Analysis",
-      "enable": "Enable Analysis",
-      "imageMetadata": "Image Metadata Analysis",
-      "textChunks": "Text Chunk Analysis",
+      "title": "Behavior",
       "mapAutoLoad": "Show maps automatically (sends coordinates to OpenStreetMap)",
       "diskExplorer": "Browse disk images as soon as they are opened",
       "saveNotes": "Keep notes and bookmarks in this browser (turning off deletes them)"
     },
-    "engines": {
-      "title": "Analysis Engines (WASM)",
-      "image": "Image Analysis (EXIF/PNG)",
-      "pe": "PE Analysis (EXE/DLL)",
-      "deleteCache": "Delete Cache & Re-download"
-    },
     "ui": {
       "title": "UI",
-      "panelVisibility": {
-        "title": "Panel(Left/Right Tabs)",
-        "infoPanel": "Info Panel",
-        "toolsPanel": "Tools Panel",
-        "fileInfo": "File Info",
-        "imageInfo": "Image Analysis Info",
-        "peInfo": "PE Info",
-        "analyzers": "Analysis Engines",
-        "searcher": "Searcher",
-        "hashCalculator": "Hash Calculator",
-        "dataConverter": "Data Converter",
-        "dataInspector": "Data Inspector",
-        "bookmarks": "Notes & Bookmarks",
-        "yara": "YARA Rules"
-      },
       "bytesPerLine": "Bytes Per Line",
       "numberBase": "Number Base for Offsets",
       "numberBaseOptions": {
@@ -818,6 +782,11 @@
     "directories": "Directories",
     "imports": "Imports",
     "signing": "Security",
-    "resize": "Resize analysis"
+    "resize": "Resize analysis",
+    "image": "Photo analysis",
+    "tags": "Exif Tags",
+    "map": "Map",
+    "structure": "Exif Structure",
+    "text": "Text Chunks"
   }
 }

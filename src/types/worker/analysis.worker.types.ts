@@ -64,15 +64,6 @@ export interface AnalysisWorkerRequest {
   offsets?: number[] | null;
   // 디스크 크기
   size?: number;
-  options?: {
-    enabled?: boolean;
-    image?: {
-      enabled: boolean;
-      exif: boolean;
-      textChunk: boolean;
-    };
-    pe?: boolean;
-  };
 }
 
 // ============================================================================

@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import { formattedExfat } from '../fixtures/exfat';
-import { FIXTURES, openFile, selectedOffset } from './helpers';
+import {
+  checkPhotoAnalysis,
+  FIXTURES,
+  openFile,
+  selectedOffset,
+} from './helpers';
 
 const t = ko.diskExplorer;
 const button = (page: Page, name: string) =>
@@ -55,7 +60,7 @@ test('포맷한 디스크: 지워진 폴더를 찾아 목록·찾기에 보이�
   await photo.dblclick();
   await expect(page.getByRole('tab', { name: /IMG_0001\.JPG/ })).toBeVisible();
   // 사진의 내용이 원래대로 분석됨
-  await expect(page.getByText('E2E-CAMERA').first()).toBeVisible();
+  await checkPhotoAnalysis(page);
 
   // 전체 찾기도 새로 읽음
   await button(page, t.search).click();
@@ -92,7 +97,7 @@ test('포맷한 exFAT: 원래 이름의 폴더와 사진을 찾아 표시 없이
   const photo = list(page).getByRole('row', { name: /바다\.jpg/ });
   await expect(photo).not.toContainText(t.assumed);
   await photo.dblclick();
-  await expect(page.getByText('E2E-CAMERA').first()).toBeVisible();
+  await checkPhotoAnalysis(page);
 });
 
 test('남은 폴더가 없으면 없다고 알림, 하위 폴더에는 단추가 없음', async ({

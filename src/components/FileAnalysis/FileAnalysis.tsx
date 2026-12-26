@@ -11,6 +11,11 @@ import {
 } from '@/components/DiskFileList/DiskFileList.styles';
 import DiskNav from '@/components/DiskNav/DiskNav';
 import { ViewBtn, ViewTabs } from '@/components/DiskSearch/DiskSearch.styles';
+import ExifInfoCollapse from '@/components/InfoCollapse/ImageInfoCollapse/sub/ExifInfoCollapse';
+import ExifTagsCollapse from '@/components/InfoCollapse/ImageInfoCollapse/sub/ExifTagsCollapse';
+import IfdInfoCollapse from '@/components/InfoCollapse/ImageInfoCollapse/sub/IfdInfoCollapse';
+import MapCollapse from '@/components/InfoCollapse/ImageInfoCollapse/sub/MapCollapse';
+import TextChunksCollapse from '@/components/InfoCollapse/ImageInfoCollapse/sub/TextChunksCollapse';
 import PeBasicCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeBasicCollapse';
 import PeDirectoriesCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeDirectoriesCollapse';
 import PeHeadersCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeHeadersCollapse';
@@ -21,21 +26,29 @@ import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useResizableHeight } from '@/hooks/useResizableHeight';
-import type { PeInfo } from '@/types';
+import type { PeInfo, TabData } from '@/types';
+import { isValidLocation } from '@/utils/getAddress';
 import { Body } from './FileAnalysis.styles';
 
-const PE_PARTS: {
-  id:
-    | 'summary'
-    | 'headers'
-    | 'sections'
-    | 'directories'
-    | 'imports'
-    | 'signing';
+type PartId =
+  | 'summary'
+  | 'headers'
+  | 'sections'
+  | 'directories'
+  | 'imports'
+  | 'signing'
+  | 'tags'
+  | 'map'
+  | 'structure'
+  | 'text';
+interface Part<T> {
+  id: PartId;
   part: React.ReactNode;
   /** 보여 줄 것이 있는지 */
-  has: (pe: PeInfo) => boolean;
-}[] = [
+  has: (data: T) => boolean;
+}
+
+const PE_PARTS: Part<PeInfo>[] = [
   { id: 'summary', part: <PeBasicCollapse />, has: () => true },
   { id: 'headers', part: <PeHeadersCollapse />, has: () => true },
   {
@@ -56,7 +69,39 @@ const PE_PARTS: {
   { id: 'signing', part: <PeSecurityTlsCollapse />, has: () => true },
 ];
 
-/** 가운데 위 칸에서 보는 지금 파일의 분석 (실행 파일) */
+type OpenFile = TabData[string];
+const IMAGE_PARTS: Part<OpenFile>[] = [
+  { id: 'tags', part: <ExifTagsCollapse />, has: (tab) => !!tab.exifInfo },
+  {
+    id: 'map',
+    part: <MapCollapse />,
+    // 좌표가 있거나, 있는데 읽지 못한 이유가 있을 때
+    has: ({ exifInfo }) =>
+      !!exifInfo?.location?.problem ||
+      isValidLocation(exifInfo?.location?.lat, exifInfo?.location?.lng),
+  },
+  {
+    id: 'structure',
+    part: (
+      <PlainCollapse titled>
+        <ExifInfoCollapse />
+        <IfdInfoCollapse />
+      </PlainCollapse>
+    ),
+    has: (tab) => !!tab.exifInfo,
+  },
+  {
+    id: 'text',
+    part: (
+      <PlainCollapse titled>
+        <TextChunksCollapse />
+      </PlainCollapse>
+    ),
+    has: (tab) => !!tab.textChunkData,
+  },
+];
+
+/** 가운데 위 칸에서 보는 지금 파일의 분석 (실행 파일, 사진) */
 const FileAnalysis: React.FC = () => {
   const t = useTranslations('fileAnalysis');
   const { activeData } = useTab();
@@ -68,16 +113,18 @@ const FileAnalysis: React.FC = () => {
     340
   );
   const body = useRef<HTMLDivElement>(null);
-  // 다른 실행 파일을 열어도 보던 부분으로 (여러 파일을 견줄 때)
-  const [part, setPart] = useState<(typeof PE_PARTS)[number]['id']>('summary');
+  // 같은 종류의 다른 파일을 열어도 보던 부분으로 (여러 파일을 견줄 때)
+  const [part, setPart] = useState<PartId>('summary');
   if (upper !== 'analysis' || !analysis) return null;
 
-  const pe = activeData?.peData;
-  const parts = pe ? PE_PARTS.filter((p) => p.has(pe)) : [];
+  const pe = activeData.peData;
+  const parts: Pick<Part<never>, 'id' | 'part'>[] = pe
+    ? PE_PARTS.filter((p) => p.has(pe))
+    : IMAGE_PARTS.filter((p) => p.has(activeData));
   const shown = parts.find((p) => p.id === part) ?? parts[0];
   // 꺼낸 이미지가 아직 탐색기에 있으면 그 이미지를 보는 다른 창으로도
   const source = images.find((i) => i.key === activeData?.diskSource?.imageKey);
-  const menu = analysis === 'pe' && (
+  const menu = (
     <ViewTabs>
       {parts.map(({ id }) => (
         <ViewBtn
@@ -102,8 +149,7 @@ const FileAnalysis: React.FC = () => {
           <DiskNav imageKey={source.key} view="own" />
         </ListHeader>
       )}
-      {menu &&
-        (source ? <PathRow>{menu}</PathRow> : <ListHeader>{menu}</ListHeader>)}
+      {source ? <PathRow>{menu}</PathRow> : <ListHeader>{menu}</ListHeader>}
       <Body ref={body} data-fill style={{ height }}>
         <PlainCollapse>{shown?.part}</PlainCollapse>
       </Body>

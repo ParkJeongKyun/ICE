@@ -61,6 +61,8 @@ type FileCategory = (typeof FILE_CATEGORY)[keyof typeof FILE_CATEGORY];
  * (PROCESS_ANALYSIS 최소 타임아웃 30초보다 충분히 짧아야 함)
  */
 const ENGINE_WAIT_MS = 15000;
+/** 실행 파일은 엔진이 통째로 메모리에 올리므로 이보다 크면 분석하지 않음 */
+const PE_LIMIT = 256 * 1024 * 1024;
 // 디스크 엔진은 탐색기를 처음 쓸 때 받으므로 느린 회선에서도 기다림 (DISK_OPEN 시간 제한 5분 안에서)
 const DISK_ENGINE_WAIT_MS = 270_000;
 /** 디스크 전체 해시를 계산할 때 엔진에서 한 번에 읽는 크기 */
@@ -514,20 +516,13 @@ class AnalysisWorker {
   /**
    * 이미지 파일 분석 로직
    */
-  private analyzeImage(
-    file: File,
-    mimeType: string,
-    extension: string,
-    options?: AnalysisWorkerRequest['options']
-  ) {
+  private analyzeImage(file: File, mimeType: string, extension: string) {
     let exifInfo = undefined;
     let textChunkData = undefined;
     let failed = false;
 
-    const imageOpts = options?.image;
-
     // EXIF와 textChunk는 독립적이므로 한쪽 실패가 다른 쪽 결과에 영향을 주지 않도록 분리
-    if (imageOpts?.exif !== false && this.wasmExifFunc) {
+    if (this.wasmExifFunc) {
       try {
         const wasmResult = this.wasmExifFunc(file, mimeType, extension);
         failed ||= !wasmResult?.success;
@@ -540,11 +535,7 @@ class AnalysisWorker {
       }
     }
 
-    if (
-      imageOpts?.textChunk !== false &&
-      this.wasmTextChunkFunc &&
-      mimeType.includes('image/png')
-    ) {
+    if (this.wasmTextChunkFunc && mimeType.includes('image/png')) {
       try {
         const pngResponse = this.wasmTextChunkFunc(file, mimeType, extension);
         failed ||= !pngResponse?.success;
@@ -587,11 +578,7 @@ class AnalysisWorker {
   /**
    * 파일 분석 (기본 타입 감지 + 선택적 플러그인 분석)
    */
-  async processAnalysis(
-    id: string,
-    file: File,
-    options?: AnalysisWorkerRequest['options']
-  ): Promise<void> {
+  async processAnalysis(id: string, file: File): Promise<void> {
     try {
       this.initProgress(file.size, id);
 
@@ -624,60 +611,44 @@ class AnalysisWorker {
       // 분석을 어떻게 했는지 (건너뛰었다면 그 이유, 화면 정보 패널에 보임)
       let analysis: AnalysisStatus = 'unsupported';
 
-      // 분석 기능 자체가 꺼져있으면 기본 정보만 반환
-      if (options?.enabled === false) {
-        analysis = 'off';
-      } else {
-        switch (category) {
-          case FILE_CATEGORY.IMAGE:
-            if (options?.image?.enabled === false) {
-              analysis = 'engineOff';
-              break;
-            }
-            if (!(await this.prepareEngine('image'))) {
-              engineNotReady = true;
-              analysis = 'loading';
-              break;
-            }
-            {
-              const { found, failed } = this.analyzeImage(
-                file,
-                mimeType,
-                extension,
-                options
-              );
-              analysisResult = { ...analysisResult, ...found };
-              engines.image = true;
-              analysis = failed ? 'failed' : 'done';
-            }
+      switch (category) {
+        case FILE_CATEGORY.IMAGE: {
+          if (!(await this.prepareEngine('image'))) {
+            engineNotReady = true;
+            analysis = 'loading';
             break;
-
-          case FILE_CATEGORY.PE:
-            if (options?.pe === false) {
-              analysis = 'engineOff';
-              break;
-            }
-            if (!(await this.prepareEngine('pe'))) {
-              engineNotReady = true;
-              analysis = 'loading';
-              break;
-            }
-            {
-              const { found, failed } = this.analyzePe(
-                file,
-                mimeType,
-                extension
-              );
-              analysisResult = { ...analysisResult, ...found };
-              engines.pe = true;
-              analysis = failed ? 'failed' : 'done';
-            }
-            break;
-
-          default:
-            // 기본 분석 외 추가 작업 없음
-            break;
+          }
+          const { found, failed } = this.analyzeImage(
+            file,
+            mimeType,
+            extension
+          );
+          analysisResult = { ...analysisResult, ...found };
+          engines.image = true;
+          analysis = failed ? 'failed' : 'done';
+          break;
         }
+
+        case FILE_CATEGORY.PE: {
+          if (file.size > PE_LIMIT) {
+            analysis = 'tooLarge';
+            break;
+          }
+          if (!(await this.prepareEngine('pe'))) {
+            engineNotReady = true;
+            analysis = 'loading';
+            break;
+          }
+          const { found, failed } = this.analyzePe(file, mimeType, extension);
+          analysisResult = { ...analysisResult, ...found };
+          engines.pe = true;
+          analysis = failed ? 'failed' : 'done';
+          break;
+        }
+
+        default:
+          // 기본 분석 외 추가 작업 없음
+          break;
       }
 
       const duration = performance.now() - perfStart;
@@ -1083,7 +1054,7 @@ class AnalysisWorker {
    * 메시지 핸들러
    */
   async handle(data: AnalysisWorkerRequest): Promise<void> {
-    const { type, id, file, patterns, from, engineType, path, options } = data;
+    const { type, id, file, patterns, from, engineType, path } = data;
 
     switch (type) {
       case 'LOAD_ENGINE':
@@ -1098,7 +1069,7 @@ class AnalysisWorker {
 
       case 'PROCESS_ANALYSIS':
         if (file) {
-          await this.processAnalysis(id, file, options);
+          await this.processAnalysis(id, file);
         }
         break;
 

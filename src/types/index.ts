@@ -198,16 +198,14 @@ export interface AnalysisEngines {
  * 파일을 열 때 분석을 어떻게 했는지
  * - done: 엔진이 분석함 (찾은 정보가 없을 수도 있음)
  * - unsupported: 분석하는 형식이 아님 (이미지, PE만 분석)
- * - off: 설정에서 분석 전체를 꺼 둠
- * - engineOff: 설정에서 이 형식의 엔진을 꺼 둠
+ * - tooLarge: 메모리에 통째로 올리기에 너무 큰 실행 파일
  * - loading: 엔진이 아직 로딩 중이라 건너뜀
  */
 export type AnalysisStatus =
   | 'failed' // 엔진이 해석하지 못함 (정보가 없는 것과 구별)
   | 'done'
   | 'unsupported'
-  | 'off'
-  | 'engineOff'
+  | 'tooLarge'
   | 'loading';
 
 /**

@@ -136,3 +136,19 @@ export async function confirmRemove(page: Page) {
   await dialog.getByRole('button', { name: '제거', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
+
+/** 디스크 이미지에서 연 사진: 왼쪽에 썸네일, '분석 보기'를 누르면 가운데에 태그, 다시 목록으로 */
+export async function checkPhotoAnalysis(page: Page) {
+  const show = page.getByRole('button', { name: ko.fileInfo.showAnalysis });
+  await expect(
+    page.getByText(ko.exifThumbnail.title, { exact: true })
+  ).toBeVisible();
+  await show.click();
+  await expect(
+    page.getByRole('region', { name: ko.fileAnalysis.image })
+  ).toContainText(EXIF_MAKE);
+  await page
+    .getByRole('button', { name: ko.diskExplorer.files, exact: true })
+    .click();
+  await expect(show).toBeVisible();
+}

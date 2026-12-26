@@ -60,7 +60,7 @@ export type TaskMap = {
     res: HashResult['data'];
   };
   PROCESS_ANALYSIS: {
-    req: { file: File; options?: AnalysisWorkerRequest['options'] };
+    req: { file: File };
     res: AnalysisResult['data'];
   };
   // 파일 전체에서 패턴 찾기 (from: 앞의 결과에 이어서)

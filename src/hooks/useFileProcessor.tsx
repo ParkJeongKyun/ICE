@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useRefs } from '@/contexts/RefContext/RefContext';
-import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import eventBus from '@/types/eventBus';
 import HexViewer from '@/components/HexViewer/HexViewer';
 import type { DiskSource, TabKey } from '@/types';
@@ -18,7 +17,6 @@ export const useFileProcessor = () => {
   const { setTabData, setActiveKey, getNewKey } = useTab();
   const { analysisManager } = useWorker();
   const { hexViewerRef } = useRefs();
-  const { config } = useConfig();
 
   const processFile = useCallback(
     // source: 디스크 이미지 탐색기에서 연 파일이면 그 출처
@@ -34,20 +32,9 @@ export const useFileProcessor = () => {
       try {
         const newActiveKey = getNewKey();
 
-        // 워커 매니저를 통한 파일 분석 요청 (타입 감지 포함 + 설정 전달)
-        const engineOptions = {
-          enabled: config.analysis.enabled,
-          image: {
-            enabled: config.engines.image.enabled,
-            exif: config.engines.image.exif,
-            textChunk: config.engines.image.textChunk,
-          },
-          pe: config.engines.pe,
-        };
-
+        // 분석 (형식 알아내기 포함)
         const result = await analysisManager.execute('PROCESS_ANALYSIS', {
           file,
-          options: engineOptions,
         });
 
         if (process.env.NODE_ENV === 'development') {
@@ -106,7 +93,7 @@ export const useFileProcessor = () => {
         return null;
       }
     },
-    [analysisManager, getNewKey, setTabData, setActiveKey, hexViewerRef, config]
+    [analysisManager, getNewKey, setTabData, setActiveKey, hexViewerRef]
   );
 
   return { processFile };

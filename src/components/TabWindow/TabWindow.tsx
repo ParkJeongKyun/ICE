@@ -335,9 +335,11 @@ const TabWindow: React.FC = () => {
             </svg>
           </MoreBtn>
         )}
-        {switchable && (
+        {/* 볼 것이 없어도 자리는 그대로 두고 끄기만 함 */}
+        {!isEmpty && (
           <ViewSwitch
             view={view}
+            disabled={!switchable}
             // 위 칸에 보일 것: 디스크 목록인지 파일의 분석인지
             label={upper === 'analysis' ? 'analysis' : 'list'}
             onChange={setView}

@@ -42,3 +42,14 @@ export const CollapseContent = styled.div<{
   overflow: hidden;
   text-overflow: ellipsis;
 `;
+
+/** 접는 줄 대신 쓰는 작은 제목 */
+export const PlainTitle = styled.h3<{ $inset?: boolean }>`
+  margin: ${({ $inset }) => ($inset ? '0 10px 6px' : '0 0 6px')};
+  padding: 6px 0 4px;
+  border-bottom: 1px dashed var(--main-line-color);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: left;
+  color: var(--main-color-reverse);
+`;

@@ -4,10 +4,7 @@ import React, { useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter, usePathname } from '@/locales/routing';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
-import {
-  useConfig,
-  type IceConfig,
-} from '@/contexts/ConfigContext/ConfigContext';
+import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { encodingOptions } from '@/components/HexViewer/hexViewerConstants';
 import USFlagIcon from '../common/Icons/USFlagIcon';
 import KRFlagIcon from '../common/Icons/KRFlagIcon';
@@ -16,7 +13,6 @@ import CoffeeIcon from '../common/Icons/CoffeeIcon';
 import IssueIcon from '../common/Icons/IssueIcon';
 import { CloseBtn } from '@/components/common/Modal/Modal.styles';
 import XIcon from '../common/Icons/XIcon';
-import TrashIcon from '../common/Icons/TrashIcon';
 import {
   LangFlagBtn,
   LangFlagRow,
@@ -40,15 +36,8 @@ import {
   StyledSelect,
   SettingsGrid,
   ResetButton,
-  DeleteCacheBtn,
-  EngineControls,
 } from './SettingsModal.styles';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
-import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
-import { deleteWasmCache } from '@/workers/utils/wasmLoader';
-import { WASM_MANIFEST, WasmType } from '@/constants/wasm';
-import { EngineType } from '@/types/worker/analysis.worker.types';
-import eventBus from '@/types/eventBus';
 import {
   useFloating,
   autoUpdate,
@@ -81,52 +70,6 @@ const ToggleSwitch: React.FC<{
   </ToggleTrack>
 );
 
-type Panels = IceConfig['ui']['panelVisibility'];
-
-/** 칸 하나를 켜고 끔, 켰으면 그 안의 묶음마다 */
-const PanelToggles = <P extends keyof Panels>({
-  panel,
-  parts,
-}: {
-  panel: P;
-  parts: Exclude<keyof Panels[P] & string, 'enabled'>[];
-}) => {
-  const t = useTranslations('settings.ui.panelVisibility');
-  const { config, updateConfig } = useConfig();
-  const shown = config.ui.panelVisibility[panel] as Record<string, boolean>;
-  const row = (key: string, name: string) => (
-    <SettingsRow key={key} style={key === 'enabled' ? {} : { opacity: 0.8 }}>
-      <SettingsLabel>{name}</SettingsLabel>
-      <ToggleSwitch
-        label={name}
-        checked={shown[key]}
-        onChange={() =>
-          updateConfig({
-            ui: { panelVisibility: { [panel]: { [key]: !shown[key] } } },
-          })
-        }
-      />
-    </SettingsRow>
-  );
-  return (
-    <div style={{ marginBottom: 8 }}>
-      {row('enabled', t(panel === 'info' ? 'infoPanel' : 'toolsPanel'))}
-      {shown.enabled && (
-        <div
-          style={{
-            marginLeft: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-          }}
-        >
-          {parts.map((key) => row(key, t(key as 'fileInfo')))}
-        </div>
-      )}
-    </div>
-  );
-};
-
 const SettingsModal: React.FC = () => {
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
@@ -139,19 +82,9 @@ const SettingsModal: React.FC = () => {
   const [isPending, startTransition] = useTransition();
   const { isHashProcessing, isAnalysisProcessing } = useProcess();
   const { config, updateConfig, resetConfig } = useConfig();
-  const { restartAnalysisWorker } = useWorker();
 
   const [open, setOpen] = useState(false);
   const isProcessing = isHashProcessing || isAnalysisProcessing;
-
-  const handleDeleteCache = async (engineKey: WasmType) => {
-    // 분석 중 재시작하면 진행 중인 요청이 취소되므로 막음
-    if (isProcessing) return;
-    const path = WASM_MANIFEST[engineKey];
-    await deleteWasmCache(path);
-    restartAnalysisWorker();
-    eventBus.emit('toast', { code: 'WASM_CACHE_DELETED' });
-  };
 
   const { refs, context } = useFloating({
     open,
@@ -186,71 +119,11 @@ const SettingsModal: React.FC = () => {
     });
   };
 
-  // updateConfig는 deepMerge하므로 바뀌는 값만 넘김
-  const handleToggleAnalysisMaster = () => {
-    const nextEnabled = !config.analysis.enabled;
-    const imageInfo = nextEnabled && config.engines.image.enabled;
-    const peInfo = nextEnabled && config.engines.pe;
-
-    updateConfig({
-      analysis: { enabled: nextEnabled },
-      ui: {
-        panelVisibility: {
-          info: {
-            imageInfo,
-            peInfo,
-            ...((imageInfo || peInfo) && { enabled: true }),
-          },
-        },
-      },
-    });
-  };
-
   const handleToggleMapAutoLoad = () => {
     updateConfig({
       analysis: { mapAutoLoad: !config.analysis.mapAutoLoad },
     });
   };
-
-  // 엔진을 켜면 해당 정보 패널도 함께 표시, 끄면 숨김
-  const handleToggleEngine = (key: EngineType) => {
-    const nextEnabled =
-      key === 'image' ? !config.engines.image.enabled : !config.engines.pe;
-    const panelKey = key === 'image' ? 'imageInfo' : 'peInfo';
-
-    updateConfig({
-      engines:
-        key === 'image'
-          ? { image: { enabled: nextEnabled } }
-          : { pe: nextEnabled },
-      ui: {
-        panelVisibility: {
-          info: {
-            [panelKey]: nextEnabled,
-            ...(nextEnabled && { enabled: true }),
-          },
-        },
-      },
-    });
-  };
-
-  const handleToggleImageOption = (key: 'exif' | 'textChunk') => {
-    updateConfig({
-      engines: { image: { [key]: !config.engines.image[key] } },
-    });
-  };
-
-  const renderDeleteCacheButton = (engineKey: WasmType) => (
-    <Tooltip text={t('engines.deleteCache')}>
-      <DeleteCacheBtn
-        onClick={() => handleDeleteCache(engineKey)}
-        disabled={isProcessing}
-        aria-label={t('engines.deleteCache')}
-      >
-        <TrashIcon width={13} height={13} />
-      </DeleteCacheBtn>
-    </Tooltip>
-  );
 
   const handleUIChange = (key: string, value: any) => {
     updateConfig({
@@ -364,122 +237,46 @@ const SettingsModal: React.FC = () => {
                       </SettingsRow>
                     </SettingsSection>
 
-                    {/* 분석엔진 설정 (WASM) */}
                     <SettingsSection>
                       <SettingsSectionLabel>
-                        {t('engines.title')}
+                        {t('analysis.title')}
                       </SettingsSectionLabel>
-
-                      {/* 분석 마스터 토글 */}
-                      <SettingsRow>
-                        <SettingsLabel>{t('analysis.enable')}</SettingsLabel>
-                        <EngineControls>
+                      {(
+                        [
+                          [
+                            t('analysis.mapAutoLoad'),
+                            config.analysis.mapAutoLoad,
+                            handleToggleMapAutoLoad,
+                          ],
+                          [
+                            t('analysis.diskExplorer'),
+                            config.analysis.diskExplorer,
+                            () =>
+                              updateConfig({
+                                analysis: {
+                                  diskExplorer: !config.analysis.diskExplorer,
+                                },
+                              }),
+                          ],
+                          [
+                            t('analysis.saveNotes'),
+                            config.notes.autoSave,
+                            () =>
+                              updateConfig({
+                                notes: { autoSave: !config.notes.autoSave },
+                              }),
+                          ],
+                        ] as const
+                      ).map(([label, checked, onChange]) => (
+                        <SettingsRow key={label}>
+                          <SettingsLabel>{label}</SettingsLabel>
                           <ToggleSwitch
-                            label={t('analysis.enable')}
-                            checked={config.analysis.enabled}
-                            onChange={handleToggleAnalysisMaster}
+                            label={label}
+                            checked={checked}
+                            onChange={onChange}
                           />
-                          {renderDeleteCacheButton('core')}
-                        </EngineControls>
-                      </SettingsRow>
-
-                      {config.analysis.enabled && (
-                        <>
-                          {/* Image Engine */}
-                          <SettingsRow style={{ marginTop: '8px' }}>
-                            <SettingsLabel>{t('engines.image')}</SettingsLabel>
-                            <EngineControls>
-                              <ToggleSwitch
-                                label={t('engines.image')}
-                                checked={config.engines.image.enabled}
-                                onChange={() => handleToggleEngine('image')}
-                              />
-                              {renderDeleteCacheButton('image')}
-                            </EngineControls>
-                          </SettingsRow>
-                          {config.engines.image.enabled && (
-                            <div style={{ marginLeft: '12px' }}>
-                              <SettingsRow style={{ opacity: 0.8 }}>
-                                <SettingsLabel>
-                                  {t('analysis.imageMetadata')}
-                                </SettingsLabel>
-                                <ToggleSwitch
-                                  label={t('analysis.imageMetadata')}
-                                  checked={config.engines.image.exif}
-                                  onChange={() =>
-                                    handleToggleImageOption('exif')
-                                  }
-                                />
-                              </SettingsRow>
-                              <SettingsRow style={{ opacity: 0.8 }}>
-                                <SettingsLabel>
-                                  {t('analysis.textChunks')}
-                                </SettingsLabel>
-                                <ToggleSwitch
-                                  label={t('analysis.textChunks')}
-                                  checked={config.engines.image.textChunk}
-                                  onChange={() =>
-                                    handleToggleImageOption('textChunk')
-                                  }
-                                />
-                              </SettingsRow>
-                              <SettingsRow style={{ opacity: 0.8 }}>
-                                <SettingsLabel>
-                                  {t('analysis.mapAutoLoad')}
-                                </SettingsLabel>
-                                <ToggleSwitch
-                                  label={t('analysis.mapAutoLoad')}
-                                  checked={config.analysis.mapAutoLoad}
-                                  onChange={handleToggleMapAutoLoad}
-                                />
-                              </SettingsRow>
-                            </div>
-                          )}
-
-                          {/* PE Engine */}
-                          <SettingsRow>
-                            <SettingsLabel>{t('engines.pe')}</SettingsLabel>
-                            <EngineControls>
-                              <ToggleSwitch
-                                label={t('engines.pe')}
-                                checked={config.engines.pe}
-                                onChange={() => handleToggleEngine('pe')}
-                              />
-                              {renderDeleteCacheButton('pe')}
-                            </EngineControls>
-                          </SettingsRow>
-                        </>
-                      )}
-
-                      {/* 디스크 이미지 탐색기 (분석과 따로 동작) */}
-                      <SettingsRow style={{ marginTop: '8px' }}>
-                        <SettingsLabel>
-                          {t('analysis.diskExplorer')}
-                        </SettingsLabel>
-                        <ToggleSwitch
-                          label={t('analysis.diskExplorer')}
-                          checked={config.analysis.diskExplorer}
-                          onChange={() =>
-                            updateConfig({
-                              analysis: {
-                                diskExplorer: !config.analysis.diskExplorer,
-                              },
-                            })
-                          }
-                        />
-                      </SettingsRow>
-                      <SettingsRow>
-                        <SettingsLabel>{t('analysis.saveNotes')}</SettingsLabel>
-                        <ToggleSwitch
-                          label={t('analysis.saveNotes')}
-                          checked={config.notes.autoSave}
-                          onChange={() =>
-                            updateConfig({
-                              notes: { autoSave: !config.notes.autoSave },
-                            })
-                          }
-                        />
-                      </SettingsRow>
+                        </SettingsRow>
+                      ))}
                     </SettingsSection>
                   </div>
 
@@ -590,28 +387,6 @@ const SettingsModal: React.FC = () => {
                           </StyledSelect>
                         </SelectWrapper>
                       </SettingsRow>
-                    </SettingsSection>
-
-                    {/* 패널 설정 */}
-                    <SettingsSection>
-                      <SettingsSectionLabel>
-                        {t('ui.panelVisibility.title')}
-                      </SettingsSectionLabel>
-                      <PanelToggles
-                        panel="info"
-                        parts={['fileInfo', 'imageInfo', 'peInfo']}
-                      />
-                      <PanelToggles
-                        panel="tools"
-                        parts={[
-                          'searcher',
-                          'hashCalculator',
-                          'dataConverter',
-                          'dataInspector',
-                          'yara',
-                          'bookmarks',
-                        ]}
-                      />
                     </SettingsSection>
                   </div>
                 </SettingsGrid>

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { buildPe } from '../fixtures/pe';
 import { expect, test } from '@playwright/test';
 import {
   EXIF_MAKE,
@@ -8,7 +9,6 @@ import {
   closeTriggersLeavePrompt,
   holdRequests,
   openFile,
-  presetConfig,
 } from './helpers';
 import ko from '../../src/locales/ko/translation.json';
 import messages from '../../src/locales/ko/messages/messages.json';
@@ -34,23 +34,21 @@ test.describe('파일 분석', () => {
     await expect(page.getByText(PNG_TEXT)).toBeVisible();
   });
 
-  test('이미지 엔진을 끄면 엔진을 받지 않고 EXIF도 분석하지 않음', async ({
-    page,
-  }) => {
-    await presetConfig(page, { engines: { image: { enabled: false } } });
-    const imageRequests: string[] = [];
+  test('실행 파일 엔진은 실행 파일을 처음 열 때만 받음', async ({ page }) => {
+    const requests: string[] = [];
     page.on('request', (req) => {
-      if (IMAGE_ENGINE.test(new URL(req.url()).pathname)) {
-        imageRequests.push(req.url());
-      }
+      if (/\/wasm\/ice_pe_/.test(req.url())) requests.push(req.url());
     });
-
     await page.goto('/ko');
     await openFile(page, FIXTURES.jpeg);
+    await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+    expect(requests).toEqual([]);
 
-    await expect(page.getByText('image/jpeg')).toBeVisible();
-    await expect(page.getByText(EXIF_MAKE)).toHaveCount(0);
-    expect(imageRequests).toEqual([]);
+    await openFile(page, { name: 'a.exe', mimeType: '', buffer: buildPe() });
+    await expect(
+      page.getByRole('region', { name: ko.fileAnalysis.pe })
+    ).toContainText('PE32', { timeout: 60_000 });
+    expect(requests).toHaveLength(1);
   });
 });
 

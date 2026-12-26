@@ -7,11 +7,11 @@ import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import Collapse from '@/components/common/Collapse/Collapse';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import {
-  AnalyzerBadge,
-  AnalyzerBadgeContainer,
   CellBodyDiv,
   CellHeaderDiv,
   ContentDiv,
+  InlineButton,
+  NameTimes,
   NoDataMessage,
   VerifyResult,
 } from '../InfoCollapse.styles';
@@ -25,6 +25,7 @@ import {
   mftNumber,
   contentHints,
 } from '@/utils/diskImage';
+import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import EwfVerify from './EwfVerify';
 
@@ -33,12 +34,12 @@ const FileInfoCollapse: React.FC = () => {
   const { config } = useConfig();
   const { activeData } = useTab();
   const fileInfo = activeData?.fileInfo;
-  const engines = activeData?.engines;
   const source = activeData?.diskSource;
   const recovery = source
     ? contentHints(source.entry, (key) => t(`diskExplorer.${key}`))
     : [];
   const { imageFor } = useDisk();
+  const { analysis, narrow, upper, showAnalysis } = useCenterView();
   const file = activeData?.file;
 
   // 이 탭이 탐색기에 추가한 이미지 파일 자체인지 (안에서 연 파일은 diskSource로 따로 보임)
@@ -61,18 +62,23 @@ const FileInfoCollapse: React.FC = () => {
     done: found ? 'analysisDone' : 'analysisEmpty',
     failed: 'analysisFailed',
     unsupported: 'analysisUnsupported',
-    off: 'analysisOff',
-    engineOff: 'analysisEngineOff',
+    tooLarge: 'analysisTooLarge',
     loading: 'analysisLoading',
   }[activeData?.analysis ?? 'done'];
 
-  const analyzers = [
-    { key: 'Core', active: !!engines?.core },
-    { key: 'Image', active: !!engines?.image },
-    { key: 'Pe', active: !!engines?.pe },
-    { key: 'Apk', active: false },
-    { key: 'Elf', active: false },
-  ];
+  // $FILE_NAME의 시각 4개는 자주 보지 않으므로 접어 둠
+  const times = source
+    ? entryTimes(source.entry).filter(({ key }) => key !== 'modified') // 위에 이미 있음
+    : [];
+  const nameTimes = times.filter(({ key }) => key.startsWith('name'));
+  const timeRow = ({ key, ms }: (typeof times)[number]) => (
+    <ContentDiv key={key}>
+      <CellHeaderDiv>{t(`diskExplorer.${key}`)}</CellHeaderDiv>
+      <CellBodyDiv>
+        {date(ms, key === 'accessed' ? accessedDate : entryDate)}
+      </CellBodyDiv>
+    </ContentDiv>
+  );
 
   return (
     <Collapse
@@ -113,31 +119,20 @@ const FileInfoCollapse: React.FC = () => {
               </CellHeaderDiv>
               <CellBodyDiv>{fileInfo.extension || '-'}</CellBodyDiv>
             </ContentDiv>
-            <ContentDiv>
-              <CellHeaderDiv>
-                <Tooltip text={t('fileInfo.analyzers')}>
-                  {t('fileInfo.analyzers')}
-                </Tooltip>
-              </CellHeaderDiv>
-              <CellBodyDiv>
-                <AnalyzerBadgeContainer>
-                  {analyzers.map((analyzer) => (
-                    <Tooltip
-                      key={analyzer.key}
-                      text={t(`analyzers.analyzer${analyzer.key}Desc`)}
-                    >
-                      <AnalyzerBadge $active={analyzer.active}>
-                        {t(`analyzers.analyzer${analyzer.key}`)}
-                      </AnalyzerBadge>
-                    </Tooltip>
-                  ))}
-                </AnalyzerBadgeContainer>
-              </CellBodyDiv>
-            </ContentDiv>
             {activeData?.analysis && (
               <ContentDiv>
                 <CellHeaderDiv>{t('fileInfo.analysis')}</CellHeaderDiv>
-                <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
+                <CellBodyDiv>
+                  {t(`fileInfo.${analysisKey}`)}
+                  {analysis && !narrow && upper !== 'analysis' && (
+                    <>
+                      {' '}
+                      <InlineButton onClick={showAnalysis}>
+                        {t('fileInfo.showAnalysis')}
+                      </InlineButton>
+                    </>
+                  )}
+                </CellBodyDiv>
               </ContentDiv>
             )}
             {source && (
@@ -169,20 +164,13 @@ const FileInfoCollapse: React.FC = () => {
                     </CellBodyDiv>
                   </ContentDiv>
                 )}
-                {/* 수정 시각은 위에 이미 있음 */}
-                {entryTimes(source.entry)
-                  .filter(({ key }) => key !== 'modified')
-                  .map(({ key, ms }) => (
-                    <ContentDiv key={key}>
-                      <CellHeaderDiv>{t(`diskExplorer.${key}`)}</CellHeaderDiv>
-                      <CellBodyDiv>
-                        {date(
-                          ms,
-                          key === 'accessed' ? accessedDate : entryDate
-                        )}
-                      </CellBodyDiv>
-                    </ContentDiv>
-                  ))}
+                {times.filter((x) => !nameTimes.includes(x)).map(timeRow)}
+                {nameTimes.length > 0 && (
+                  <NameTimes>
+                    <summary>{t('fileInfo.nameTimes')}</summary>
+                    {nameTimes.map(timeRow)}
+                  </NameTimes>
+                )}
                 {createdBeforeName(source.entry) && (
                   <ContentDiv>
                     <CellHeaderDiv>{t('diskExplorer.timeCheck')}</CellHeaderDiv>

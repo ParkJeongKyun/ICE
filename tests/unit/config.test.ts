@@ -8,17 +8,17 @@ import {
 describe('deepMerge', () => {
   it('중첩 객체는 합치고 바뀐 값만 덮어씀', () => {
     const merged = deepMerge(DEFAULT_CONFIG, {
-      ui: { panelVisibility: { tools: { searcher: false } } },
+      ui: { encoding: 'mac' },
     });
 
-    expect(merged.ui.panelVisibility.tools.searcher).toBe(false);
-    expect(merged.ui.panelVisibility.tools.hashCalculator).toBe(true);
+    expect(merged.ui.encoding).toBe('mac');
+    expect(merged.ui.numberBase).toBe(DEFAULT_CONFIG.ui.numberBase);
     expect(merged.ui.bytesPerLine).toBe(DEFAULT_CONFIG.ui.bytesPerLine);
   });
 
   it('원본(기본 설정)을 변경하지 않음', () => {
     const snapshot = structuredClone(DEFAULT_CONFIG);
-    deepMerge(DEFAULT_CONFIG, { engines: { image: { enabled: false } } });
+    deepMerge(DEFAULT_CONFIG, { analysis: { mapAutoLoad: true } });
     expect(DEFAULT_CONFIG).toEqual(snapshot);
   });
 });
@@ -27,7 +27,7 @@ describe('parseStoredConfig', () => {
   it('저장된 값이 없는 항목은 기본값으로 채움', () => {
     const config = parseStoredConfig(JSON.stringify({ theme: 'light' }));
     expect(config.theme).toBe('light');
-    expect(config.engines).toEqual(DEFAULT_CONFIG.engines);
+    expect(config.analysis).toEqual(DEFAULT_CONFIG.analysis);
   });
 
   it('잘못된 값은 기본값으로 되돌리고 기본 설정은 오염시키지 않음', () => {
@@ -36,8 +36,7 @@ describe('parseStoredConfig', () => {
       JSON.stringify({
         theme: 'neon',
         ui: { bytesPerLine: 7, numberBase: 'base64', dateFormat: 'JP' },
-        engines: { image: 'yes', pe: 'no' },
-        analysis: { enabled: 1 },
+        analysis: { mapAutoLoad: 1 },
       })
     );
 
@@ -45,30 +44,20 @@ describe('parseStoredConfig', () => {
     expect(config.ui.bytesPerLine).toBe(16);
     expect(config.ui.numberBase).toBe('hexadecimal');
     expect(config.ui.dateFormat).toBe('ISO');
-    expect(config.engines.image).toEqual(DEFAULT_CONFIG.engines.image);
-    expect(config.engines.pe).toBe(false);
-    expect(config.analysis.enabled).toBe(true);
+    expect(config.analysis.mapAutoLoad).toBe(false);
     expect(DEFAULT_CONFIG).toEqual(snapshot);
   });
 
-  describe('구버전 설정 이관 (analysis.imageMetadata → engines.image.enabled)', () => {
-    it('이미지 분석을 꺼둔 사용자는 업데이트 후에도 꺼진 상태 유지', () => {
-      const config = parseStoredConfig(
-        JSON.stringify({ analysis: { imageMetadata: false } })
-      );
-      expect(config.engines.image.enabled).toBe(false);
-      expect(config.engines.image.exif).toBe(true);
-    });
-
-    it('새 engines 설정이 이미 있으면 구버전 값은 무시', () => {
-      const config = parseStoredConfig(
-        JSON.stringify({
-          analysis: { imageMetadata: false },
-          engines: { image: { enabled: true } },
-        })
-      );
-      expect(config.engines.image.enabled).toBe(true);
-    });
+  it('없어진 설정(패널 숨기기, 엔진 끄기)이 저장돼 있어도 나머지는 그대로', () => {
+    const config = parseStoredConfig(
+      JSON.stringify({
+        analysis: { enabled: false, mapAutoLoad: true },
+        engines: { image: { enabled: false }, pe: false },
+        ui: { panelVisibility: { info: { enabled: false } }, encoding: 'oem' },
+      })
+    );
+    expect(config.analysis.mapAutoLoad).toBe(true);
+    expect(config.ui.encoding).toBe('oem');
   });
 
   it('예전 기본값(locationTracking: true)이 저장돼 있어도 지도는 자동으로 불러오지 않음', () => {

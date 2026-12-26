@@ -4,6 +4,7 @@ import {
   CollapseContainer,
   CollapseContent,
   CollapseHeader,
+  PlainTitle,
   Title,
 } from './Collapse.styles';
 import MinusIcon from '@/components/common/Icons/MinusIcon';
@@ -22,11 +23,16 @@ interface CollapseProps {
   id?: string;
 }
 
-const Plain = createContext(false);
-/** 이 안의 Collapse는 제목 줄 없이 내용만 (자리의 메뉴가 제목을 대신할 때) */
-export const PlainCollapse: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => <Plain.Provider value>{children}</Plain.Provider>;
+const Plain = createContext<'plain' | 'titled' | null>(null);
+/** 이 안의 Collapse는 접는 줄 없이 내용만 (자리의 메뉴가 제목을 대신할 때), titled: 한 자리에 여럿이라 작은 제목은 둠 */
+export const PlainCollapse: React.FC<{
+  titled?: boolean;
+  children: React.ReactNode;
+}> = ({ titled, children }) => (
+  <Plain.Provider value={titled ? 'titled' : 'plain'}>
+    {children}
+  </Plain.Provider>
+);
 
 const Collapse: React.FC<CollapseProps> = ({
   title,
@@ -59,6 +65,9 @@ const Collapse: React.FC<CollapseProps> = ({
   if (plain)
     return (
       <CollapseContent $removePadding={removePadding}>
+        {plain === 'titled' && (
+          <PlainTitle $inset={removePadding}>{title}</PlainTitle>
+        )}
         {children}
       </CollapseContent>
     );

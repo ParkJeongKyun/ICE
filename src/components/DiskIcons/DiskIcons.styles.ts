@@ -39,8 +39,8 @@ export const ResizeHandle = styled.div`
   position: relative;
   z-index: 1;
   flex-shrink: 0;
+  /* 선은 감싼 칸의 테두리 하나만 (여기서도 그으면 두 줄로 두꺼워 보임) */
   height: 1px;
-  background: var(--main-line-color);
   cursor: row-resize;
   touch-action: none;
 

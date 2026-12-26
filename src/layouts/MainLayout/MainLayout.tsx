@@ -82,9 +82,7 @@ const ToolsSider: React.FC<React.ComponentProps<typeof IceRightSider>> = ({
   ...props
 }) => {
   const { bookmarks } = useBookmarks();
-  const shown =
-    useConfig().config.ui.panelVisibility.tools.bookmarks &&
-    bookmarks.length > 0;
+  const shown = bookmarks.length > 0;
   return (
     <IceRightSider
       {...props}
@@ -108,9 +106,6 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
   // 휴대폰: 아래 패널 높이 (가운데 영역에서의 비율, 손잡이로 바꿈)
   const layoutRef = useRef<HTMLElement>(null);
   const mobilePanel = useMobilePanelShare();
-  const hasPanel =
-    config.ui.panelVisibility.info.enabled ||
-    config.ui.panelVisibility.tools.enabled;
 
   const {
     isDragging: isLeftSideDragging,
@@ -179,52 +174,42 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
           } as React.CSSProperties
         }
       >
-        {config.ui.panelVisibility.info.enabled && (
-          <>
-            <IceLeftSider
-              style={{ width: `${leftSidePosition}px` }}
-              $isCollapsed={leftSidePosition < MIN_SIDER_WIDTH}
-              $isEmpty={idle}
-              $mobileActive={
-                !config.ui.panelVisibility.tools.enabled || mobileTab === 'info'
-              }
-            >
-              <InfoPanel idle={idle} />
-            </IceLeftSider>
-            <Separator
-              {...leftSideSepProps}
-              $isResizing={isLeftSideDragging}
-              style={{ display: idle ? 'none' : 'block' }}
-            />
-          </>
-        )}
+        <>
+          <IceLeftSider
+            style={{ width: `${leftSidePosition}px` }}
+            $isCollapsed={leftSidePosition < MIN_SIDER_WIDTH}
+            $isEmpty={idle}
+            $mobileActive={mobileTab === 'info'}
+          >
+            <InfoPanel idle={idle} />
+          </IceLeftSider>
+          <Separator
+            {...leftSideSepProps}
+            $isResizing={isLeftSideDragging}
+            style={{ display: idle ? 'none' : 'block' }}
+          />
+        </>
 
         <IceContent>{idle ? <Home /> : <TabWindow />}</IceContent>
 
-        {config.ui.panelVisibility.tools.enabled && (
-          <>
-            <Separator
-              {...rightSideSepProps}
-              $reverse={true}
-              $isResizing={isRightSideDragging}
-              style={{ display: idle ? 'none' : 'block' }}
-            />
-            <ToolsSider
-              style={{ width: `${rightSidePosition}px` }}
-              $isCollapsed={rightSidePosition < MIN_SIDER_WIDTH}
-              $isEmpty={idle}
-              $mobileActive={
-                idle ||
-                !config.ui.panelVisibility.info.enabled ||
-                mobileTab === 'tools'
-              }
-            >
-              <ToolsPanel notesOnly={idle} />
-            </ToolsSider>
-          </>
-        )}
+        <>
+          <Separator
+            {...rightSideSepProps}
+            $reverse={true}
+            $isResizing={isRightSideDragging}
+            style={{ display: idle ? 'none' : 'block' }}
+          />
+          <ToolsSider
+            style={{ width: `${rightSidePosition}px` }}
+            $isCollapsed={rightSidePosition < MIN_SIDER_WIDTH}
+            $isEmpty={idle}
+            $mobileActive={idle || mobileTab === 'tools'}
+          >
+            <ToolsPanel notesOnly={idle} />
+          </ToolsSider>
+        </>
 
-        {!idle && hasPanel && (
+        {!idle && (
           <IceMobilePanelGrip
             role="separator"
             aria-orientation="horizontal"
@@ -238,24 +223,22 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
           />
         )}
 
-        {!idle &&
-          config.ui.panelVisibility.info.enabled &&
-          config.ui.panelVisibility.tools.enabled && (
-            <IceMobileTabBar>
-              <IceMobileTabButton
-                $active={mobileTab === 'info'}
-                onClick={() => setMobileTab('info')}
-              >
-                {t('mobile.tabs.info')}
-              </IceMobileTabButton>
-              <IceMobileTabButton
-                $active={mobileTab === 'tools'}
-                onClick={() => setMobileTab('tools')}
-              >
-                {t('mobile.tabs.tools')}
-              </IceMobileTabButton>
-            </IceMobileTabBar>
-          )}
+        {!idle && (
+          <IceMobileTabBar>
+            <IceMobileTabButton
+              $active={mobileTab === 'info'}
+              onClick={() => setMobileTab('info')}
+            >
+              {t('mobile.tabs.info')}
+            </IceMobileTabButton>
+            <IceMobileTabButton
+              $active={mobileTab === 'tools'}
+              onClick={() => setMobileTab('tools')}
+            >
+              {t('mobile.tabs.tools')}
+            </IceMobileTabButton>
+          </IceMobileTabBar>
+        )}
       </IceLayout>
 
       <IceFooter>
@@ -297,10 +280,7 @@ Layout.displayName = 'Layout';
 const MainLayout: React.FC = () => {
   const { isEmpty } = useTab();
   const { images, files } = useDisk();
-  // 정보 패널을 꺼 두었으면 탐색기도 없으므로 탭만 봄
-  const { enabled } = useConfig().config.ui.panelVisibility.info;
-  const listed = enabled && images.length + files.length > 0;
-  return <Layout idle={isEmpty && !listed} />;
+  return <Layout idle={isEmpty && images.length + files.length === 0} />;
 };
 
 export default MainLayout;

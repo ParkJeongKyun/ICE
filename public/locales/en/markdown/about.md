@@ -46,7 +46,6 @@ Restart Claude Code, then ask something like "Open www.ice-forensic.com, upload 
 
 - This is an experimental feature for Chrome 149 or later and may change or stop working.
 - Files the agent uploads must be inside the folder where you started Claude Code.
-- PE (executable) results require turning on the PE engine in settings.
 
 # Usage Example Screens
 

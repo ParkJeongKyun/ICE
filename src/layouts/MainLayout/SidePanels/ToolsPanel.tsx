@@ -7,7 +7,6 @@ import DataConverter from '@/components/DataConverter/DataConverter';
 import YaraPanel from '@/components/Yara/YaraPanel';
 import Bookmarks from '@/components/Bookmarks/Bookmarks';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
-import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import eventBus from '@/types/eventBus';
 import { ToolTab, ToolTabs } from './ToolsPanel.styles';
 
@@ -26,34 +25,16 @@ const ToolsPanel: React.FC<{
   notesOnly?: boolean;
 }> = ({ notesOnly }) => {
   const t = useTranslations('tools');
-  const { config } = useConfig();
-  const v = config.ui.panelVisibility.tools;
   const [picked, setPicked] = useState<Group>('find');
   const tabs = useRef<HTMLDivElement>(null);
 
   // 연 탭이 없어도 자리는 그대로 두고, 파일이 있어야 하는 단추만 도구마다 끔 (탭을 닫을 때마다 화면이 바뀌지 않게)
-  const groups: [Group, React.ReactNode[]][] = [
-    [
-      'find',
-      [
-        v.searcher && <Searcher />,
-        v.yara && <YaraPanel />,
-        v.dataInspector && <DataInspector />,
-      ],
-    ],
-    [
-      'convert',
-      [
-        v.hashCalculator && <HashCalculator />,
-        v.dataConverter && <DataConverter />,
-      ],
-    ],
-    ['notes', [v.bookmarks && <Bookmarks />]],
+  const groups: [Group, React.ComponentType[]][] = [
+    ['find', [Searcher, YaraPanel, DataInspector]],
+    ['convert', [HashCalculator, DataConverter]],
+    ['notes', [Bookmarks]],
   ];
-  // 설정에서 모두 끈 묶음은 탭도 없음
-  const shown = groups.filter(
-    ([g, tools]) => tools.some(Boolean) && (!notesOnly || g === 'notes')
-  );
+  const shown = groups.filter(([g]) => !notesOnly || g === 'notes');
   const active = shown.some(([g]) => g === picked) ? picked : shown[0]?.[0];
 
   // 헥스 뷰어의 Ctrl+F: 다른 탭을 보고 있었어도 검색 칸이 보이게
@@ -62,8 +43,6 @@ const ToolsPanel: React.FC<{
     eventBus.on('showSearch', show);
     return () => eventBus.off('showSearch', show);
   }, []);
-
-  if (!v.enabled) return null;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -108,8 +87,8 @@ const ToolsPanel: React.FC<{
           aria-labelledby={shown.length > 1 ? `tool-tab-${g}` : undefined}
           hidden={g !== active}
         >
-          {tools.map((tool, i) => (
-            <React.Fragment key={i}>{tool}</React.Fragment>
+          {tools.map((Tool, i) => (
+            <Tool key={i} />
           ))}
         </div>
       ))}

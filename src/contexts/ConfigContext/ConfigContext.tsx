@@ -19,7 +19,6 @@ export interface IceConfig {
     enabled: boolean;
   };
   analysis: {
-    enabled: boolean;
     // 위치 정보가 있는 사진을 열면 지도를 바로 불러옴 (좌표가 OpenStreetMap으로 전송됨)
     // 끄면 '지도 보기'를 누른 사진만 전송. 예전 locationTracking은 기본이 켜짐이라
     // 저장된 값이 사용자가 고른 것인지 알 수 없어 이어받지 않음
@@ -31,14 +30,6 @@ export interface IceConfig {
     // 메모와 북마크를 이 브라우저에 저장 (끄면 저장한 것도 지움)
     autoSave: boolean;
   };
-  engines: {
-    image: {
-      enabled: boolean;
-      exif: boolean;
-      textChunk: boolean;
-    };
-    pe: boolean;
-  };
   // UI/UX 설정
   ui: {
     bytesPerLine: number;
@@ -46,23 +37,6 @@ export interface IceConfig {
     encoding: EncodingType;
     dateFormat: DateFormat;
     timeZone: TimeZoneMode;
-    panelVisibility: {
-      info: {
-        enabled: boolean;
-        fileInfo: boolean;
-        imageInfo: boolean;
-        peInfo: boolean;
-      };
-      tools: {
-        enabled: boolean;
-        searcher: boolean;
-        hashCalculator: boolean;
-        dataConverter: boolean;
-        dataInspector: boolean;
-        yara: boolean;
-        bookmarks: boolean;
-      };
-    };
   };
 }
 
@@ -72,20 +46,11 @@ export const DEFAULT_CONFIG: IceConfig = {
     enabled: true,
   },
   analysis: {
-    enabled: true,
     mapAutoLoad: false,
     diskExplorer: true,
   },
   notes: {
     autoSave: true,
-  },
-  engines: {
-    image: {
-      enabled: true,
-      exif: true,
-      textChunk: true,
-    },
-    pe: false,
   },
   ui: {
     bytesPerLine: 16,
@@ -93,23 +58,6 @@ export const DEFAULT_CONFIG: IceConfig = {
     encoding: 'ansi',
     dateFormat: 'ISO',
     timeZone: 'local',
-    panelVisibility: {
-      info: {
-        enabled: true,
-        fileInfo: true,
-        imageInfo: true,
-        peInfo: true,
-      },
-      tools: {
-        enabled: true,
-        searcher: true,
-        hashCalculator: true,
-        dataConverter: true,
-        dataInspector: true,
-        yara: true,
-        bookmarks: true,
-      },
-    },
   },
 };
 
@@ -142,6 +90,8 @@ export function deepMerge<T extends object>(
 ): T {
   const result = { ...base };
   for (const key in override) {
+    // 없어진 설정이 저장돼 있으면 건너뜀
+    if (!(key in base)) continue;
     const val = override[key as keyof typeof override];
     if (val !== undefined && typeof val === 'object' && !Array.isArray(val)) {
       result[key as keyof T] = deepMerge(
@@ -191,33 +141,12 @@ function validateConfig(config: IceConfig): IceConfig {
     validated.ui.timeZone = DEFAULT_CONFIG.ui.timeZone;
   }
 
-  // panelVisibility 검증
-  const v = config.ui.panelVisibility;
-  if (
-    typeof v?.info?.enabled !== 'boolean' ||
-    typeof v?.info?.fileInfo !== 'boolean' ||
-    typeof v?.info?.imageInfo !== 'boolean' ||
-    typeof v?.info?.peInfo !== 'boolean' ||
-    typeof v?.tools?.enabled !== 'boolean' ||
-    typeof v?.tools?.searcher !== 'boolean' ||
-    typeof v?.tools?.hashCalculator !== 'boolean' ||
-    typeof v?.tools?.dataConverter !== 'boolean' ||
-    typeof v?.tools?.dataInspector !== 'boolean' ||
-    typeof v?.tools?.yara !== 'boolean' ||
-    typeof v?.tools?.bookmarks !== 'boolean'
-  ) {
-    validated.ui.panelVisibility = DEFAULT_CONFIG.ui.panelVisibility;
-  }
-
   // notifications.enabled 검증
   if (typeof config.notifications.enabled !== 'boolean') {
     validated.notifications.enabled = DEFAULT_CONFIG.notifications.enabled;
   }
 
   // analysis 검증
-  if (typeof config.analysis.enabled !== 'boolean') {
-    validated.analysis.enabled = DEFAULT_CONFIG.analysis.enabled;
-  }
   if (typeof config.analysis.mapAutoLoad !== 'boolean') {
     validated.analysis.mapAutoLoad = DEFAULT_CONFIG.analysis.mapAutoLoad;
   }
@@ -230,31 +159,6 @@ function validateConfig(config: IceConfig): IceConfig {
     validated.notes = { ...DEFAULT_CONFIG.notes };
   }
 
-  // engines 검증
-  if (!config.engines) {
-    validated.engines = { ...DEFAULT_CONFIG.engines };
-  } else {
-    // Image Engine validation
-    if (typeof config.engines.image !== 'object') {
-      validated.engines.image = { ...DEFAULT_CONFIG.engines.image };
-    } else {
-      if (typeof config.engines.image.enabled !== 'boolean') {
-        validated.engines.image.enabled = DEFAULT_CONFIG.engines.image.enabled;
-      }
-      if (typeof config.engines.image.exif !== 'boolean') {
-        validated.engines.image.exif = DEFAULT_CONFIG.engines.image.exif;
-      }
-      if (typeof config.engines.image.textChunk !== 'boolean') {
-        validated.engines.image.textChunk =
-          DEFAULT_CONFIG.engines.image.textChunk;
-      }
-    }
-
-    if (typeof config.engines.pe !== 'boolean') {
-      validated.engines.pe = DEFAULT_CONFIG.engines.pe;
-    }
-  }
-
   return validated;
 }
 
@@ -264,13 +168,6 @@ function validateConfig(config: IceConfig): IceConfig {
  */
 export function parseStoredConfig(saved: string): IceConfig {
   const parsed = JSON.parse(saved) as DeepPartial<IceConfig>;
-
-  // 구버전 설정 이관: analysis.imageMetadata → engines.image.enabled
-  // (이미지 메타데이터 분석을 꺼둔 사용자가 업데이트 후 다시 켜지지 않도록)
-  const legacyImageMetadata = (parsed.analysis as any)?.imageMetadata;
-  if (typeof legacyImageMetadata === 'boolean' && !parsed.engines) {
-    parsed.engines = { image: { enabled: legacyImageMetadata } };
-  }
 
   return validateConfig(deepMerge(DEFAULT_CONFIG, parsed));
 }

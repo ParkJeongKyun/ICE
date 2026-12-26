@@ -30,6 +30,9 @@ interface Props {
   longitude: string;
 }
 
+/** '지도 보기'를 누른 좌표들 (다른 부분을 보고 돌아와도 다시 묻지 않게, 페이지를 닫으면 잊음) */
+let shown: ReadonlySet<string> = new Set();
+
 /** 좌표는 부르는 쪽(MapCollapse)에서 확인함 */
 const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
   const t = useTranslations();
@@ -38,7 +41,7 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
   const { updateAddressCache, addressCache } = useAddressCache();
   const mapRef = useRef<L.Map | null>(null);
   // '지도 보기'를 누른 좌표 (누른 사진의 좌표만 외부로 보냄)
-  const [requested, setRequested] = useState<ReadonlySet<string>>(new Set());
+  const [requested, setRequested] = useState<ReadonlySet<string>>(shown);
 
   const coords = `${latitude},${longitude}`;
   // 이 좌표의 주소 (다른 사진의 주소나 늦게 온 응답이 섞이지 않게 좌표별 캐시에서 바로 읽음)
@@ -113,9 +116,13 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
 
       L.marker([lat, lng], { icon: MarkerIcon }).addTo(map);
       mapRef.current = map;
+      // 칸의 크기를 끌어 바꾸면 지도도 맞춤
+      const resized = new ResizeObserver(() => map.invalidateSize());
+      resized.observe(container);
 
       // 컴포넌트 언마운트 시 맵 정리
       return () => {
+        resized.disconnect();
         if (mapRef.current) {
           mapRef.current.remove();
           mapRef.current = null;
@@ -143,7 +150,10 @@ const LeafletMap: React.FC<Props> = ({ latitude, longitude }) => {
           <SignalIcon width={24} height={24} />
           <span>{t('map.sendNotice')}</span>
           <InlineButton
-            onClick={() => setRequested((prev) => new Set(prev).add(coords))}
+            onClick={() => {
+              shown = new Set(shown).add(coords);
+              setRequested(shown);
+            }}
           >
             {t('map.show')}
           </InlineButton>

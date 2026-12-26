@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  checkPhotoAnalysis,
   EXIF_MAKE,
   FIXTURES,
   confirmRemove,
@@ -56,7 +57,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(
       page.getByRole('tab', { name: /IMG_0001\.JPG/ })
     ).toBeVisible();
-    await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+    await checkPhotoAnalysis(page);
     // 탭 위 경로와 파일 정보 칸의 이미지 안 경로
     const crumbs = page.getByRole('navigation', { name: '/DCIM/IMG_0001.JPG' });
     await expect(crumbs).toContainText('DCIM');
@@ -171,7 +172,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(
       page.getByRole('tab', { name: /IMG_0001\.JPG/ })
     ).toBeVisible();
-    await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+    await checkPhotoAnalysis(page);
 
     // Backspace로 상위 폴더, 닫기
     await list.focus();
@@ -199,6 +200,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(page.getByRole('tab', { name: /ones\.bin/ })).toBeVisible();
     await expect(page.getByText(/2,949,120 Byte/)).toBeVisible();
     // NTFS가 적는 시각 모두 (기록 넷, 이름 속성 넷)
+    await page.getByText(ko.fileInfo.nameTimes).click();
     for (const key of [
       'created',
       'changed',
@@ -489,7 +491,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(
       page.getByRole('tab', { name: /IMG_0001\.JPG/ })
     ).toBeVisible();
-    await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+    await checkPhotoAnalysis(page);
   });
 
   test('언어를 바꿔도 탐색기에 연 이미지와 연 파일 탭이 그대로 (이름은 새 언어로)', async ({

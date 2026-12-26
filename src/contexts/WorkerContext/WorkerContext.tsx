@@ -12,16 +12,13 @@ import React, {
 import { WorkerManager } from '@/utils/WorkerManager';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import eventBus from '@/types/eventBus';
-import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { DISK_WORKER_NAME, WASM_MANIFEST } from '@/constants/wasm';
-import { EngineType } from '@/types/worker/analysis.worker.types';
 
 interface WorkerContextType {
   hashManager: WorkerManager | null;
   analysisManager: WorkerManager | null;
   chunkWorker: Worker | null;
   isWasmReady: boolean;
-  restartAnalysisWorker: () => void;
   /**
    * 디스크 이미지 탐색 전용 워커 (탐색기를 처음 쓸 때 만듦)
    * 분석 워커와 같은 스크립트지만 core 엔진은 받지 않고 disk 엔진만 씀
@@ -73,8 +70,6 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
     stopAnalysisProcessing,
   } = useProcess();
 
-  const { config } = useConfig();
-
   // Core WASM 초기화 중 표시 (WASM_READY 또는 실패 시 정확히 한 번만 해제)
   const coreInitPendingRef = useRef(false);
   const beginCoreInit = useCallback(() => {
@@ -92,31 +87,16 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!isWasmReady || !managers.analysisManager) return;
 
-    const enabledEngines: EngineType[] = [];
-    if (config.engines.image.enabled) enabledEngines.push('image');
-    if (config.engines.pe) enabledEngines.push('pe');
-
-    enabledEngines.forEach((engineType) => {
-      managers.analysisManager
-        ?.execute('LOAD_ENGINE', {
-          engineType,
-          path: WASM_MANIFEST[engineType],
-        })
-        .then(() => console.log(`[WorkerContext] ${engineType} engine loaded`))
-        .catch((err) =>
-          console.error(
-            `[WorkerContext] Failed to load ${engineType} engine:`,
-            err
-          )
-        );
-    });
-  }, [
-    isWasmReady,
-    wasmEpoch,
-    managers.analysisManager,
-    config.engines.image.enabled,
-    config.engines.pe,
-  ]);
+    // 사진은 자주 열므로 미리, 실행 파일과 디스크 엔진은 처음 열 때 받음
+    managers.analysisManager
+      .execute('LOAD_ENGINE', {
+        engineType: 'image',
+        path: WASM_MANIFEST.image,
+      })
+      .catch((err) =>
+        console.error('[WorkerContext] Failed to load image engine:', err)
+      );
+  }, [isWasmReady, wasmEpoch, managers.analysisManager]);
 
   useEffect(() => {
     beginCoreInit();
@@ -239,26 +219,16 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
-  // useCallback: 컨텍스트 값 (아래 useMemo)에 넣어도 그릴 때마다 값이 바뀌지 않게
-  const restartAnalysisWorker = useCallback(() => {
-    if (managers.analysisManager) {
-      setIsWasmReady(false);
-      beginCoreInit();
-      managers.analysisManager.restart();
-    }
-  }, [managers, beginCoreInit]);
-
   const value = useMemo(
     () => ({
       hashManager: managers.hashManager,
       analysisManager: managers.analysisManager,
       chunkWorker: managers.chunkWorker,
       isWasmReady,
-      restartAnalysisWorker,
       getDiskManager,
       createHashManager,
     }),
-    [managers, isWasmReady, getDiskManager, restartAnalysisWorker]
+    [managers, isWasmReady, getDiskManager]
   );
 
   return (
