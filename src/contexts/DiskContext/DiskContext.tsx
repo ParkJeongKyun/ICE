@@ -755,7 +755,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     const root = image.info?.partitions.find((p) => p.fs);
     setSelected((prev) =>
       prev?.imageKey === key
-        ? { ...prev }
+        ? // 저절로 고른 것(auto, follow)이었어도 이제는 눌러서 연 것
+          { imageKey: key, partition: prev.partition, path: prev.path }
         : root
           ? (lastPlace.current.get(key) ?? {
               imageKey: key,
@@ -810,6 +811,10 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             return next;
           });
           setSelected((prev) => (prev && placeKey(prev) === key ? null : prev));
+          // 다음에 이 이미지의 목록을 열 때 또 읽으려 하지 않게
+          const last = lastPlace.current.get(place.imageKey);
+          if (last && placeKey(last) === key)
+            lastPlace.current.delete(place.imageKey);
           return null;
         })
         .finally(() => listing.current.delete(key));

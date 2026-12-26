@@ -269,3 +269,115 @@ test('어떤 파일이든 텍스트 탭이 있고, 처음 보는 것은 파일�
   await button(page, f.plain).click();
   await expect(text(page)).toContainText('ICE disk image test');
 });
+
+test('없는 바이트를 고르지 않음: 마지막 줄의 오른쪽과 아래, 오른쪽에서 왼쪽으로 쓰는 글', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, {
+    name: 'end.txt',
+    mimeType: '',
+    buffer: Buffer.from('abc\nlast'),
+  });
+  const last = await boxOf(page, 'last');
+  await page.mouse.click(last.right + 60, last.y);
+  await expect.poll(() => selectedOffset(page)).toBe(7);
+  expect(await selectedLength(page)).toBe(1);
+  // 첫 줄의 오른쪽은 줄 바꿈
+  const first = await boxOf(page, 'abc');
+  await page.mouse.click(first.right + 60, first.y);
+  await expect.poll(() => selectedOffset(page)).toBe(3);
+  expect(await selectedLength(page)).toBe(1);
+  // 마지막 줄 아래의 빈 곳 (글만 넓게 볼 때)
+  await button(page, ko.centerView.together).click();
+  await expect(page.getByTestId('hex-viewer')).toBeHidden();
+  const area = (await text(page).boundingBox())!;
+  await page.mouse.click(area.x + area.width / 2, area.y + area.height - 60);
+  await expect.poll(() => selectedOffset(page)).toBe(7);
+  expect(await selectedLength(page)).toBe(1);
+
+  await openFile(page, {
+    name: 'rtl.txt',
+    mimeType: '',
+    buffer: Buffer.from('אבגד'),
+  });
+  for (const [i, char] of [...'אבגד'].entries()) {
+    const box = await boxOf(page, char);
+    await page.mouse.click((box.left + box.right) / 2, box.y);
+    await expect.poll(() => selectedOffset(page)).toBe(i * 2);
+    expect(await selectedLength(page)).toBe(2);
+  }
+});
+
+test('고른 것이 있어도 다른 탭을 보고 오면 보던 자리, 이미지 안의 파일은 닫았다 열어도 고른 인코딩', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, big());
+  const first = async () => (await shown(page))[0];
+  await dragOver(page, line(1));
+  await expect.poll(() => selectedOffset(page)).toBe(15);
+  await text(page).press('End');
+  await expect.poll(first).toBeGreaterThan(LINES - 100);
+  const seen = await first();
+  await openFile(page, FIXTURES.disk);
+  const readme = page.getByRole('treeitem', {
+    name: 'readme.txt',
+    exact: true,
+  });
+  await readme.click({ timeout: 60_000 });
+  await button(page, f.plain).click();
+  await choose(encoding(page), 'UTF-16 BE');
+  await page
+    .getByRole('tab', { name: 'readme.txt' })
+    .getByRole('button')
+    .click();
+  await readme.click();
+  await expect(encoding(page)).toHaveText('UTF-16 BE');
+  await page.getByRole('tab', { name: 'big.log' }).click();
+  await expect.poll(first).toBe(seen);
+});
+
+test.describe('손가락', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('누르면 바로 그 글자가 골라지고, 끌면 스크롤만', async ({ page }) => {
+    await page.goto('/ko');
+    await openFile(page, big());
+    await button(page, f.plain).tap();
+    await expect(text(page)).toContainText(line(0));
+    for (const n of [2, 5]) {
+      const box = await boxOf(page, line(n));
+      await page.touchscreen.tap(box.left + 3, box.y);
+      await expect.poll(() => selectedOffset(page)).toBe(n * 15);
+      expect(await selectedLength(page)).toBe(1);
+    }
+    // 위로 쓸어 올림
+    const area = (await text(page).boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const at = (y: number) => [{ x: area.x + 150, y }];
+    const from = area.y + area.height - 20;
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: at(from),
+    });
+    for (let y = from; y > from - 120; y -= 20)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: at(y),
+      });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await expect
+      .poll(async () => (await shown(page))[0])
+      .toBeGreaterThanOrEqual(4);
+    expect(await selectedOffset(page)).toBe(75);
+    expect(await selectedLength(page)).toBe(1);
+  });
+});

@@ -69,7 +69,7 @@ test.describe('여러 파일 내보내기', () => {
     await list(page)
       .getByRole('row', { name: 'readme.txt', exact: true })
       .click({ modifiers: ['ControlOrMeta'] });
-    await expect(list(page)).toContainText('2개 고름');
+    await expect(list(page)).toContainText('2개 선택');
     const chosen = await save(t.exportChosen);
     expect(chosen['partition-1/readme.txt']).toBe('ICE disk image test\n');
     expect(Object.keys(chosen)).toHaveLength(320 + 1 + 3);

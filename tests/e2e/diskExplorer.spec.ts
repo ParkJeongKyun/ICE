@@ -955,6 +955,12 @@ test('이미지 두 개: 다른 이미지의 탭이나 파일로 가면 목록�
   await page.getByRole('tab', { name: 'disk.img' }).click();
   await expect(list).toBeHidden();
   await expect(page.getByTestId('hex-viewer')).toBeVisible();
+  // 접힌 줄의 '파일'을 눌러도 펼침 (목록이 탭을 따라 저절로 바뀐 뒤에도)
+  await page.getByRole('button', { name: t.files, exact: true }).click();
+  await expect(list).toBeVisible();
+  await page
+    .getByRole('button', { name: ko.centerView.diskFold, exact: true })
+    .click();
   // 탐색기에서 이미지를 누르면 그 안을 보려는 것이라 펼침
   await node(page, 'ntfs.E01').click();
   await expect(row('just_a_file.txt')).toBeVisible();

@@ -26,7 +26,7 @@ function fakeManager() {
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
-describe('야라 엔진', () => {
+describe('YARA 엔진', () => {
   const start = () => {
     const manager = fakeManager();
     return { manager, engine: new YaraEngine([], manager as never) };

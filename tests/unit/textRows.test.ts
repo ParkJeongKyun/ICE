@@ -107,3 +107,46 @@ it('빈 파일과 읽지 못하는 파일', async () => {
     new TextRows(broken, 'utf-8', WIDTH, widthOf).from(0, 5)
   ).rejects.toThrow('x');
 });
+
+it('CP949: 띄어쓰기 없이 여러 줄로 접힌 글에서도 그 바이트가 든 줄을 찾음', async () => {
+  const next = random(21);
+  // 한글 2~400자마다 줄 바꿈 (띄어쓰기·숫자 없음)
+  const bytes: number[] = [];
+  while (bytes.length < 60_000) {
+    for (let n = 2 + (next() % 400); n > 0; n--)
+      bytes.push(0xb0 + (next() % 20), 0xa1 + (next() % 90));
+    bytes.push(0x0a);
+  }
+  const rows = rowsOf(Uint8Array.from(bytes), 'cp949');
+  const all = await rows.from(0, Infinity);
+  for (let n = 0; n < 200; n++) {
+    const byte = next() % bytes.length;
+    const right = all.find((r) => r.end > byte)!;
+    expect(await rows.rowAt(byte)).toBe(right.start);
+  }
+});
+
+it('줄 바꿈이 없는 큰 글: 같은 자리를 다시 물어도 줄이 밀리지 않음', async () => {
+  const rows = rowsOf(utf8('x'.repeat(3_000_000)), 'utf-8');
+  const start = await rows.rowAt(2_000_000);
+  expect(start).toBeLessThanOrEqual(2_000_000);
+  for (let n = 0; n < 5; n++) expect(await rows.rowAt(start)).toBe(start);
+  // 한 줄 위는 바로 앞에서 끝남
+  const [up] = await rows.before(start, 1);
+  expect([up.end, up.end - up.start]).toEqual([start, WIDTH]);
+});
+
+it('글자 가운데 바이트부터 골라도 걸친 글자 전체로', async () => {
+  const text = 'a한😀b\r\nz';
+  const rows = rowsOf(utf8(text), 'utf-8');
+  // a=0, 한=1~3, 😀=4~7, b=8, \r\n=9~10, z=11
+  expect(await rows.whole(2, 3)).toEqual([1, 4]);
+  expect(await rows.whole(3, 6)).toEqual([1, 8]);
+  expect(await rows.whole(0, 1)).toEqual([0, 1]);
+  expect(await rows.whole(8, 10)).toEqual([8, 11]);
+  expect(await rows.whole(11, 12)).toEqual([11, 12]);
+  // UTF-16을 홀수 바이트부터
+  expect(await rowsOf(utf16('password'), 'utf-16le').whole(3, 8)).toEqual([
+    2, 8,
+  ]);
+});

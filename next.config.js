@@ -22,7 +22,7 @@ const nextConfig = {
   webpack: (config) => {
     config.module.rules.push({
       test: /\.wasm$/,
-      // new URL('….wasm', import.meta.url)은 파일 주소로 (야라 엔진)
+      // new URL('….wasm', import.meta.url)은 파일 주소로 (YARA 엔진)
       dependency: { not: ['url'] },
       type: 'webassembly/async',
     });

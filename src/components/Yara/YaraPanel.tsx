@@ -11,7 +11,7 @@ import MatchList from './MatchList';
 import { Message } from './Yara.styles';
 import YaraRules from './YaraRules';
 
-/** 지금 탭의 파일을 야라 규칙으로 검사 (쓸 때만 펼침: 검색과 데이터 검사 사이의 자리를 덜 차지하게) */
+/** 지금 탭의 파일을 YARA 규칙으로 검사 (쓸 때만 펼침: 검색과 데이터 검사 사이의 자리를 덜 차지하게) */
 const YaraPanel: React.FC = () => {
   const t = useTranslations('yara');
   const { activeKey, activeData } = useTab();

@@ -561,6 +561,19 @@ describe('DiskContext', () => {
     await waitFor(() => expect(hook.result.current.images).toHaveLength(1));
   });
 
+  it('읽지 못하는 폴더를 연 뒤에도 그 이미지의 목록을 다시 열 수 있음 (같은 폴더를 또 읽지 않음)', async () => {
+    const { hook, key, at } = await addAndOpen();
+    fake.failOnce('DISK_LIST', 'DISK_LIST_FAILED');
+    act(() => hook.result.current.select(at('/A')));
+    await waitFor(() => expect(hook.result.current.selected).toBeNull());
+    act(() => hook.result.current.openFiles(key));
+    expect(hook.result.current.selected).toEqual({
+      imageKey: key,
+      partition: 1,
+      path: '/',
+    });
+  });
+
   it('이미지를 빼면 이미지와 그 안에서 연 파일의 탭만 닫음 (따로 넣은 안쪽 이미지는 그대로)', async () => {
     const { hook, key } = await addAndOpen();
     const inner = new File([new Uint8Array(1024)], 'inner.img');

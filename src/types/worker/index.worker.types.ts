@@ -68,7 +68,7 @@ export type TaskMap = {
     req: { file: File; patterns: BytePattern[]; from?: SearchCursor };
     res: SearchFound;
   };
-  // 야라: 규칙 준비 (파일마다 잘못된 이유, 괜찮으면 null), 파일 하나 검사
+  // YARA: 규칙 준비 (파일마다 잘못된 이유, 괜찮으면 null), 파일 하나 검사
   YARA_COMPILE: {
     req: { sources: YaraSource[] };
     res: { errors: (string | null)[] };

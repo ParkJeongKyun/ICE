@@ -143,6 +143,38 @@ function plausible(text: string) {
   return good / text.length;
 }
 
+/** 풀지 못한 글자가 처음 나오는 바이트 (원래 글에 적혀 있던 U+FFFD는 깨진 것이 아님), 없으면 -1 */
+function brokenAt(b: Uint8Array, encoding: TextEncoding) {
+  const { text, offsets } = decodeText(b, encoding);
+  for (let i = text.indexOf(BAD); i >= 0; i = text.indexOf(BAD, i + 1)) {
+    const at = offsets[i];
+    const real =
+      encoding === 'utf-8'
+        ? b[at] === 0xef && b[at + 1] === 0xbf && b[at + 2] === 0xbd
+        : encoding === 'utf-16le'
+          ? b[at] === 0xfd && b[at + 1] === 0xff
+          : encoding === 'utf-16be' && b[at] === 0xff && b[at + 1] === 0xfd;
+    if (!real) return at;
+  }
+  return -1;
+}
+
+/** 탭, 줄 바꿈, 새 쪽, 색을 넣는 기호(ESC)가 아닌 제어 문자 */
+const isControl = (v: number) =>
+  v === 0x7f || (v < 0x20 && ![8, 9, 10, 12, 13, 0x1b].includes(v));
+
+/** 표시(BOM)가 있는 UTF-16이 정말 글인지: 어느 나라 글자든, 짝이 맞고 제어 문자가 거의 없으면 */
+function isMarkedText(even: Uint8Array, encoding: TextEncoding) {
+  const at = brokenAt(even, encoding);
+  // (앞부분만 읽어 마지막 글자가 잘린 것은 빼고)
+  if (at >= 0 && at < even.length - 2) return false;
+  const { text } = decodeText(even, encoding);
+  let control = 0;
+  for (let i = 1; i < text.length; i++)
+    if (isControl(text.charCodeAt(i))) control++;
+  return text.length > 1 && control <= text.length * 0.01;
+}
+
 /**
  * 글로 보이면 그 인코딩, 아니면 null (파일의 앞부분으로 판단)
  * 0으로 채워진 자리는 셈하지 않음: 일부가 지워진 글도 볼 수 있게
@@ -154,19 +186,23 @@ export function detectText(
   const [a, b, c] = sample;
   if (a === 0xef && b === 0xbb && c === 0xbf) return 'utf-8';
   const even = sample.subarray(0, sample.length & ~1);
-  // FF FE는 다른 형식(MP3 등)에도 나오므로 글로 읽히는지도 봄
   for (const encoding of ['utf-16le', 'utf-16be'] as const) {
     const marked =
       encoding === 'utf-16le'
         ? a === 0xff && b === 0xfe
         : a === 0xfe && b === 0xff;
-    const text = decodeText(even, encoding);
-    const body = marked ? text.text.slice(1) : text.text;
+    // FF FE는 다른 형식(MP3 등)에도 나오므로 글로 읽히는지도 봄
+    if (marked && isMarkedText(even, encoding)) return encoding;
     // 표시가 없으면 영문·띄어쓰기·줄 바꿈에 붙는 0이 있어야 함 (CP949 한글도 UTF-16으로 읽으면 한글이 됨)
-    const zeros =
-      marked ||
-      even.some((v, i) => !v && i % 2 === (encoding === 'utf-16le' ? 1 : 0));
-    if (zeros && even.length >= 4 && plausible(body) > 0.95) return encoding;
+    const zeros = even.some(
+      (v, i) => !v && i % 2 === (encoding === 'utf-16le' ? 1 : 0)
+    );
+    if (
+      zeros &&
+      even.length >= 4 &&
+      plausible(decodeText(even, encoding).text) > 0.95
+    )
+      return encoding;
   }
 
   let filled = 0;
@@ -176,17 +212,14 @@ export function detectText(
     if (!v) continue;
     filled++;
     if (v >= 0x80) high++;
-    // 탭, 줄 바꿈, 새 쪽, 색을 넣는 기호(ESC)는 글에도 있음
-    else if (v === 0x7f || (v < 0x20 && ![8, 9, 10, 12, 13, 0x1b].includes(v)))
-      control++;
+    else if (isControl(v)) control++;
   }
   if (!filled || control > filled * 0.01) return null;
   if (!high) return 'utf-8';
   // 앞부분만 읽었으면 끝의 글자가 잘렸을 수 있음
   const broken = (encoding: TextEncoding) => {
-    const { text, offsets } = decodeText(sample, encoding);
-    const at = text.indexOf(BAD);
-    return at >= 0 && (whole || offsets[at] < sample.length - 4);
+    const at = brokenAt(sample, encoding);
+    return at >= 0 && (whole || at < sample.length - 4);
   };
   if (!broken('utf-8')) return 'utf-8';
   if (!broken('cp949')) return 'cp949';

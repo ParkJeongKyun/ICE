@@ -67,6 +67,17 @@ describe('글인지 알아보기', () => {
       'windows-1252',
     ],
     [
+      '원래 글에 U+FFFD가 있는 UTF-8',
+      utf8('[INFO] user 홍길동 \uFFFD logged in, some more text\n'),
+      'utf-8',
+    ],
+    ['한자 UTF-16 표시', utf16('\uFEFF中文檔案內容測試'), 'utf-16le'],
+    [
+      '러시아어 UTF-16BE 표시',
+      utf16('\uFEFFПривет, это текст\n', false),
+      'utf-16be',
+    ],
+    [
       '뒤가 0으로 채워진 글',
       Uint8Array.from([...utf8('ICE disk\n'), ...new Array(4000).fill(0)]),
       'utf-8',
@@ -81,6 +92,8 @@ describe('글인지 알아보기', () => {
       [],
       new Array(512).fill(0),
       [0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0],
+      // FF FE로 시작하지만 글이 아님
+      [0xff, 0xfe, ...Array.from({ length: 400 }, () => next() % 256)],
       [0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xff, 0xff, 0, 0],
       Array.from({ length: 4096 }, () => next() % 256),
     ])

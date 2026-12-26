@@ -15,7 +15,6 @@
     "closeRight": "Close to the Right",
     "closeAll": "Close All"
   },
-  "description": "A web-based hex viewer and image metadata (EXIF) analysis tool.",
   "home": {
     "homepage": "Home",
     "subtitle1": "Disk Image Analysis",
@@ -78,6 +77,10 @@
     {
       "q": "Can I search for text or hex values in a file?",
       "a": "Yes. Text is searched in UTF-8, UTF-16 and other encodings at once, and hex accepts wildcards such as 4D ?? 5A. Results are listed with the text around them. For disk images, you can search the content of the whole disk, including deleted and empty space."
+    },
+    {
+      "q": "Can I read text files in other encodings?",
+      "a": "Yes. The Text tab detects UTF-8, UTF-16 and CP949 (Korean) automatically, and the characters you select match the same bytes in the hex viewer. Text inside PDF and Office documents is compressed, so it does not appear there."
     },
     {
       "q": "Which hashes are supported?",
@@ -803,6 +806,7 @@
     "copy": "Copy",
     "toHex": "Show in Hex",
     "line": "Select this line",
-    "failed": "The file could not be read"
+    "failed": "The file could not be read",
+    "retry": "Try Again"
   }
 }

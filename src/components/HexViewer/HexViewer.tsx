@@ -644,6 +644,8 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     ref,
     () => ({
       scrollToIndex: (index: number, offset: number) => {
+        // 파일 밖의 바이트는 고를 수 없음
+        if (!(index >= 0 && index < fileSize)) return;
         isManualScrollRef.current = true;
         if (manualScrollTimeoutRef.current)
           clearTimeout(manualScrollTimeoutRef.current);

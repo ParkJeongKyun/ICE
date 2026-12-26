@@ -103,7 +103,7 @@ async function scan(file: File) {
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   const { id, type } = data;
   try {
-    // 엔진은 야라를 처음 쓸 때 받음
+    // 엔진은 YARA를 처음 쓸 때 받음
     engine ??= init();
     await engine;
   } catch (error) {

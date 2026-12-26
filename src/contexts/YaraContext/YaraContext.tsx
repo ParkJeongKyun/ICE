@@ -95,7 +95,7 @@ const problemOf = (error: unknown): YaraProblem => {
 };
 
 /**
- * 야라 규칙 검사: 규칙은 브라우저에 저장하지 않고 이번에만 씀
+ * YARA 규칙 검사: 규칙은 브라우저에 저장하지 않고 이번에만 씀
  * 규칙을 바꾸면 앞의 결과는 지움 (다른 규칙의 결과로 보이지 않게)
  */
 export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({

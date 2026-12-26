@@ -87,13 +87,34 @@ const widthOf = (char: string) => {
   return w;
 };
 
+interface Seen {
+  top: number;
+  encoding: TextEncoding;
+  /** 그때 고른 자리: 그대로면 보던 자리로, 바뀌었으면 그 자리로 */
+  target: number | null;
+}
 // 파일마다 보던 자리와 고른 인코딩 (탭을 오가거나 닫았다 열어도)
-const seen = new WeakMap<File, { top: number; encoding: TextEncoding }>();
+// 이미지 안의 파일은 열 때마다 새로 꺼내므로 이미지 안의 자리로 기억 (열어 본 수만큼 늘지 않게 200개까지)
+const files = new WeakMap<File, Seen>();
+const inside = new Map<string, Seen>();
+const MAX_SEEN = 200;
+const recall = (file: File, id?: string) =>
+  id ? inside.get(id) : files.get(file);
+const remember = (file: File, id: string | undefined, now: Seen) => {
+  if (!id) return void files.set(file, now);
+  inside.delete(id);
+  inside.set(id, now);
+  if (inside.size > MAX_SEEN) inside.delete(inside.keys().next().value!);
+};
 
-/** 줄에서 x가 가리키는 글자의 번호와, 그 글자의 오른쪽 반인지 */
+/** 오른쪽에서 왼쪽으로 쓰는 글자 (히브리·아랍) */
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
+
+/** 줄에서 x가 가리키는 글자의 번호와, 그 글자의 뒤쪽 반인지 (줄 끝을 지났으면 글자 수) */
 function unitAt(line: Element, x: number): [index: number, after: boolean] {
   const range = document.createRange();
   let index = 0;
+  let end = -Infinity;
   const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
   for (let node; (node = walker.nextNode()); ) {
     const text = node.textContent ?? '';
@@ -102,24 +123,29 @@ function unitAt(line: Element, x: number): [index: number, after: boolean] {
       range.setStart(node, i);
       range.setEnd(node, i + size);
       const { left, right } = range.getBoundingClientRect();
-      if (x < right) return [index, x > (left + right) / 2];
+      if (x >= left && x < right)
+        return [index, x > (left + right) / 2 !== RTL.test(text[i])];
+      end = Math.max(end, right);
       i += size;
       index += size;
     }
   }
-  return [index, false];
+  // 앞의 여백이면 처음, 뒤의 여백이면 끝
+  return [x >= end ? index : 0, false];
 }
 
 /** 파일을 글자로: 보이는 줄만 읽고, 고른 자리는 헥스 뷰어와 하나 */
 const TextView: React.FC<{
   file: File;
+  /** 이미지 안의 파일이면 그 자리 */
+  id?: string;
   /** 글로 보이는 파일이면 알아본 인코딩 */
   detected?: TextEncoding;
   /** 헥스와 함께 보일 때의 가장 큰 높이 (없으면 칸을 가득) */
   limit?: number;
   /** 헥스가 가려져 있을 때 그 자리를 보이게 */
   onHex?: () => void;
-}> = ({ file, detected, limit, onHex }) => {
+}> = ({ file, id, detected, limit, onHex }) => {
   const t = useTranslations('textView');
   const { config } = useConfig();
   const { numberBase } = config.ui;
@@ -127,7 +153,7 @@ const TextView: React.FC<{
   const { activeSelectionState: selection } = useSelection();
   const [encoding, setEncoding] = useState<TextEncoding>(
     // 글이 아닌 파일은 한 바이트가 한 글자인 것으로
-    () => seen.get(file)?.encoding ?? detected ?? 'windows-1252'
+    () => recall(file, id)?.encoding ?? detected ?? 'windows-1252'
   );
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<{ rows: TextRow[]; last: number }>();
@@ -137,7 +163,11 @@ const TextView: React.FC<{
   const [drag, setDrag] = useState<[number, number] | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const port = useRef<HTMLDivElement>(null);
-  const top = useRef(seen.get(file)?.top ?? 0);
+  const chosen = useRef(encoding);
+  chosen.current = encoding;
+  // 따라간 자리 (처음에는 지난번에 보던 때의 것)
+  const followed = useRef<number | null | undefined>(recall(file, id)?.target);
+  const top = useRef(recall(file, id)?.top ?? 0);
 
   const digits = offsetDigits(file.size, numberBase);
   const [digitWidth, setDigitWidth] = useState(0);
@@ -200,6 +230,8 @@ const TextView: React.FC<{
           .before(file.size, lines)
           .then((all) => (all.length < lines ? 0 : all[0].start));
         known.set(lines, found);
+        // 읽지 못한 것은 기억하지 않음 (다시 시도할 수 있게)
+        found.catch(() => known.delete(lines));
       }
       return found;
     },
@@ -225,8 +257,11 @@ const TextView: React.FC<{
         // 그 사이 폭이나 인코딩이 바뀌었으면 새 줄로 다시
         if (current.current.rows !== of) continue;
         top.current = at;
-        const old = seen.get(file);
-        seen.set(file, { encoding: old?.encoding ?? encoding, top: at });
+        remember(file, id, {
+          top: at,
+          encoding: chosen.current,
+          target: followed.current ?? null,
+        });
         setView({ rows: shown, last });
         setFailed(false);
       }
@@ -236,7 +271,7 @@ const TextView: React.FC<{
     } finally {
       busy.current = false;
     }
-  }, [encoding, file, lastTop]);
+  }, [file, id, lastTop]);
   const scroll = useCallback(
     (by: number) => {
       next.current.by += by;
@@ -268,7 +303,7 @@ const TextView: React.FC<{
 
   // 처음, 폭·높이·인코딩이 바뀌었을 때: 보던 자리 그대로
   // 헥스나 검색에서 다른 자리를 고르면 그리로 (이미 보이면 그대로)
-  const followed = useRef<number | null | undefined>(undefined);
+  const laid = useRef<TextRows | null>(null);
   const shown = useRef(view);
   shown.current = view;
   useEffect(() => {
@@ -286,7 +321,10 @@ const TextView: React.FC<{
         const at = await rows.rowAt(target);
         return (await rows.before(at, CONTEXT))[0]?.start ?? at;
       });
-    else goTo(() => rows.rowAt(top.current));
+    // 폭이나 인코딩이 바뀌었으면 줄을 새로 나눔, 아니면 그 자리 그대로
+    else if (laid.current !== rows) goTo(() => rows.rowAt(top.current));
+    else goTo(async () => top.current);
+    laid.current = rows;
   }, [rows, count, target, goTo]);
 
   /** 바이트 from부터 to 앞까지 고름 */
@@ -310,32 +348,44 @@ const TextView: React.FC<{
     if (!line) return null;
     const [unit, after] = unitAt(line, x);
     const row = list[n];
-    const step =
-      unit < row.text.length && row.text.codePointAt(unit)! > 0xffff ? 2 : 1;
-    const start = row.at[unit];
-    const end = row.at[Math.min(unit + step, row.text.length)] ?? start;
-    return {
-      row,
-      unit,
-      start,
-      end: end > start ? end : row.end,
-      edge: after ? end : start,
-    };
+    const { text, at } = row;
+    const size = text.length;
+    // 줄 끝을 지났으면: 줄 바꿈, 없으면(접힌 줄, 파일의 끝) 마지막 글자
+    if (unit >= size) {
+      const breaks = row.end > at[size];
+      let back = size - 1;
+      while (back > 0 && at[back - 1] === at[back]) back--;
+      return {
+        row,
+        unit: size,
+        start: breaks ? at[size] : at[Math.max(0, back)],
+        end: row.end,
+        edge: at[size],
+      };
+    }
+    const step = text.codePointAt(unit)! > 0xffff ? 2 : 1;
+    const [start, end] = [at[unit], at[unit + step]];
+    return { row, unit, start, end, edge: after ? end : start };
   };
 
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
+  // 손가락은 누르고 뗀 뒤에야 마우스 이벤트가 오므로, 눌렀을 때(click) 고르고 끌기는 스크롤로
+  const finger = useRef(false);
+  /** 줄 전체 (줄 바꿈은 빼고, 빈 줄이면 줄 바꿈) */
+  const pickRow = ({ start, end, text, at }: TextRow) =>
+    pick(start, text ? at[text.length] : end);
   const onMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
     port.current?.focus({ preventScroll: true });
+    if (finger.current && e.type === 'mousedown') return;
     const at = place(e.clientX, e.clientY);
     if (!at) return;
     // 위치를 누르면 그 줄 전체
-    if ((e.target as Element).closest('[data-offset]'))
-      return pick(at.row.start, at.row.at[at.row.text.length]);
+    if ((e.target as Element).closest('[data-offset]')) return pickRow(at.row);
     // 세 번 누르면 줄
-    if (e.detail > 2) return pick(at.row.start, at.row.at[at.row.text.length]);
+    if (e.detail > 2) return pickRow(at.row);
     if (e.detail === 2) {
       // 두 번 누르면 낱말
       const word = /[\p{L}\p{N}_]/u;
@@ -344,6 +394,7 @@ const TextView: React.FC<{
       while (b < at.row.text.length && word.test(at.row.text[b])) b++;
       return b > a ? pick(at.row.at[a], at.row.at[b]) : undefined;
     }
+    if (finger.current) return pick(at.start, at.end);
     const from = e.shiftKey && picked ? picked[0] : at.edge;
     if (e.shiftKey && picked)
       return pick(Math.min(from, at.edge), Math.max(from, at.edge, from + 1));
@@ -405,12 +456,14 @@ const TextView: React.FC<{
 
   const copy = async () => {
     if (!picked) return;
-    const end = Math.min(picked[1], picked[0] + MAX_COPY_SIZE);
     try {
-      const bytes = await file.slice(picked[0], end).arrayBuffer();
+      // 화면에 표시된 글자 그대로 (글자 가운데 바이트부터 골랐어도)
+      const [from, to] = rows ? await rows.whole(...picked) : picked;
+      const end = Math.min(to, from + MAX_COPY_SIZE);
+      const bytes = await file.slice(from, end).arrayBuffer();
       await copyText(
         decodeText(new Uint8Array(bytes), encoding).text,
-        end < picked[1] ? 'COPY_CUT' : undefined
+        end < to ? 'COPY_CUT' : undefined
       );
     } catch {
       eventBus.emit('toast', { code: 'COPY_ERROR' });
@@ -433,7 +486,20 @@ const TextView: React.FC<{
     e.preventDefault();
   };
 
-  if (failed) return <NoDataMessage>{t('failed')}</NoDataMessage>;
+  if (failed)
+    return (
+      <NoDataMessage style={{ padding: 10 }}>
+        {t('failed')}{' '}
+        <InlineButton
+          onClick={() => {
+            setFailed(false);
+            goTo(async () => top.current);
+          }}
+        >
+          {t('retry')}
+        </InlineButton>
+      </NoDataMessage>
+    );
 
   const list = view?.rows ?? [];
   const last = view?.last ?? 0;
@@ -510,7 +576,6 @@ const TextView: React.FC<{
             label: NAMES[id] + (id === detected ? ` · ${t('detected')}` : ''),
           }))}
           onChange={(to) => {
-            seen.set(file, { top: top.current, encoding: to });
             setEncoding(to);
           }}
         />
@@ -530,7 +595,9 @@ const TextView: React.FC<{
         role="group"
         aria-label={t('label')}
         tabIndex={0}
+        onPointerDown={(e) => (finger.current = e.pointerType === 'touch')}
         onMouseDown={onMouseDown}
+        onClick={(e) => finger.current && onMouseDown(e)}
         onKeyDown={onKeyDown}
         onWheel={(e) =>
           roll(

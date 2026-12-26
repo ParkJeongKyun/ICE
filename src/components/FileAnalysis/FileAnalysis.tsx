@@ -95,6 +95,14 @@ const FileAnalysis: React.FC = () => {
             <TextView
               key={activeKey}
               file={activeData.file}
+              id={
+                activeData.diskSource &&
+                [
+                  activeData.diskSource.imageKey,
+                  activeData.diskSource.partition,
+                  activeData.diskSource.entry.path,
+                ].join('|')
+              }
               detected={activeData.textEncoding}
               limit={together ? height : undefined}
               onHex={together ? undefined : () => eventBus.emit('showHex')}

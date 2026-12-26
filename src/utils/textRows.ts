@@ -21,6 +21,8 @@ const MAX_CHUNKS = 16;
 /** 한 줄에 넣는 글자의 최대 수 (폭이 없는 글자가 끝없이 이어져도) */
 const MAX_UNITS = 1000;
 const LOOK_BACK = 16 * 1024;
+/** 줄 바꿈이 없는 긴 글을 나누기 시작하는 단위 */
+const BLOCK = CHUNK * 4;
 
 /**
  * 파일을 화면 폭에 맞춘 줄로: 보는 자리의 앞뒤만 읽음
@@ -125,6 +127,22 @@ export class TextRows {
     return i < 0 ? from : from + i;
   }
 
+  /** byte와 같거나 바로 앞의, 글자가 시작하는 자리 */
+  private async alignedBack(byte: number) {
+    if (byte <= 0 || this.encoding === 'windows-1252') return Math.max(0, byte);
+    if (this.encoding.startsWith('utf-16')) return byte - (byte % 2);
+    const from = Math.max(0, byte - 4096);
+    const b = await this.bytes(from, byte + 1);
+    let i = b.length - 1;
+    if (this.encoding === 'utf-8') {
+      for (let k = 0; k < 3 && i > 0 && (b[i] & 0xc0) === 0x80; k++) i--;
+      return from + i;
+    }
+    // CP949: 0x40보다 작은 바이트의 바로 뒤는 늘 글자의 시작
+    while (i > 0 && b[i - 1] >= 0x40) i--;
+    return from + i;
+  }
+
   /** start(줄의 시작)부터 count줄 */
   async from(start: number, count: number): Promise<TextRow[]> {
     const rows: TextRow[] = [];
@@ -162,8 +180,13 @@ export class TextRows {
         first >= 0 ? this.layout(decoded, from, first, Infinity, false) : [];
       if (rows.length >= count || from === 0) return rows.slice(-count);
       // 줄 바꿈이 없는 아주 긴 줄: 처음을 찾지 않고 읽은 데부터
-      if (look >= CHUNK * 4)
-        return this.layout(decoded, from, 0, Infinity, false).slice(-count);
+      // (늘 같은 자리에서 나눠, 다시 읽어도 줄이 밀리지 않게)
+      if (look >= BLOCK) {
+        const at = Math.floor(Math.max(0, end - BLOCK) / BLOCK) * BLOCK;
+        const start = await this.aligned(at);
+        const all = decodeText(await this.bytes(start, end), this.encoding);
+        return this.layout(all, start, 0, Infinity, false).slice(-count);
+      }
     }
   }
 
@@ -171,7 +194,7 @@ export class TextRows {
   async rowAt(byte: number): Promise<number> {
     const target = Math.max(0, Math.min(byte, this.file.size - 1));
     // 앞의 줄 끝까지 나눈 뒤, 거기서부터 그 바이트가 나올 때까지
-    const [near] = await this.before(await this.aligned(target), 1);
+    const [near] = await this.before(await this.alignedBack(target), 1);
     let at = near ? near.start : 0;
     for (let step = 0; step < 8; step++) {
       const rows = await this.from(at, 50);
@@ -181,5 +204,18 @@ export class TextRows {
       at = rows[rows.length - 1].end;
     }
     return at;
+  }
+
+  /** 바이트 from부터 to 앞까지에 걸친 글자들의 처음과 끝 (글자 가운데서 자르지 않게) */
+  async whole(from: number, to: number): Promise<[number, number]> {
+    const span = async (byte: number): Promise<[number, number]> => {
+      const [row] = await this.from(await this.rowAt(byte), 1);
+      if (!row) return [byte, byte + 1];
+      const i = row.at.findIndex((_, k) => row.at[k + 1] > byte);
+      return i < 0 || byte >= row.at[row.text.length]
+        ? [row.at[row.text.length], row.end]
+        : [row.at[i], row.at[i + 1]];
+    };
+    return [(await span(from))[0], (await span(to - 1))[1]];
   }
 }

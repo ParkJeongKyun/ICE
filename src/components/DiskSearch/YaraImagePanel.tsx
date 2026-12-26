@@ -30,7 +30,7 @@ import { useFollowRow } from '@/hooks/useVirtualRows';
 import SearchFrame from './SearchFrame';
 import { Field, Note, YARA_COLUMNS, YaraBox } from './DiskSearch.styles';
 
-/** 이미지 안의 파일들을 야라 규칙으로 검사 */
+/** 이미지 안의 파일들을 YARA 규칙으로 검사 */
 const YaraImagePanel: React.FC<{
   imageKey: string;
   /** 검사할 파일을 고르는 이름·경로 (비우면 모두) */

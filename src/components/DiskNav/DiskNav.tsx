@@ -4,7 +4,7 @@ import { ViewBtn, ViewTabs } from '@/components/DiskSearch/DiskSearch.styles';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import type { PanelView } from '@/utils/diskViews';
 
-/** 디스크 이미지를 보는 방법들: 파일 목록, 이미지 전체에서 찾기, 야라 */
+/** 디스크 이미지를 보는 방법들: 파일 목록, 이미지 전체에서 찾기, YARA */
 const DiskNav: React.FC<{
   imageKey: string;
   /** 지금 보이는 창 (files: 파일 목록) */

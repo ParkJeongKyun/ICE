@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
 // 브레이크포인트 변수
 export const BREAKPOINTS = {
@@ -267,21 +267,14 @@ export const Separator = styled.div<{
   }
 `;
 
-// 왼쪽 사이드바 (PC: 고정 너비 사이드바, 모바일: 탭으로 전환)
-export const IceLeftSider = styled.div<{
+interface SiderProps {
   $isCollapsed?: boolean;
   $isEmpty?: boolean;
   $mobileActive?: boolean;
-}>`
-  display: grid;
-  /* 긴 이름이 칸보다 넓게 밀어내 오른쪽이 잘리지 않게 */
-  grid-template-columns: minmax(0, 1fr);
-  background-color: var(--main-bg-color);
-  color: var(--main-color);
-  overflow: hidden;
-  overflow-y: auto;
-  flex-shrink: 0;
+}
 
+/** 양쪽 사이드바가 보이는 조건과, 휴대폰에서의 자리 */
+const siderShown = css<SiderProps>`
   /* PC: 접힘/빈 상태일 때 숨김 */
   ${(props) => (props.$isCollapsed || props.$isEmpty) && 'display: none;'}
 
@@ -296,6 +289,20 @@ export const IceLeftSider = styled.div<{
     display: ${(props) =>
       props.$mobileActive && !props.$isEmpty ? 'grid' : 'none'} !important;
   }
+`;
+
+// 왼쪽 사이드바 (PC: 고정 너비 사이드바, 모바일: 탭으로 전환)
+export const IceLeftSider = styled.div<SiderProps>`
+  display: grid;
+  /* 긴 이름이 칸보다 넓게 밀어내 오른쪽이 잘리지 않게 */
+  grid-template-columns: minmax(0, 1fr);
+  background-color: var(--main-bg-color);
+  color: var(--main-color);
+  overflow: hidden;
+  overflow-y: auto;
+  flex-shrink: 0;
+
+  ${siderShown}
 `;
 
 // 중간 부분 (PC: flex:1로 남은 공간 차지, 모바일: 상단 고정)
@@ -314,31 +321,14 @@ export const IceContent = styled.div`
 `;
 
 // 오른쪽 사이드바 (PC: 고정 너비 사이드바, 모바일: 탭으로 전환)
-export const IceRightSider = styled.div<{
-  $isCollapsed?: boolean;
-  $isEmpty?: boolean;
-  $mobileActive?: boolean;
-}>`
+export const IceRightSider = styled.div<SiderProps>`
   display: grid;
   background-color: var(--main-bg-color);
   color: var(--main-color);
   overflow: auto;
   flex-shrink: 0;
 
-  /* PC: 접힘/빈 상태일 때 숨김 */
-  ${(props) => (props.$isCollapsed || props.$isEmpty) && 'display: none;'}
-
-  @media (max-width: ${BREAKPOINTS.mobile}) {
-    width: 100% !important;
-    order: 3;
-    /* 높이는 손잡이로 바꾼 비율 (IceLayout의 --mobile-panel-height) */
-    height: var(--mobile-panel-height, 50%);
-    flex-shrink: 0;
-    overflow: auto;
-    border-top: 1px solid var(--main-line-color);
-    display: ${(props) =>
-      props.$mobileActive && !props.$isEmpty ? 'grid' : 'none'} !important;
-  }
+  ${siderShown}
 `;
 
 // 모바일 패널 높이 손잡이 (탭 바 바로 위, 위아래로 끌어 헥스 뷰어와 패널 사이를 나눔)

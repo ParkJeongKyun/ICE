@@ -1,4 +1,4 @@
-/** 야라 규칙: 열린 파일과 디스크 이미지 안의 파일 검사 */
+/** YARA 규칙: 열린 파일과 디스크 이미지 안의 파일 검사 */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
@@ -115,7 +115,7 @@ test('디스크 이미지: 고른 파일들을 검사하고, 열면 그 자리�
     panel.getByText(d.resultsOf.replace('{query}', 'read*'))
   ).toBeVisible();
   await scan.click();
-  await expect(panel.getByText(/개를 검사해/)).toBeVisible();
+  await expect(panel.getByText(/개 중 \d+개가 일치/)).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     panel.getByRole('button', { name: d.exportCsv }).click(),
@@ -202,7 +202,7 @@ test('디스크 이미지: 엔진 일부가 뜨지 못해도 나머지로 모두
   await panel.locator('input[type=file]').setInputFiles(GOOD);
   const scan = panel.getByRole('button', { name: t.scanFiles, exact: true });
   await scan.click();
-  await expect(panel.getByText(/개를 검사해/)).toBeVisible();
+  await expect(panel.getByText(/개 중 \d+개가 일치/)).toBeVisible();
   expect(started).toBeGreaterThan(2);
 
   allowed = () => false;

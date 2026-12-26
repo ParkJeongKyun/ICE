@@ -14,7 +14,7 @@ import {
 import { HintBtn } from '@/components/DiskTree/DiskTree.styles';
 import { Controls, Note, Spacer } from './DiskSearch.styles';
 
-/** 이미지 전체를 보는 창들(찾기, 내용, 타임라인, 야라)의 머리와 틀 */
+/** 이미지 전체를 보는 창들(찾기, 내용, 타임라인, YARA)의 머리와 틀 */
 const SearchFrame: React.FC<{
   imageKey: string;
   view: PanelView;

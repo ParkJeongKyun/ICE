@@ -10,7 +10,7 @@ const newManager = () =>
     () => new Worker(new URL('../workers/yara.worker.ts', import.meta.url))
   );
 
-/** 야라 엔진 하나 (워커 하나): 시간 제한을 넘겨 워커가 다시 시작되면 규칙을 다시 준비함 */
+/** YARA 엔진 하나 (워커 하나): 시간 제한을 넘겨 워커가 다시 시작되면 규칙을 다시 준비함 */
 export class YaraEngine {
   /** 앞의 일이 끝나야 다음 일을 보냄 (시간 제한이 기다리는 동안 흐르지 않게) */
   private tail: Promise<unknown> = Promise.resolve();
