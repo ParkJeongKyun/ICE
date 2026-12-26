@@ -7,7 +7,7 @@
   - NTFS files show all eight timestamps, and encrypted files and volumes are marked.
 - **Search the whole disk image**
   - Find files by name or path, and list files whose content does not match their extension.
-  - Search the contents of the whole disk, including deleted and unused space, and see which file each match belongs to.
+  - Search the contents of the whole disk, including unallocated space, and see which file each match belongs to.
   - **Timeline**: every file time in order, with a date range.
   - Select several files or folders and export them as one ZIP with MD5 and SHA-256 hashes. Results can be saved as CSV.
 - **YARA rules**
@@ -22,6 +22,8 @@
   - The file list of a disk image is on top, with the hex, text and analysis views of the open file below. Tools on the right are grouped into **Search**, **Convert** and **Notes** tabs.
   - The **Explorer** lists every file you open. Closing a tab keeps the file there, so you can click it to open it again. Right-click a tab to close the others or close all.
   - You can open several files at once, and choose local time or UTC in Settings.
+- **Simpler settings**
+  - Photos, PNG files and Windows executables are always analyzed, so the switches for analysis engines and panels are gone. Executable (PE) analysis no longer needs to be turned on.
 - **Text view**
   - Read any file as text in UTF-8, UTF-16, CP949 or Windows-1252. Text you select is also selected in the hex view.
 - **Maps no longer load by themselves** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
@@ -43,7 +45,7 @@ ICE is not a certified forensic tool. Check important results with another tool;
 <summary>한국어</summary>
 
 - **새 디스크 엔진과 더 많은 파일시스템** ([#26](https://github.com/ParkJeongKyun/ICE/issues/26))
-  - 디스크 이미지를 오래 쓰인 공개 포렌식 도구로 읽습니다. 파티션과 파일시스템은 The Sleuth Kit, E01은 libewf를 쓰며, 모두 브라우저 안에서 돕니다.
+  - 디스크 이미지를 널리 사용되는 공개 포렌식 도구로 읽습니다. 파티션과 파일시스템은 The Sleuth Kit, E01은 libewf를 사용하며, 모두 브라우저 안에서 실행됩니다.
   - exFAT, ext2·3·4(리눅스), HFS+와 APFS(Mac), UFS, CD(ISO 9660)를 지원합니다. XFS, Btrfs, Ex01은 아직 지원하지 않습니다.
   - **E01 무결성 검증**: 디스크 전체의 해시를 다시 계산해 획득 시 기록된 값과 비교합니다(파일 정보 → 무결성 검증).
   - **삭제된 폴더 검색**: 빠른 포맷한 FAT·exFAT 드라이브에서 폴더와 파일을 찾습니다.
@@ -66,6 +68,8 @@ ICE is not a certified forensic tool. Check important results with another tool;
   - 위에는 디스크 이미지의 파일 목록, 아래에는 연 파일의 헥스·텍스트·분석 결과가 표시됩니다. 오른쪽 도구는 **검색**, **변환**, **메모** 탭으로 묶었습니다.
   - **탐색기**에 연 파일이 모두 나옵니다. 탭을 닫아도 남아 있어서, 누르면 다시 열립니다. 탭을 오른쪽 클릭하면 다른 탭이나 모든 탭을 한 번에 닫을 수 있습니다.
   - 파일을 여러 개 한꺼번에 열 수 있고, 설정에서 시간대를 현지 시각이나 UTC로 고를 수 있습니다.
+- **설정 정리**
+  - 사진, PNG, Windows 실행 파일을 항상 분석하므로 분석 엔진과 패널을 켜고 끄는 설정을 없앴습니다. 실행 파일(PE) 분석을 따로 켜지 않아도 됩니다.
 - **텍스트 보기**
   - 모든 파일을 UTF-8, UTF-16, CP949, Windows-1252 텍스트로 볼 수 있습니다. 선택한 텍스트는 헥스에서도 같은 바이트가 선택됩니다.
 - **지도를 저절로 불러오지 않음** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
