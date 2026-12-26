@@ -574,7 +574,7 @@
     "removeAction": "Remove",
     "pickFile": "Choose a folder or file in the Explorer",
     "removeAsk": "Remove {name} from the Explorer?",
-    "removeText": "{count, plural, =0 {} one {Its # related tab closes too. } other {Its # related tabs close too. }}The original file, notes and bookmarks are kept.",
+    "removeText": "{count, plural, =0 {} one {Its tab closes too. } other {Its # related tabs close too. }}The original file, notes and bookmarks are kept.",
     "more": "Show more ({count} left)",
     "deleted": "deleted",
     "filter": "Find by name (loaded folders)",

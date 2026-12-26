@@ -12,12 +12,15 @@ export interface TabMenuPlace {
 }
 
 /** 탭 메뉴: 닫기, 다른 탭 닫기, 오른쪽 탭 닫기, 모두 닫기 (닫아도 탐색기에는 남음) */
-const TabMenu: React.FC<{ place: TabMenuPlace; onClose: () => void }> = ({
-  place: { tab, x, y },
-  onClose,
-}) => {
+const TabMenu: React.FC<{
+  place: TabMenuPlace;
+  /** 고른 탭들을 닫음 */
+  close: (keys: TabKey[]) => void;
+  /** 메뉴를 닫음 */
+  onClose: () => void;
+}> = ({ place: { tab, x, y }, close, onClose }) => {
   const t = useTranslations('tabMenu');
-  const { tabOrder, closeTabs } = useTab();
+  const { tabOrder } = useTab();
   const { isProcessing } = useProcess();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -86,7 +89,7 @@ const TabMenu: React.FC<{ place: TabMenuPlace; onClose: () => void }> = ({
           disabled={isProcessing || keys.length === 0}
           onClick={() => {
             onClose();
-            closeTabs(keys);
+            close(keys);
           }}
         >
           {label}

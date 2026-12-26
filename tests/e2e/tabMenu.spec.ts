@@ -49,6 +49,13 @@ test('탭 메뉴로 여러 탭을 닫고, 닫은 파일은 탐색기에 남음',
   const listed = page.getByRole('treeitem', { name: /sample\.png/ });
   await listed.click();
   await expect(tabs).toHaveCount(2);
+  // 키보드로 닫아도 초점이 보고 있는 탭에 남음
+  await openFile(page, FIXTURES.disk);
+  await expect(tabs).toHaveCount(3);
+  await tabs.nth(2).getByRole('button').focus();
+  await page.keyboard.press('Enter');
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toBeFocused();
   await more.click();
   await page.keyboard.press('ArrowUp');
   await expect(item(t.closeAll)).toBeFocused();

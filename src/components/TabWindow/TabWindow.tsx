@@ -50,6 +50,15 @@ const TabWindow: React.FC = () => {
 
   const [menu, setMenu] = useState<TabMenuPlace | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // 여기서 닫아 초점이 사라지면 보고 있는 탭으로 (탐색기에서 제거한 것은 탐색기가 맡음)
+  const closedHere = useRef(false);
+  const close = useCallback(
+    (keys: TabKey[]) => {
+      closedHere.current = true;
+      closeTabs(keys);
+    },
+    [closeTabs]
+  );
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     index: number;
@@ -248,7 +257,7 @@ const TabWindow: React.FC = () => {
               onClick={(e) => {
                 if (isProcessing) return;
                 e.stopPropagation();
-                closeTabs([tabKey]);
+                close([tabKey]);
               }}
             >
               <XIcon height={15} width={15} />
@@ -268,23 +277,25 @@ const TabWindow: React.FC = () => {
     handleDrop,
     handleDragEnd,
     handleTabClick,
-    closeTabs,
+    close,
     isProcessing,
     t,
   ]);
 
-  // 활성화된 탭에 포커스 적용
+  // 보고 있는 탭이 탭 줄 안에 보이게
   useLayoutEffect(() => {
     const idx = tabOrder.indexOf(activeKey);
     const tabEl = tabRefs.current[idx];
     if (idx !== -1 && tabEl) {
-      tabEl.focus();
+      if (closedHere.current && document.activeElement === document.body)
+        tabEl.querySelector<HTMLElement>('[role=tab]')?.focus();
       tabEl.scrollIntoView({
         behavior: 'smooth',
         inline: 'center',
         block: 'nearest',
       });
     }
+    closedHere.current = false;
   }, [activeKey, tabOrder]);
 
   return (
@@ -333,7 +344,9 @@ const TabWindow: React.FC = () => {
           />
         )}
       </TabRow>
-      {menu && <TabMenu place={menu} onClose={closeMenu} />}
+      {menu && tabData[menu.tab] && (
+        <TabMenu place={menu} close={close} onClose={closeMenu} />
+      )}
       {/* 탐색기에서 고른 폴더의 파일 목록 (FTK처럼 목록 아래에 연 파일), 보이지 않을 때도 정렬·조건이 남게 스스로 가림 */}
       <DiskFileList />
       {/* 이미지 전체에서 찾기, 야라 (열면 파일 목록 자리에) */}
