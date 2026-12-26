@@ -21,6 +21,7 @@ import {
   createBookmark,
   findBookmarkImages,
   findBookmarkTab,
+  isBookmarkFile,
   isBookmarkEntry,
   mergeMemo,
   parseBookmarks,
@@ -100,7 +101,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { tabData, activeKey, activeData } = useTab();
-  const { images, listFolder, openFile } = useDisk();
+  const { images, files, showFile, listFolder, openFile } = useDisk();
   const { hashManager } = useWorker();
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [info, setInfoState] = useState<CaseInfo>({
@@ -295,7 +296,14 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   const open = useCallback(
     async (b: Bookmark) => {
       const tab = tabOf(b);
-      if (tab || !b.disk) return tab ?? null;
+      if (tab) return tab;
+      if (!b.disk) {
+        // 탭을 닫았어도 탐색기에 있으면 다시 엶 (둘 이상이면 어느 것인지 알 수 없음)
+        const listed = [...files, ...images.map((i) => i.file)].filter((f) =>
+          isBookmarkFile(b, f)
+        );
+        return listed.length === 1 ? showFile(listed[0]) : null;
+      }
       const { disk } = b;
       const found = imagesOf(b);
       if (found.length !== 1) return null;
@@ -307,7 +315,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
       const entry = folder?.find((e) => isBookmarkEntry(b, e));
       return entry ? openFile({ ...at, path: entry.path }, entry) : null;
     },
-    [tabOf, imagesOf, listFolder, openFile]
+    [tabOf, imagesOf, listFolder, openFile, files, images, showFile]
   );
 
   const setInfo = useCallback((part: Partial<CaseInfo>) => {

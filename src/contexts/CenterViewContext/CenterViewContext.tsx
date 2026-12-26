@@ -89,7 +89,12 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         : files
           ? 'files'
           : null;
-  const view: CenterView = available ? (picked[kind] ?? DEFAULTS[kind]) : 'hex';
+  // 연 탭이 없으면 헥스 자리에 보일 것이 없음
+  const view: CenterView = !available
+    ? 'hex'
+    : activeData
+      ? (picked[kind] ?? DEFAULTS[kind])
+      : 'list';
 
   // 폴더를 고르거나 찾기를 열었는데 헥스나 분석을 보고 있었으면 목록이 보이게
   const opened = useRef({ selected, searching });
@@ -128,7 +133,9 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         setPicked((p) => ({ ...p, [kind]: next }));
         if (next !== 'hex' && !available && image) openFiles(image.key);
       },
-      switchable: !!available || !!related?.info?.partitions.some((p) => p.fs),
+      switchable:
+        !!activeData &&
+        (!!available || !!related?.info?.partitions.some((p) => p.fs)),
       upper: view === 'hex' ? null : available,
       analysis,
       showAnalysis: () => {
@@ -136,7 +143,17 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         setPicked((p) => (p[kind] === 'hex' ? { ...p, [kind]: undefined } : p));
       },
     }),
-    [view, kind, available, image, related, analysis, activeKey, openFiles]
+    [
+      view,
+      kind,
+      available,
+      image,
+      related,
+      analysis,
+      activeData,
+      activeKey,
+      openFiles,
+    ]
   );
   return (
     <CenterViewContext.Provider value={value}>

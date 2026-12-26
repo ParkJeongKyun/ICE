@@ -25,6 +25,7 @@ import MenuBtnZone from '@/components/MenuBtnZone/MenuBtnZone';
 import TabWindow from '@/components/TabWindow/TabWindow';
 
 import { useResizable } from 'react-resizable-layout';
+import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
@@ -78,7 +79,8 @@ const ToolsSider: React.FC<React.ComponentProps<typeof IceRightSider>> = ({
   );
 };
 
-const MainLayout: React.FC = () => {
+/** idle: 탭도 없고 탐색기도 비었음 (첫 화면) */
+const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
   const t = useTranslations();
   const { isEmpty } = useTab();
   const { config, updateConfig } = useConfig();
@@ -173,7 +175,7 @@ const MainLayout: React.FC = () => {
             <IceLeftSider
               style={{ width: `${leftSidePosition}px` }}
               $isCollapsed={leftSidePosition < MIN_SIDER_WIDTH}
-              $isEmpty={isEmpty}
+              $isEmpty={idle}
               $mobileActive={
                 !config.ui.panelVisibility.tools.enabled || mobileTab === 'info'
               }
@@ -183,12 +185,12 @@ const MainLayout: React.FC = () => {
             <Separator
               {...leftSideSepProps}
               $isResizing={isLeftSideDragging}
-              style={{ display: isEmpty ? 'none' : 'block' }}
+              style={{ display: idle ? 'none' : 'block' }}
             />
           </>
         )}
 
-        <IceContent>{isEmpty ? <Home /> : <TabWindow />}</IceContent>
+        <IceContent>{idle ? <Home /> : <TabWindow />}</IceContent>
 
         {config.ui.panelVisibility.tools.enabled && (
           <>
@@ -196,24 +198,24 @@ const MainLayout: React.FC = () => {
               {...rightSideSepProps}
               $reverse={true}
               $isResizing={isRightSideDragging}
-              style={{ display: isEmpty ? 'none' : 'block' }}
+              style={{ display: idle ? 'none' : 'block' }}
             />
             <ToolsSider
               style={{ width: `${rightSidePosition}px` }}
               $isCollapsed={rightSidePosition < MIN_SIDER_WIDTH}
-              $isEmpty={isEmpty}
+              $isEmpty={idle}
               $mobileActive={
-                isEmpty ||
+                idle ||
                 !config.ui.panelVisibility.info.enabled ||
                 mobileTab === 'tools'
               }
             >
-              <ToolsPanel notesOnly={isEmpty} />
+              <ToolsPanel notesOnly={idle} />
             </ToolsSider>
           </>
         )}
 
-        {!isEmpty && hasPanel && (
+        {!idle && hasPanel && (
           <IceMobilePanelGrip
             role="separator"
             aria-orientation="horizontal"
@@ -227,7 +229,7 @@ const MainLayout: React.FC = () => {
           />
         )}
 
-        {!isEmpty &&
+        {!idle &&
           config.ui.panelVisibility.info.enabled &&
           config.ui.panelVisibility.tools.enabled && (
             <IceMobileTabBar>
@@ -279,6 +281,17 @@ const MainLayout: React.FC = () => {
       <MessageModal />
     </IceMainLayout>
   );
+});
+Layout.displayName = 'Layout';
+
+/** 탐색기 상태가 바뀔 때마다 화면 전체를 다시 그리지 않게, 첫 화면인지만 넘김 */
+const MainLayout: React.FC = () => {
+  const { isEmpty } = useTab();
+  const { images, files } = useDisk();
+  // 정보 패널을 꺼 두었으면 탐색기도 없으므로 탭만 봄
+  const { enabled } = useConfig().config.ui.panelVisibility.info;
+  const listed = enabled && images.length + files.length > 0;
+  return <Layout idle={isEmpty && !listed} />;
 };
 
-export default React.memo(MainLayout);
+export default MainLayout;

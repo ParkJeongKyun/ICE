@@ -110,6 +110,23 @@ test('파일과 범위를 북마크해 보고서로 만들고, 저장한 것을 
   await expect.poll(() => selectedOffset(page)).toBe(4);
 });
 
+test('탭을 닫은 파일의 북마크를 누르면 탐색기에 있는 파일을 다시 엶', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.jpeg);
+  await notesTab(page).click();
+  await button(page, t.addFile).click();
+  const tab = page
+    .getByRole('tablist', { name: ko.common.openFiles })
+    .getByRole('tab');
+  await tab.getByRole('button', { name: ko.common.close }).click();
+  await expect(tab).toHaveCount(0);
+  await notesTab(page).click();
+  await button(page, 'sample.jpg').click();
+  await expect(tab).toHaveCount(1);
+});
+
 test('어디에도 저장하지 않은 북마크가 있으면 나갈 때 확인', async ({
   page,
 }) => {
@@ -189,7 +206,10 @@ test.describe('사건 메모창', () => {
     await memo.fill('새 메모');
     await box.locator('input[type=file]').setInputFiles(saved);
     await expect(memo).toHaveValue(`새 메모\n\n${before}`);
-    // 브라우저에 저장되므로 나갈 때 묻지 않음
+    // 브라우저에 저장되므로 나갈 때 묻지 않음 (저장은 잠시 뒤에)
+    await page.waitForFunction(() =>
+      Object.values({ ...localStorage }).some((v) => v.includes('새 메모'))
+    );
     expect(await closeTriggersLeavePrompt(page)).toBe(false);
   });
 

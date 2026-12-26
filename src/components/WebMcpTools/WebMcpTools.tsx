@@ -232,7 +232,18 @@ function createTools(state: () => AppState): ToolDefinition[] {
   const noFileMessage = () =>
     state().isAnalyzing
       ? 'No file is ready yet: ICE is still busy (loading its engine or analyzing a file that was just added). Try again in a moment.'
-      : 'No file is open in ICE. Ask the user to drop a file onto the page first.';
+      : [
+          'No file is open in ICE.',
+          ...(state().disk.images.length
+            ? ['Disk images are in the explorer: use ice_disk_list.']
+            : []),
+          state().disk.files.length
+            ? `Closed files are listed in the explorer (${state()
+                .disk.files.map((f) => f.name)
+                .slice(0, 20)
+                .join(', ')}): ask the user to click one there.`
+            : 'Ask the user to drop a file onto the page first.',
+        ].join(' ');
 
   /** 탭 키나 파일 이름으로 열린 파일을 찾음 (생략하면 지금 보이는 파일) */
   const resolveTab = (tab: unknown) => {

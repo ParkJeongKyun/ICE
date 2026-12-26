@@ -9,11 +9,14 @@ import {
   CloseBtn,
   Tab,
   TabLabel,
+  EmptyNote,
   TabContentContainer,
   TabWindowContainer,
   TabRow,
   TabsContainer,
 } from './TabWindow.styles';
+import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
+import { useRefs } from '@/contexts/RefContext/RefContext';
 import ViewSwitch from './ViewSwitch';
 import FileAnalysis from '@/components/FileAnalysis/FileAnalysis';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
@@ -28,6 +31,7 @@ import DiskSearch from '@/components/DiskSearch/DiskSearch';
 
 const TabWindow: React.FC = () => {
   const { isProcessing } = useProcess();
+  const { menuBtnZoneRef } = useRefs();
   const t = useTranslations();
   const { view, upper, switchable, setView } = useCenterView();
   const tabsContainerRef = useRef<HTMLDivElement>(null);
@@ -309,7 +313,18 @@ const TabWindow: React.FC = () => {
         // 목록만 볼 때도 헥스 뷰어는 그대로 두어, 위치를 누르면 바로 그 자리로
         style={view === 'list' ? { display: 'none' } : undefined}
       >
-        {activeData?.window.contents}
+        {activeData ? (
+          activeData.window.contents
+        ) : (
+          <EmptyNote>
+            {t('diskExplorer.pickFile')}
+            <InlineButton
+              onClick={() => menuBtnZoneRef.current?.openBtnClick()}
+            >
+              {t('menu.open')}
+            </InlineButton>
+          </EmptyNote>
+        )}
       </TabContentContainer>
     </TabWindowContainer>
   );

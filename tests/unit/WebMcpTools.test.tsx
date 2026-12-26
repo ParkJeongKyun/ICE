@@ -19,7 +19,7 @@ vi.mock('@/contexts/ProcessContext/ProcessContext', () => ({
   useProcess: () => ({}),
 }));
 vi.mock('@/contexts/DiskContext/DiskContext', () => ({
-  useDisk: () => ({ images: [], imageFor: () => undefined }),
+  useDisk: () => ({ images: [], files: [], imageFor: () => undefined }),
   usePartitionName: () => () => 'C',
 }));
 

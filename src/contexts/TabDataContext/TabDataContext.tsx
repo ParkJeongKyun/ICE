@@ -54,7 +54,7 @@ interface TabContextType {
   getNewKey: () => TabKey;
   activeData: TabData[TabKey];
   isEmpty: boolean;
-  /** 탭을 닫음 (보던 탭이면 앞의 탭으로, 없으면 뒤의 탭으로) */
+  /** 탭을 닫음 (보던 탭이면 앞의 탭으로, 없으면 뒤의 탭으로, 다 닫으면 빈 글) */
   closeTabs: (keys: TabKey[]) => void;
   tabOrder: TabKey[];
   setTabOrder: React.Dispatch<React.SetStateAction<TabKey[]>>;
@@ -160,7 +160,7 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
         const at = tabOrder.indexOf(activeKey);
         const next =
           tabOrder.slice(0, at).findLast(left) ?? tabOrder.slice(at).find(left);
-        if (next) setActiveKey(next);
+        setActiveKey(next ?? '');
       }
       const drop = <T,>(prev: Record<TabKey, T>): Record<TabKey, T> =>
         Object.fromEntries(Object.entries(prev).filter(([key]) => left(key)));

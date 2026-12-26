@@ -7,6 +7,7 @@ import DataConverter from '@/components/DataConverter/DataConverter';
 import YaraPanel from '@/components/Yara/YaraPanel';
 import Bookmarks from '@/components/Bookmarks/Bookmarks';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
+import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import eventBus from '@/types/eventBus';
 import { ToolTab, ToolTabs } from './ToolsPanel.styles';
@@ -27,6 +28,8 @@ const ToolsPanel: React.FC<{
 }> = ({ notesOnly }) => {
   const t = useTranslations('tools');
   const { config } = useConfig();
+  // 탐색기만 있고 연 탭이 없으면 파일이 있어야 하는 도구는 숨김 (디스크 이미지의 야라는 찾기 창에 따로 있음)
+  const hasFile = !useTab().isEmpty;
   const v = config.ui.panelVisibility.tools;
   const [picked, setPicked] = useState<Group>('find');
   const tabs = useRef<HTMLDivElement>(null);
@@ -35,15 +38,15 @@ const ToolsPanel: React.FC<{
     [
       'find',
       [
-        v.searcher && <Searcher />,
-        v.yara && <YaraPanel />,
-        v.dataInspector && <DataInspector />,
+        hasFile && v.searcher && <Searcher />,
+        hasFile && v.yara && <YaraPanel />,
+        hasFile && v.dataInspector && <DataInspector />,
       ],
     ],
     [
       'convert',
       [
-        v.hashCalculator && <HashCalculator />,
+        hasFile && v.hashCalculator && <HashCalculator />,
         v.dataConverter && <DataConverter />,
       ],
     ],

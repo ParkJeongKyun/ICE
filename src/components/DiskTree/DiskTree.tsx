@@ -30,7 +30,6 @@ import {
   parentPath,
 } from '@/utils/diskImage';
 import { useResizableHeight } from '@/hooks/useResizableHeight';
-import type { TabKey } from '@/types';
 import type {
   DiskEntry,
   DiskPartition,
@@ -106,8 +105,8 @@ type Row =
       entry: DiskEntry;
     }
   | { kind: 'more'; key: string; depth: number; folder: string; left: number }
-  /** 직접 연 일반 파일 (key는 그 탭) */
-  | { kind: 'tab'; key: TabKey; depth: number; file: File }
+  /** 직접 연 일반 파일 */
+  | { kind: 'plain'; key: string; depth: number; file: File }
   | {
       kind: 'hint';
       key: string;
@@ -126,8 +125,8 @@ type ItemRow = Exclude<Row, { kind: 'hint' }>;
  * 폴더는 펼칠 때 읽고, 파일을 누르면 새 헥스 탭으로 엶 (지금 탭의 파일은 강조)
  * 키보드: ↑↓ 이동, → 펼치기/첫 항목, ← 접기/상위, Enter 열기, Home/End
  * 찾기는 이미 읽은 폴더 안에서만 (맞는 항목과 그 상위 폴더만 보임)
- * 직접 연 일반 파일도 이미지 아래에 함께 보이고, 누르면 그 탭으로
- * 디스크 이미지를 하나도 열지 않았으면 보이지 않음 (파일은 탭에 이미 있음)
+ * 직접 연 일반 파일도 이미지 아래에 함께 보임: 탭을 닫아도 남고, 누르면 그 탭으로 (닫았으면 다시 엶)
+ * (일반 파일만 있으면 파일 정보를 밀어내지 않게 줄 수만큼만, 찾기 줄도 없이)
  */
 const DiskTree: React.FC = () => {
   const t = useTranslations('diskExplorer');
@@ -147,13 +146,12 @@ const DiskTree: React.FC = () => {
   const treeRef = useRef<HTMLDivElement>(null);
   // 닫을지 묻고 있는 줄 (이미지나 직접 연 파일)
   const [closing, setClosing] = useState<
-    { image: DiskImage } | { tab: TabKey; name: string } | null
+    { image: DiskImage } | { file: File } | null
   >(null);
   // 나머지 E01 파일을 고르는 창 (어느 이미지에 더할지)
   const segmentInput = useRef<HTMLInputElement>(null);
   const segmentTarget = useRef<string | null>(null);
-  const { activeData, activeKey, setActiveKey, tabData, tabOrder, closeTabs } =
-    useTab();
+  const { activeData, tabData } = useTab();
   // 분석 중에는 탭을 닫지 못함 (탭의 닫기 단추와 같음)
   const { isProcessing } = useProcess();
   const {
@@ -173,7 +171,9 @@ const DiskTree: React.FC = () => {
     select,
     imageFor,
     openSearch,
-    plainFiles,
+    files,
+    showFile,
+    removeFile,
   } = useDisk();
   const { upper } = useCenterView();
   const { config } = useConfig();
@@ -255,7 +255,8 @@ const DiskTree: React.FC = () => {
       ?.focus();
   }, []);
 
-  if (images.length === 0) return null;
+  const hasImages = images.length > 0;
+  if (!hasImages && files.length === 0) return null;
 
   // ---- 보이는 줄 만들기 ----
   const q = plain(query.trim());
@@ -387,11 +388,11 @@ const DiskTree: React.FC = () => {
     }
   }
 
-  for (const key of tabOrder) {
-    const file = tabData[key]?.file;
-    if (file && plainFiles.has(file) && hit(file.name))
-      rows.push({ kind: 'tab', key, depth: 0, file });
-  }
+  // (이미지가 없으면 찾기 줄도 없으므로 거르지 않음)
+  files.forEach((file, i) => {
+    if (!hasImages || hit(file.name))
+      rows.push({ kind: 'plain', key: `file|${i}`, depth: 0, file });
+  });
 
   // 전체 찾기의 대상: 지금 탭의 이미지, 아니면 고른 폴더의 이미지, 아니면 첫 이미지
   const target = [
@@ -451,8 +452,14 @@ const DiskTree: React.FC = () => {
   const activate = (row: ItemRow) => {
     if (row.kind === 'file') {
       openFile(row.place, row.entry);
-    } else if (row.kind === 'tab') {
-      setActiveKey(row.key);
+    } else if (row.kind === 'plain') {
+      void showFile(row.file);
+    } else if (
+      row.kind === 'image' &&
+      imageFor({ file: activeData?.file })?.key !== row.image.key
+    ) {
+      // 이미지 파일의 탭으로 (닫았으면 다시 엶), 이미 보고 있으면 아래에서 접고 펼침
+      void showFile(row.image.file);
     } else if (row.kind === 'more') {
       setShown((prev) => ({
         ...prev,
@@ -574,7 +581,9 @@ const DiskTree: React.FC = () => {
       'aria-level': row.depth + 1,
       'aria-expanded': expandable(row) ? open : undefined,
       tabIndex: row.key === tabStop ? 0 : -1,
-      onClick: () => {
+      onClick: (e: React.MouseEvent) => {
+        // 두 번 누른 것도 한 번으로 (열자마자 접히지 않게)
+        if (e.detail > 1) return;
         setFocusKey(row.key);
         activate(row);
       },
@@ -611,6 +620,8 @@ const DiskTree: React.FC = () => {
             key={row.key}
             {...common}
             aria-label={image.file.name}
+            aria-selected={image.file === activeData?.file}
+            $active={image.file === activeData?.file}
             title={tip}
             $muted={!info}
           >
@@ -713,10 +724,10 @@ const DiskTree: React.FC = () => {
           </TreeRow>
         );
       }
-      case 'tab': {
+      case 'plain': {
         const { name, size } = row.file;
         const kind = fileKind(name);
-        const active = row.key === activeKey;
+        const active = row.file === activeData?.file;
         return (
           <TreeRow
             key={row.key}
@@ -739,7 +750,7 @@ const DiskTree: React.FC = () => {
               disabled={isProcessing}
               onClick={(e) => {
                 e.stopPropagation();
-                setClosing({ tab: row.key, name });
+                setClosing({ file: row.file });
               }}
             >
               <CloseIcon />
@@ -761,42 +772,44 @@ const DiskTree: React.FC = () => {
   return (
     // 열고 닫은 상태는 탭과 상관없이 하나 (탭을 바꿀 때마다 저절로 열리고 닫히지 않게)
     <Collapse key={shownCount} title={t('title')} open removePadding>
-      <Toolbar>
-        <FilterInput
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setQuery('');
-            if (e.key === 'ArrowDown' && items[0]) {
-              e.preventDefault();
-              focusRow(items[0].key);
-            }
-          }}
-          placeholder={t('filter')}
-          aria-label={t('filter')}
-        />
-        <ToolBtn
-          type="button"
-          title={t('searchAll')}
-          aria-label={t('searchAll')}
-          disabled={!target}
-          onClick={() => target && openSearch(target.key)}
-        >
-          <SearchAllIcon />
-        </ToolBtn>
-        <ToolBtn
-          type="button"
-          title={t('collapseAll')}
-          aria-label={t('collapseAll')}
-          onClick={() => {
-            collapseAll();
-            setQuery('');
-          }}
-        >
-          <CollapseAllIcon />
-        </ToolBtn>
-      </Toolbar>
+      {hasImages && (
+        <Toolbar>
+          <FilterInput
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('');
+              if (e.key === 'ArrowDown' && items[0]) {
+                e.preventDefault();
+                focusRow(items[0].key);
+              }
+            }}
+            placeholder={t('filter')}
+            aria-label={t('filter')}
+          />
+          <ToolBtn
+            type="button"
+            title={t('searchAll')}
+            aria-label={t('searchAll')}
+            disabled={!target}
+            onClick={() => target && openSearch(target.key)}
+          >
+            <SearchAllIcon />
+          </ToolBtn>
+          <ToolBtn
+            type="button"
+            title={t('collapseAll')}
+            aria-label={t('collapseAll')}
+            onClick={() => {
+              collapseAll();
+              setQuery('');
+            }}
+          >
+            <CollapseAllIcon />
+          </ToolBtn>
+        </Toolbar>
+      )}
       <TreeContainer
         ref={treeRef}
         role="tree"
@@ -806,10 +819,11 @@ const DiskTree: React.FC = () => {
           const key = (e.target as HTMLElement).dataset.key;
           if (key) setFocusKey(key);
         }}
-        style={{ height }}
+        style={hasImages ? { height } : { minHeight: 0, maxHeight: height }}
       >
         {rows.map(renderRow)}
-        {q &&
+        {hasImages &&
+          q &&
           items.every((r) => r.kind === 'image' || r.kind === 'partition') && (
             <Hint $depth={0} role="none">
               {t('noMatch')}
@@ -839,9 +853,13 @@ const DiskTree: React.FC = () => {
                 onConfirm: () => removeImage(closing.image.key),
               }
             : {
-                title: t('closeFileAsk', { name: closing.name }),
-                text: t('closeFileText'),
-                onConfirm: () => closeTabs([closing.tab]),
+                title: t('closeFileAsk', { name: closing.file.name }),
+                text: t('closeImageText', {
+                  count: Object.values(tabData).filter(
+                    (tab) => tab.file === closing.file
+                  ).length,
+                }),
+                onConfirm: () => removeFile(closing.file),
               })}
           action={tCommon('close')}
           onClose={() => {
@@ -857,12 +875,14 @@ const DiskTree: React.FC = () => {
         />
       )}
       <DiskExportNote />
-      <ResizeHandle
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={t('resize')}
-        onPointerDown={(e) => startResize(e, treeRef.current)}
-      />
+      {hasImages && (
+        <ResizeHandle
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t('resize')}
+          onPointerDown={(e) => startResize(e, treeRef.current)}
+        />
+      )}
     </Collapse>
   );
 };

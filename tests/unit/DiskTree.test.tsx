@@ -70,7 +70,9 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
     selected: null,
     busy: false,
     imageFor: () => undefined,
-    plainFiles: new Set(),
+    files: [],
+    showFile: vi.fn(),
+    removeFile: vi.fn(),
     toggle: vi.fn(),
     collapseAll: vi.fn(),
     openFile: vi.fn(),
@@ -84,7 +86,7 @@ vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
   useTab: () => ({
     activeData: undefined,
     tabData: {},
-    tabOrder: [],
+
     closeTabs: vi.fn(),
   }),
   useCollapseState: () => ({ collapseStates: {}, setCollapseOpen: vi.fn() }),
@@ -123,8 +125,10 @@ describe('DiskTree', () => {
   it('이미지 줄을 접어 둔 채 파티션(루트)을 보여 달라고 해도 펼쳐서 스크롤', async () => {
     state.revealed = null;
     const view = render(<DiskTree />);
-    // 이미지 줄을 눌러 접음 → 파티션 줄이 사라짐
-    fireEvent.click(screen.getByRole('treeitem', { name: 'disk.img' }));
+    // 이미지 줄을 접음 → 파티션 줄이 사라짐
+    const row = screen.getByRole('treeitem', { name: 'disk.img' });
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: 'ArrowLeft' });
     expect(screen.queryByRole('treeitem', { name: 'C · FAT32' })).toBeNull();
 
     vi.mocked(Element.prototype.scrollIntoView).mockClear();

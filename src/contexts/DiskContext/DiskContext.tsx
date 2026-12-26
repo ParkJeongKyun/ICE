@@ -61,6 +61,10 @@ export interface DiskImage {
   missing?: boolean;
 }
 
+/** 다시 골라 연 같은 파일인지 (브라우저는 고를 때마다 새 File을 줌) */
+const sameFile = (a: File, b: File) =>
+  a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+
 const filesOf = (image: Pick<DiskImage, 'file' | 'segments'>) => [
   image.file,
   ...image.segments,
@@ -121,8 +125,12 @@ interface DiskContextType {
   autoHandled: (file: File) => boolean;
   /** 디스크 이미지를 열면 탐색기에 자동으로 추가하는지 (설정) */
   autoAdd: boolean;
-  /** 직접 연 파일 중 디스크 이미지가 아닌 것 (탐색기의 이미지 아래에 함께 보임) */
-  plainFiles: ReadonlySet<File>;
+  /** 직접 연 파일 중 이미지로 넣지 않은 것 (이미지 아래에 함께 보이고, 탭을 닫아도 남음) */
+  files: File[];
+  /** 탐색기에 있는 파일을 탭으로 (열려 있으면 그 탭으로, 닫았으면 다시 엶) */
+  showFile: (file: File) => Promise<TabKey | null>;
+  /** 파일을 탐색기에서 빼고 탭도 닫음 */
+  removeFile: (file: File) => void;
   /** 이미지를 빼면 함께 닫을 탭: 이미지 파일과 그 안에서 연 파일 */
   tabsOf: (key: string) => TabKey[];
   /** 이미지를 탐색기에서 빼고, 이미지 파일과 그 안에서 연 파일의 탭도 닫음 */
@@ -586,7 +594,15 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   const { config } = useConfig();
   const autoAdd = config.analysis.diskExplorer;
   const seenFiles = useRef(new WeakSet<File>());
-  const [plainFiles, setPlainFiles] = useState<ReadonlySet<File>>(new Set());
+  // 이미지 안에서 꺼낸 파일의 출처 (탐색기에서 다시 열 때도 남게)
+  const sources = useRef(new WeakMap<File, DiskSource>());
+  const [listed, setListed] = useState<File[]>([]);
+  const files = useMemo(() => {
+    const inImages = new Set(images.flatMap(filesOf));
+    return listed.filter((f) => !inImages.has(f));
+  }, [listed, images]);
+  const tabsRef = useRef(tabData);
+  tabsRef.current = tabData;
   const addImageRef = useRef(addImage);
   addImageRef.current = addImage;
   // 꺼 둔 동안 연 파일도 살펴본 것으로 침 (나중에 켜도 이미 연 탭이 한꺼번에 들어오지 않게)
@@ -594,18 +610,67 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     for (const tab of Object.values(tabData)) {
       const file = tab.file;
       // 이미지 안에서 꺼낸 파일은 그대로 (안에 든 디스크 이미지는 사용자가 직접 추가)
+      if (file && tab.diskSource) sources.current.set(file, tab.diskSource);
       if (!file || tab.diskSource || seenFiles.current.has(file)) continue;
       seenFiles.current.add(file);
       looksLikeDiskImage(file)
         .catch(() => false) // 읽지 못하는 파일
         .then((yes) => {
-          if (!yes) setPlainFiles((prev) => new Set(prev).add(file));
-          else if (autoAdd) addImageRef.current(file);
+          // 탭을 닫아 둔 파일을 다시 골라 연 것이면 줄을 늘리지 않고 그 자리에
+          const open = new Set(
+            Object.values(tabsRef.current).map((x) => x.file)
+          );
+          const again = (f: File) => !open.has(f) && sameFile(f, file);
+          setListed((prev) =>
+            prev.some(again)
+              ? prev.map((f) => (again(f) ? file : f))
+              : [...prev, file]
+          );
+          const image = imagesRef.current.find((i) => filesOf(i).some(again));
+          if (image) {
+            keyOf.current.set(file, image.key);
+            const swap = (f: File) => (again(f) ? file : f);
+            changeImages((list) =>
+              list.map((i) =>
+                i.key === image.key
+                  ? { ...i, file: swap(i.file), segments: i.segments.map(swap) }
+                  : i
+              )
+            );
+          } else if (yes && autoAdd) addImageRef.current(file);
         });
     }
-  }, [tabData, autoAdd]);
+  }, [tabData, autoAdd, changeImages]);
 
-  // 자동 추가가 이미 다룬 파일인지 (탭 위 '탐색기에 추가' 줄을 잠깐 깜빡이지 않게)
+  const showFile = useCallback(
+    (file: File): Promise<TabKey | null> => {
+      const opened = Object.keys(tabData).find((k) => tabData[k].file === file);
+      if (opened) {
+        setActiveKey(opened);
+        return Promise.resolve(opened);
+      }
+      const key = keyOf.current.get(file) ?? crypto.randomUUID();
+      keyOf.current.set(file, key);
+      const pending = opening.current.get(key);
+      if (pending) return pending;
+      const tab = processFile(file, sources.current.get(file)).finally(() =>
+        opening.current.delete(key)
+      );
+      opening.current.set(key, tab);
+      return tab;
+    },
+    [tabData, setActiveKey, processFile]
+  );
+
+  const removeFile = useCallback(
+    (file: File) => {
+      setListed((prev) => prev.filter((f) => f !== file));
+      closeTabs(Object.keys(tabData).filter((k) => tabData[k].file === file));
+    },
+    [tabData, closeTabs]
+  );
+
+  // 자동 추가가 이미 다룬 파일인지 (탭 위 '안의 파일 보기' 줄을 잠깐 깜빡이지 않게)
   const autoHandled = useCallback(
     (file: File) => autoAdd && seenFiles.current.has(file),
     [autoAdd]
@@ -634,6 +699,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       // 자동 추가로 다시 들어오지 않게
       filesOf(image).forEach((f) => seenFiles.current.add(f));
       closeTabs(tabsOf(key));
+      setListed((prev) => prev.filter((f) => !filesOf(image).includes(f)));
       if (image.info)
         getDiskManager()
           .execute('DISK_CLOSE', { session: image.info.session })
@@ -924,7 +990,9 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       bringSegments,
       autoHandled,
       autoAdd,
-      plainFiles,
+      files,
+      showFile,
+      removeFile,
       tabsOf,
       removeImage,
       toggle,
@@ -972,7 +1040,9 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       bringSegments,
       autoHandled,
       autoAdd,
-      plainFiles,
+      files,
+      showFile,
+      removeFile,
       tabsOf,
       removeImage,
       toggle,

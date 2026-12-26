@@ -577,7 +577,8 @@ describe('DiskContext', () => {
     expect(hook.result.current.images.map((i) => i.file)).toEqual([inner]);
   });
 
-  it('직접 연 일반 파일만 따로 모음 (디스크 이미지와 이미지에서 꺼낸 파일은 빼고)', async () => {
+  it('직접 연 일반 파일만 따로 모음 (이미지로 넣은 것과 이미지에서 꺼낸 파일은 빼고)', async () => {
+    env.autoAdd = true;
     const photo = new File(['photo'], 'a.jpg');
     const e01 = new File(
       [new Uint8Array([0x45, 0x56, 0x46, 0x09, 0x0d, 0x0a, 0xff, 0x00])],
@@ -590,9 +591,62 @@ describe('DiskContext', () => {
       'tab-3': { file: photo },
     } as unknown as typeof env.tabData;
     const hook = renderHook(() => useDisk(), { wrapper });
-    await waitFor(() =>
-      expect([...hook.result.current.plainFiles]).toEqual([photo])
-    );
+    await waitFor(() => expect(hook.result.current.files).toEqual([photo]));
+  });
+
+  it('탭을 닫아도 탐색기에 남고, 다시 열거나 같은 파일을 골라도 줄이 늘지 않음', async () => {
+    const make = () => new File(['photo'], 'a.jpg', { lastModified: 5 });
+    const photo = make();
+    env.tabData = { 'tab-1': { file: photo } };
+    const hook = renderHook(() => useDisk(), { wrapper });
+    await waitFor(() => expect(hook.result.current.files).toEqual([photo]));
+
+    // 열려 있으면 그 탭으로
+    await act(async () => void (await hook.result.current.showFile(photo)));
+    expect(env.setActiveKey).toHaveBeenCalledWith('tab-1');
+    expect(processFile).not.toHaveBeenCalled();
+
+    // 닫았으면 다시 엶 (빠르게 두 번 눌러도 한 번)
+    env.tabData = {};
+    hook.rerender();
+    expect(hook.result.current.files).toEqual([photo]);
+    await act(async () => {
+      const { showFile } = hook.result.current;
+      await Promise.all([showFile(photo), showFile(photo)]);
+    });
+    expect(processFile).toHaveBeenCalledExactlyOnceWith(photo, undefined);
+
+    // 같은 파일을 다시 골라 열면 그 자리에
+    const again = make();
+    env.tabData = { 'tab-2': { file: again } };
+    hook.rerender();
+    await waitFor(() => expect(hook.result.current.files[0]).toBe(again));
+    expect(hook.result.current.files).toHaveLength(1);
+
+    act(() => hook.result.current.removeFile(again));
+    expect(hook.result.current.files).toHaveLength(0);
+    expect(env.closeTabs).toHaveBeenCalledWith(['tab-2']);
+  });
+
+  it('탭을 닫아 둔 디스크 이미지를 다시 골라 열어도 이미지는 하나', async () => {
+    env.autoAdd = true;
+    const make = () =>
+      new File(
+        [new Uint8Array([0x45, 0x56, 0x46, 0x09, 0x0d, 0x0a, 0xff, 0x00])],
+        'case.E01',
+        { lastModified: 5 }
+      );
+    env.tabData = { 'tab-1': { file: make() } };
+    const hook = renderHook(() => useDisk(), { wrapper });
+    await waitFor(() => expect(hook.result.current.images).toHaveLength(1));
+    env.tabData = {};
+    hook.rerender();
+    const again = make();
+    env.tabData = { 'tab-2': { file: again } };
+    hook.rerender();
+    await waitFor(() => expect(hook.result.current.images[0].file).toBe(again));
+    expect(hook.result.current.images).toHaveLength(1);
+    expect(hook.result.current.files).toHaveLength(0);
   });
 
   it('파일을 읽는 동안 이미지를 빼면 탭을 열지 않음', async () => {

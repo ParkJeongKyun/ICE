@@ -168,6 +168,21 @@ export const CloseBtn = styled.button.attrs({ type: 'button' })<{
   }
 `;
 
+/** 연 탭도 고른 폴더도 없을 때 */
+export const EmptyNote = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--main-color-reverse);
+`;
+
 export const TabContentContainer = styled.div`
   flex-grow: 1; // 남는 부분을 전부 차지
   padding: 0px;

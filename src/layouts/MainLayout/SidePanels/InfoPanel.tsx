@@ -22,7 +22,7 @@ const InfoPanel: React.FC = () => {
   return (
     <div>
       <DiskTree />
-      {v.fileInfo && <FileInfoCollapse />}
+      {v.fileInfo && activeData && <FileInfoCollapse />}
       {v.imageInfo && engines?.image && <ImageInfoCollapse />}
       {v.peInfo && !centered && engines?.pe && <PeInfoCollapse />}
     </div>

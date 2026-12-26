@@ -417,6 +417,34 @@ describe('읽기 문제', () => {
     ]);
   });
 
+  it('FAT 계열: 다른 폴더의 지워진 파일과 겹쳐도 내용 불확실', () => {
+    const image = emptyExfat();
+    image.set(
+      Buffer.concat([
+        entry('one', 11, 512, { dir: true }),
+        entry('two', 12, 512, { dir: true }),
+      ]),
+      at(3) + 96
+    );
+    image[at(2) + 1] |= 0b110; // 폴더 둘도 쓰는 중
+    image.set(
+      Buffer.concat([
+        entry('a', 20, 512, { gone: true }),
+        entry('c', 30, 512, { gone: true }),
+      ]),
+      at(11)
+    );
+    image.set(entry('b', 20, 300, { gone: true }), at(12));
+    const { session } = disks.open([source('x.img', image)]);
+    const doubts = (path: string) =>
+      disks.list(session, 0, path).entries.map((e) => [e.name, e.doubt]);
+    expect(doubts('/one')).toEqual([
+      ['a', 'shared'],
+      ['c', undefined],
+    ]);
+    expect(doubts('/two')).toEqual([['b', 'shared']]);
+  });
+
   it('지워진 폴더 찾기를 다시 하다가 그만두거나 뽑아도 앞서 찾은 것은 남음', () => {
     const usb = pluggable(
       'a.img',

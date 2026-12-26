@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 탭 위 줄: 탐색기에 없는 디스크 이미지면 '탐색기에 추가' 단추
+ * 탭 위 줄: 탐색기에 없는 디스크 이미지면 '안의 파일 보기' 단추
  * (이미지 안에서 꺼낸 디스크 이미지는 자동으로 넣지 않으므로 경로 끝에 단추)
  */
 import { fireEvent, render, screen } from '@testing-library/react';

@@ -371,6 +371,80 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(node(page, 'disk.img')).toBeVisible();
   });
 
+  test('일반 파일만 열어도 탐색기에 줄 수만큼만 보임', async ({ page }) => {
+    await page.goto('/ko');
+    await expect(tree(page)).toHaveCount(0);
+    await openFile(page, FIXTURES.jpeg);
+    await expect(node(page, basename(FIXTURES.jpeg))).toBeVisible();
+    await openFile(page, FIXTURES.png);
+    await expect(node(page, basename(FIXTURES.png))).toBeVisible();
+    // 찾기 줄은 이미지가 있을 때만, 파일 정보를 밀어내지 않게 낮게
+    await expect(page.getByRole('searchbox', { name: t.filter })).toHaveCount(
+      0
+    );
+    expect((await tree(page).boundingBox())!.height).toBeLessThan(60);
+
+    // 탭을 닫아도 탐색기에는 남고, 누르면 다시 열림 (VS Code처럼)
+    for (const _ of [0, 1])
+      await fileTabs(page)
+        .getByRole('button', { name: ko.common.close })
+        .first()
+        .click();
+    await expect(fileTabs(page)).toHaveCount(0);
+    await expect(page.getByText(t.pickFile)).toBeVisible();
+    await node(page, basename(FIXTURES.jpeg)).click();
+    await expect(fileTabs(page)).toHaveCount(1);
+    await expect(page.getByText(EXIF_MAKE)).toBeVisible();
+
+    // 디스크 이미지를 더하면 이미지가 위로
+    await openFile(page, FIXTURES.disk);
+    await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(
+      tree(page).getByRole('treeitem', { level: 1 }).first()
+    ).toHaveAttribute('aria-label', 'disk.img');
+  });
+
+  test('탭을 모두 닫아도 이미지가 탐색기에 있으면 첫 화면으로 가지 않음', async ({
+    page,
+  }) => {
+    await page.goto('/ko');
+    await openFile(page, FIXTURES.disk);
+    await expect(node(page, 'readme.txt')).toBeVisible({ timeout: 60_000 });
+    await fileTabs(page).getByRole('button', { name: ko.common.close }).click();
+    await expect(fileTabs(page)).toHaveCount(0);
+    // 폴더의 목록을 넓게, 파일이 있어야 하는 도구는 없이
+    const list = page.getByRole('grid', { name: t.fileList });
+    await expect(list).toBeVisible();
+    await expect(page.getByTestId('hex-viewer')).toHaveCount(0);
+    await expect(page.getByText(ko.fileInfo.title)).toHaveCount(0);
+
+    // 목록까지 닫으면 무엇을 할지 알림
+    await page.getByRole('button', { name: t.closeList }).click();
+    await expect(page.getByText(t.pickFile)).toBeVisible();
+
+    // 이미지 줄을 누르면 이미지의 탭이 다시 열리고, 보고 있을 때 누르면 접힘
+    await node(page, 'disk.img').click();
+    await expect(fileTabs(page)).toHaveCount(1);
+    await expect(node(page, 'readme.txt')).toBeVisible();
+    await node(page, 'disk.img').click();
+    await expect(node(page, 'readme.txt')).toHaveCount(0);
+    await node(page, 'disk.img').click();
+    // 두 번 눌러도 접히지 않음
+    await node(page, 'disk.img').dblclick();
+    await node(page, 'disk.img').click();
+    // 안의 파일도 마찬가지
+    await node(page, 'readme.txt').click();
+    await expect(fileTabs(page)).toHaveCount(2);
+
+    // 이미지까지 빼면 첫 화면
+    await tree(page).getByRole('button', { name: t.close }).click();
+    await confirmClose(page);
+    await expect(tree(page)).toHaveCount(0);
+    await expect(page.getByText(ko.home.openFile)).toBeVisible();
+  });
+
   test('나뉜 E01: 나머지 파일을 더해 열기', async ({ page }) => {
     await page.goto('/ko');
     await openFile(page, FIXTURES.splitE01);
@@ -446,7 +520,8 @@ test.describe('디스크 이미지 탐색기', () => {
     await openFile(page, FIXTURES.disk);
     const bar = page.getByRole('navigation', { name: t.detected });
     await expect(bar).toBeVisible();
-    await expect(tree(page)).toHaveCount(0);
+    // 그 전에는 여느 파일처럼 한 줄로
+    await expect(tree(page).getByRole('treeitem')).toHaveCount(1);
     await bar.getByRole('button', { name: t.open }).click();
     await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
       timeout: 60_000,

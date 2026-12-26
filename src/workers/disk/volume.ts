@@ -119,7 +119,7 @@ export class Volume {
   /** 파일의 빈 구간을 적지 않고 건너뛰는 파일시스템 */
   private readonly holes: boolean;
   private listings = new Map<string, Listing>();
-  /** 같은 자리를 쓴 지워진 파일들의 속성 (NTFS, 처음 필요할 때) */
+  /** 같은 자리를 쓴 지워진 파일들 (FAT은 번호, 나머지는 속성까지), 처음 필요할 때 */
   private shared?: Set<string> | null;
   /** 살아 있는 파일의 이름들: 상위 폴더 → [이름, 번호, 순번, 폴더인지] (망가진 폴더가 있을 때만) */
   private names?: LiveNames;
@@ -379,7 +379,7 @@ export class Volume {
       out.push(...this.entries(n, name, dir, parent, inDeleted));
     }
     out.forEach((it) => this.applyDoubt(it));
-    if (this.fat) this.sharedInside(out);
+    if (this.fat) this.markShared(out);
     uniqueNames(out, dir);
     return out;
   }
@@ -669,23 +669,53 @@ export class Volume {
   }
 
   /**
-   * FAT: 같은 폴더의 지워진 다른 파일과 자리가 겹치는 것 (볼륨 전체를 보려면 빈 자리를 모두 읽어야 해서 폴더 안에서만)
-   * 시작과 크기가 같으면 이름만 바꾼 같은 파일
+   * FAT: 지워진 다른 파일과 자리가 겹치는 것 (어느 폴더에 있든)
+   * 지워진 것의 기록이 한곳에 모여 있지 않아, 처음 필요할 때 모든 폴더를 한 번 읽음
    */
-  private sharedInside(items: Item[]) {
-    const seen = new Map<string, number>();
+  private markShared(items: Item[]) {
+    const gone = items.filter((it) => it.deleted && !it.dir && it.attr);
+    if (!gone.length) return;
+    this.shared ??= this.sharedInFat();
+    for (const it of gone)
+      if (!it.overwritten && this.shared.has(String(it.inode)))
+        it.doubt = 'shared';
+  }
+
+  private sharedInFat(): Set<string> {
     const spans: Parameters<typeof overlapping>[0] = [];
-    items.forEach((it, i) => {
-      const run = it.attr?.[8][0];
-      if (!it.deleted || it.dir || !run) return;
-      const same = `${run[0]}|${it.size}`;
-      const file = seen.get(same) ?? i;
-      seen.set(same, file);
-      for (const [block, count] of it.attr![8])
-        spans.push([block, block + count, String(i), file]);
+    // 시작과 크기가 같으면 이름만 바꾸거나 옮긴 같은 파일
+    const files = new Map<string, number>();
+    const folders = [{ inode: this.info.root, gone: false }];
+    const seen = new Set(folders.map((f) => f.inode));
+    this.apart(() => {
+      for (const { inode, gone } of folders) {
+        let names: NameAnswer[];
+        try {
+          names = this.dir(inode).entries;
+        } catch (error) {
+          // 읽지 못한 폴더는 볼 때 알림
+          if (!(error instanceof EngineError)) throw error;
+          continue;
+        }
+        for (const { name, addr, flags, meta } of names) {
+          if (!meta || name === '.' || name === '..') continue;
+          const deleted = gone || !!(flags & NAME.unallocated);
+          if (meta.type === META.dir) {
+            if (!seen.has(addr)) folders.push({ inode: addr, gone: deleted });
+            seen.add(addr);
+            continue;
+          }
+          const runs = this.exact(meta.attrs[0], meta, deleted)?.[8];
+          if (!deleted || !runs?.length) continue;
+          const same = `${runs[0][0]}|${meta.size}`;
+          const file = files.get(same) ?? addr;
+          files.set(same, file);
+          for (const [block, count] of runs)
+            spans.push([block, block + count, String(addr), file]);
+        }
+      }
     });
-    for (const i of overlapping(spans))
-      if (!items[+i].overwritten) items[+i].doubt = 'shared';
+    return overlapping(spans);
   }
 
   private key = (it: Item, attr: AttrAnswer) =>

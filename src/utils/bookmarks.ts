@@ -176,6 +176,13 @@ export function findBookmarkTab(
   return found.length === 1 ? found[0] : undefined;
 }
 
+/** 탐색기에 남아 있는 이 파일이 북마크한 파일인지 (이미지 안의 파일은 빼고) */
+export const isBookmarkFile = (b: Bookmark, file: File) =>
+  !b.disk &&
+  file.name === b.file.name &&
+  file.size === b.file.size &&
+  sameTimes(b.times, timesOf({ modified: file.lastModified }));
+
 /** 고른 범위의 바이트가 북마크할 때와 같은지 (파일을 읽지 못하면 예외) */
 export async function sameBytes(b: Bookmark, file: File) {
   if (!b.range) return true;
