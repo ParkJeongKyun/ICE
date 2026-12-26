@@ -90,6 +90,28 @@ test.describe('검색', () => {
     await expect.poll(() => selectedOffset(page)).toBe(12);
   });
 
+  test('긴 결과 줄이 패널을 옆으로 밀지 않음', async ({ page }) => {
+    await page.goto('/ko');
+    await openFile(page, {
+      name: 'long.txt',
+      mimeType: '',
+      buffer: Buffer.from('W'.repeat(60) + 'needle' + 'W'.repeat(60)),
+    });
+    await search(page, 'text', 'needle');
+    const rows = page.getByRole('list', { name: ko.searcher.results });
+    await expect(rows).toBeVisible();
+    // 바깥으로 올라가며 옆으로 넘치거나 밀린 칸이 없어야 함
+    expect(
+      await rows.evaluate((el) => {
+        const wide: string[] = [];
+        for (let e: Element | null = el; e; e = e.parentElement)
+          if (e.scrollLeft > 0 || e.scrollWidth > e.clientWidth + 1)
+            wide.push(`${e.className} ${e.scrollWidth}>${e.clientWidth}`);
+        return wide;
+      })
+    ).toEqual([]);
+  });
+
   test('결과가 많으면 이어서 찾음', async ({ page }) => {
     await page.goto('/ko');
     await openFile(page, {

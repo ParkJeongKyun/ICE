@@ -323,6 +323,8 @@ export const IceContent = styled.div`
 // 오른쪽 사이드바 (PC: 고정 너비 사이드바, 모바일: 탭으로 전환)
 export const IceRightSider = styled.div<SiderProps>`
   display: grid;
+  /* 긴 검색 결과가 칸보다 넓게 밀어내 왼쪽이 잘리지 않게 */
+  grid-template-columns: minmax(0, 1fr);
   background-color: var(--main-bg-color);
   color: var(--main-color);
   overflow: auto;
