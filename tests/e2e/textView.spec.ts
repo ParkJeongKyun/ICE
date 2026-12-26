@@ -192,6 +192,24 @@ test('큰 글 파일: 헥스 뷰어처럼 끊김 없이 스크롤하고, 막대�
   await page.keyboard.press('Home');
   await expect.poll(first).toBe(0);
 
+  // 아래로 끌고 나가면 굴러가며 고르고, 놓아도 보던 자리에 머무름
+  const area = (await text(page).boundingBox())!;
+  const from = await boxOf(page, line(2));
+  await page.mouse.move(from.left + 1, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.left + 60, area.y + area.height + 20, {
+    steps: 5,
+  });
+  await expect.poll(first).toBeGreaterThan(8);
+  await page.mouse.up();
+  await expect.poll(() => selectedOffset(page)).toBe(30);
+  const stayed = await first();
+  await page.waitForTimeout(300);
+  expect(await first()).toBe(stayed);
+  expect(stayed).toBeGreaterThan(8);
+  await page.keyboard.press('Home');
+  await expect.poll(first).toBe(0);
+
   // 막대를 가운데로 끌면 파일의 가운데쯤, 끝까지 끌면 마지막 줄
   const thumb = page.getByTestId('text-scrollbar-thumb');
   const track = (await page.getByTestId('text-scrollbar').boundingBox())!;

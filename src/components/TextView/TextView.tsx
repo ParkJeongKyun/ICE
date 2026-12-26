@@ -261,7 +261,10 @@ const TextView: React.FC<{
           Math.min(selection.start, selection.end),
           Math.max(selection.start, selection.end) + 1,
         ]);
-  const target = drag ? null : (picked?.[0] ?? null);
+  const target =
+    selection.start === null || selection.end === null
+      ? null
+      : Math.min(selection.start, selection.end);
 
   // 처음, 폭·높이·인코딩이 바뀌었을 때: 보던 자리 그대로
   // 헥스나 검색에서 다른 자리를 고르면 그리로 (이미 보이면 그대로)
@@ -288,8 +291,11 @@ const TextView: React.FC<{
 
   /** 바이트 from부터 to 앞까지 고름 */
   const pick = useCallback(
-    (from: number, to: number) =>
-      hexViewerRef.current?.scrollToIndex(from, Math.max(1, to - from)),
+    (from: number, to: number) => {
+      // 여기서 고른 것은 따라가지 않음 (끌어서 굴러 내려온 뒤 놓아도 보던 자리 그대로)
+      followed.current = from;
+      hexViewerRef.current?.scrollToIndex(from, Math.max(1, to - from));
+    },
     [hexViewerRef]
   );
 
@@ -328,6 +334,8 @@ const TextView: React.FC<{
     // 위치를 누르면 그 줄 전체
     if ((e.target as Element).closest('[data-offset]'))
       return pick(at.row.start, at.row.at[at.row.text.length]);
+    // 세 번 누르면 줄
+    if (e.detail > 2) return pick(at.row.start, at.row.at[at.row.text.length]);
     if (e.detail === 2) {
       // 두 번 누르면 낱말
       const word = /[\p{L}\p{N}_]/u;

@@ -73,6 +73,8 @@ export const SelectButton = styled.button<{ $variant: SelectVariant }>`
 /** 맨 위 층(popover)에 띄워 어느 칸에도 잘리거나 가려지지 않음 */
 export const SelectDropdown = styled.div`
   inset: auto;
+  /* popover를 모르는 브라우저에서도 설정 창(1101)보다 위에 */
+  z-index: 1200;
   box-sizing: border-box;
   margin: 0;
   padding: 5px;

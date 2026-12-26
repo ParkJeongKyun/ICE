@@ -92,6 +92,7 @@ export const Note = styled.div<{ $bad?: boolean }>`
   align-items: center;
   gap: 2px 8px;
   padding: 3px 8px;
+  text-align: left;
   font-size: 0.68rem;
   border-bottom: 1px solid var(--main-line-color);
   color: ${({ $bad }) =>

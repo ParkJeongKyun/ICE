@@ -47,7 +47,7 @@ test('포맷한 디스크: 지워진 폴더를 찾아 목록·찾기에 보이�
 
   await button(page, t.lostStart).click();
   await expect(
-    page.getByText(/지워진 폴더 \d+개와 파일 \d+개를/)
+    page.getByText(/삭제된 폴더 \d+개와 파일 \d+개를/)
   ).toBeVisible();
   await list(page).getByRole('row', { name: '$OrphanFiles' }).dblclick();
   const photo = list(page).getByRole('row', { name: /IMG_0001\.JPG/ });
@@ -91,7 +91,7 @@ test('포맷한 exFAT: 원래 이름의 폴더와 사진을 찾아 표시 없이
   await openFile(page, formattedExfat(readFileSync(FIXTURES.jpeg)));
   await expect(page.getByText(t.emptyRoot)).toBeVisible({ timeout: 60_000 });
   await button(page, t.lostStart).click();
-  await expect(page.getByText(/지워진 폴더 2개와 파일 2개를/)).toBeVisible();
+  await expect(page.getByText(/삭제된 폴더 2개와 파일 2개를/)).toBeVisible();
   for (const name of [/OrphanFiles/, /folder_10\b/, /여행 사진/])
     await list(page).getByRole('row', { name }).dblclick();
   const photo = list(page).getByRole('row', { name: /바다\.jpg/ });
@@ -175,7 +175,7 @@ test('디스크 엔진이 다시 시작돼 찾은 것이 사라지면, 앞의 �
   await openFile(page, formatted());
   await expect(page.getByText(t.emptyRoot)).toBeVisible({ timeout: 60_000 });
   await button(page, t.lostStart).click();
-  await expect(page.getByText(/지워진 폴더 \d+개와/)).toBeVisible();
+  await expect(page.getByText(/삭제된 폴더 \d+개와/)).toBeVisible();
   await button(page, t.search).click();
   const panel = page.getByRole('region', { name: t.searchAll });
   await panel.getByRole('searchbox').first().fill('IMG_0001');
@@ -199,7 +199,7 @@ test('디스크 엔진이 다시 시작돼 찾은 것이 사라지면, 앞의 �
   await button(page, t.files).click();
   await expect(page.getByText(t.emptyRoot)).toBeVisible();
   await button(page, t.lostStart).click();
-  await expect(page.getByText(/지워진 폴더 \d+개와/)).toBeVisible();
+  await expect(page.getByText(/삭제된 폴더 \d+개와/)).toBeVisible();
 });
 
 test('지워진 폴더를 찾는 동안 전체 찾기를 해도 읽지 못했다고 하지 않고 함께 나옴', async ({
