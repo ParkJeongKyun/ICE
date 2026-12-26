@@ -185,6 +185,10 @@
     "title": "File Not Open",
     "message": "The bookmarked file is not open, or several open files match it.\nOpen the file or its disk image first."
   },
+  "BOOKMARK_EXISTS": {
+    "title": "Already Bookmarked",
+    "message": "This file or range is already in the list."
+  },
   "BOOKMARKS_LOADED": {
     "title": "Bookmarks Loaded",
     "message": "Bookmarks were loaded."

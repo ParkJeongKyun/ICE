@@ -64,6 +64,7 @@ test('파일과 범위를 북마크해 보고서로 만들고, 저장한 것을 
   expect(html).toContain('중요 &lt;b&gt;증거&lt;/b&gt;');
   expect(html).toContain('00000004  64');
   expect(html).toContain(ko.diskExplorer.noTimeZone);
+  expect(html).toContain(t.noStoredHash);
   const csv = await exported(page, t.exportCsv);
   expect(csv.trim().split('\r\n')).toHaveLength(3);
 
@@ -123,8 +124,34 @@ test('탭을 닫은 파일의 북마크를 누르면 탐색기에 있는 파일�
   await tab.getByRole('button', { name: ko.common.close }).click();
   await expect(tab).toHaveCount(0);
   await notesTab(page).click();
+  // 누르면 바로 열리므로 먼저 열라고 하지 않음
+  await expect(
+    page.getByText(t.openToJump.replace('{name}', 'sample.jpg'))
+  ).toHaveCount(0);
   await button(page, 'sample.jpg').click();
   await expect(tab).toHaveCount(1);
+
+  // 같은 파일은 두 번 담지 않음
+  await notesTab(page).click();
+  await button(page, t.addFile).click();
+  await expect(
+    page.getByText(messages.BOOKMARK_EXISTS.title).filter({ visible: true })
+  ).toBeVisible();
+  const items = page.getByRole('list', { name: t.title }).getByRole('listitem');
+  await expect(items).toHaveCount(1);
+
+  // 메모를 적은 북마크는 지우기 전에 물어봄
+  await items.getByLabel(t.note).fill('중요');
+  const remove = items.getByRole('button', { name: new RegExp(t.remove) });
+  const dialog = page.getByRole('dialog', {
+    name: t.removeTitle.replace('{name}', 'sample.jpg'),
+  });
+  await remove.click();
+  await dialog.getByRole('button', { name: ko.common.cancel }).click();
+  await expect(items).toHaveCount(1);
+  await remove.click();
+  await dialog.getByRole('button', { name: t.removeLeftover }).click();
+  await expect(items).toHaveCount(0);
 });
 
 test('어디에도 저장하지 않은 북마크가 있으면 나갈 때 확인', async ({

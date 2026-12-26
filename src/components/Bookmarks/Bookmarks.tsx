@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CollapseContent } from '@/components/common/Collapse/Collapse.styles';
+import ConfirmDialog from '@/components/common/ConfirmDialog/ConfirmDialog';
 import NoteIcon from '@/components/common/Icons/NoteIcon';
 import TrashIcon from '@/components/common/Icons/TrashIcon';
 import {
@@ -85,11 +86,13 @@ const Bookmarks: React.FC = () => {
     hash,
     cancelHash,
     check,
-    imagesOf,
+    canOpen,
   } = useBookmarks();
   const { saveCase } = useCaseFile();
   const showRange = useShowRange();
   const { html, csv, place } = useReport();
+  // 메모를 적은 북마크는 지우기 전에 물어봄 (되돌릴 수 없으므로)
+  const [asked, setAsked] = useState<Bookmark | null>(null);
   // 새로 연 탭까지 보도록 최신 값으로
   const tabs = useRef(tabData);
   tabs.current = tabData;
@@ -134,11 +137,13 @@ const Bookmarks: React.FC = () => {
                   <IconButton
                     aria-label={`${t('remove')}: ${b.file.name}`}
                     title={t('remove')}
-                    onClick={() => remove(b.id)}
+                    onClick={() => (b.note.trim() ? setAsked(b) : remove(b.id))}
                   >
                     <TrashIcon width={14} height={14} />
                   </IconButton>
                 </ItemHead>
+                {/* 이름이 같은 파일을 구별하도록 */}
+                {b.disk && <Detail>{b.disk.path}</Detail>}
                 {b.range && (
                   <Detail>
                     {formatOffset(b.range.offset, config.ui.numberBase)} ·{' '}
@@ -147,7 +152,7 @@ const Bookmarks: React.FC = () => {
                 )}
                 {b.changed && <Detail>{t('changedContent')}</Detail>}
                 {/* 파일이 없어도 메모와 보고서는 되고, 그 위치로 가는 것만 안 됨 */}
-                {!key && !(b.disk && imagesOf(b).length) && (
+                {!canOpen(b) && (
                   <Detail>
                     {t('openToJump', { name: b.disk?.image ?? b.file.name })}
                   </Detail>
@@ -218,6 +223,15 @@ const Bookmarks: React.FC = () => {
             <InlineButton onClick={saveCase}>{t('save')}</InlineButton>
           </Buttons>
         </>
+      )}
+      {asked && (
+        <ConfirmDialog
+          title={t('removeTitle', { name: asked.file.name })}
+          text={t('removeText')}
+          action={t('removeLeftover')}
+          onConfirm={() => remove(asked.id)}
+          onClose={() => setAsked(null)}
+        />
       )}
     </CollapseContent>
   );

@@ -131,6 +131,8 @@ interface DiskContextType {
   showFile: (file: File) => Promise<TabKey | null>;
   /** 파일을 탐색기에서 빼고 탭도 닫음 */
   removeFile: (file: File) => void;
+  /** 이미지 안에서 꺼낸 파일이면 그 출처 */
+  originOf: (file: File) => DiskSource | undefined;
   /** 이미지를 빼면 함께 닫을 탭: 이미지 파일과 그 안에서 연 파일 */
   tabsOf: (key: string) => TabKey[];
   /** 이미지를 탐색기에서 빼고, 이미지 파일과 그 안에서 연 파일의 탭도 닫음 */
@@ -662,6 +664,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     [tabData, setActiveKey, processFile]
   );
 
+  const originOf = useCallback((file: File) => sources.current.get(file), []);
+
   const removeFile = useCallback(
     (file: File) => {
       setListed((prev) => prev.filter((f) => f !== file));
@@ -993,6 +997,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       files,
       showFile,
       removeFile,
+      originOf,
       tabsOf,
       removeImage,
       toggle,
@@ -1043,6 +1048,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       files,
       showFile,
       removeFile,
+      originOf,
       tabsOf,
       removeImage,
       toggle,

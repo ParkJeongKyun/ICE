@@ -47,6 +47,9 @@ export interface Bookmark {
     assumed?: boolean;
     doubt?: DiskEntry['doubt'];
     encrypted?: boolean;
+    mismatch?: boolean;
+    /** 유닉스 계열: 권한과 소유자 */
+    owner?: string;
   };
   /** 헥스 뷰어에서 고른 범위 (bytes: 앞부분을 16진수로) */
   range?: { offset: number; length: number; bytes: string };
@@ -99,6 +102,8 @@ export function createBookmark(
       assumed: diskSource.entry.assumed,
       doubt: diskSource.entry.doubt,
       encrypted: diskSource.entry.encrypted,
+      mismatch: diskSource.entry.mismatch,
+      owner: diskSource.entry.owner,
     },
     range: range && {
       offset: range.offset,
@@ -242,7 +247,7 @@ export function parseBookmarks(json: string): {
     info: {
       name: text(info.name) ?? '',
       author: text(info.author) ?? '',
-      memo: (text(info.memo, Infinity) ?? '').replace(/\r\n?/g, '\n'),
+      memo: lines(text(info.memo, Infinity)),
     },
   };
 }
@@ -252,6 +257,8 @@ const object = (v: unknown): Raw =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {};
 const text = (v: unknown, max = 4096) =>
   typeof v === 'string' ? v.slice(0, max) : undefined;
+/** 줄바꿈을 입력칸과 같은 모양으로 (보고서에서 \r이 제어 문자로 드러나지 않게) */
+const lines = (s = '') => s.replace(/\r\n?/g, '\n');
 const count = (v: unknown) =>
   Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : undefined;
 const matching = (v: unknown, pattern: RegExp) =>
@@ -284,7 +291,7 @@ function parseOne(value: unknown): Bookmark | null {
   }
   const out: Bookmark = {
     id,
-    note: text(b.note, MAX_NOTE) ?? '',
+    note: lines(text(b.note, MAX_NOTE)),
     added,
     file: { name, size, type: text(file.type, 200) },
     times,
@@ -319,6 +326,8 @@ function parseOne(value: unknown): Bookmark | null {
           ? disk.doubt
           : undefined,
       encrypted: disk.encrypted === true || undefined,
+      mismatch: disk.mismatch === true || undefined,
+      owner: text(disk.owner, 100),
     };
   }
   if (b.range) {

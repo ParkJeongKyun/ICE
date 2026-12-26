@@ -38,6 +38,7 @@ export const TOAST_DEFAULTS: Record<
   BOOKMARK_NOT_OPEN: { type: 'warning', duration: 8000 },
   BOOKMARK_CHANGED: { type: 'warning', duration: 10000 },
   BOOKMARK_READ_FAILED: { type: 'error', duration: 8000 },
+  BOOKMARK_EXISTS: { type: 'info', duration: 4000 },
   BOOKMARKS_LOADED: { type: 'success', duration: 4000 },
   BOOKMARKS_INVALID: { type: 'error', duration: 8000 },
 

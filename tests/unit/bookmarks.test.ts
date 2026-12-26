@@ -104,6 +104,8 @@ describe('createBookmark', () => {
           accessed: 4000,
           nameTimes: [5000, 6000, 0, 8000],
           encrypted: true,
+          mismatch: true,
+          owner: '-rw-r--r-- 1000:1000',
         })
       )
     );
@@ -120,7 +122,11 @@ describe('createBookmark', () => {
     const info = { name: '', author: '', memo: '' };
     const [loaded] = parseBookmarks(serializeBookmarks([b], info)).bookmarks;
     expect(loaded.times).toEqual(b.times);
-    expect(loaded.disk?.encrypted).toBe(true);
+    expect(loaded.disk).toMatchObject({
+      encrypted: true,
+      mismatch: true,
+      owner: '-rw-r--r-- 1000:1000',
+    });
   });
 
   it('디스크 이미지에 수정 시각이 없으면 비워 둠', () => {
@@ -206,6 +212,15 @@ describe('사건 메모', () => {
     expect(mergeMemo('USB 10개', '1')).toBe('USB 10개\n\n1');
   });
 
+  it('줄바꿈은 입력칸과 같은 모양으로 (보고서에 제어 문자로 나오지 않게)', () => {
+    const b = { ...createBookmark(tab()), note: '가\r\n나' };
+    const info = { name: '', author: '', memo: '다\r\n라' };
+    const file = parseBookmarks(serializeBookmarks([b], info));
+    expect([file.bookmarks[0].note, file.info.memo]).toEqual([
+      '가\n나',
+      '다\n라',
+    ]);
+  });
   it('긴 메모도 잘리지 않고, 메모가 없는 파일도 읽음', () => {
     const memo = '가'.repeat(200_000);
     const info = { name: '', author: '', memo };

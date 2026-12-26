@@ -34,7 +34,7 @@ export function useReport() {
   const tDisk = useTranslations('diskExplorer');
   const locale = useLocale();
   const { config } = useConfig();
-  const { images, verifications } = useDisk();
+  const { images, verifications, originOf } = useDisk();
   const { imagesOf } = useBookmarks();
   const partitionName = usePartitionName();
   const verificationText = useVerificationText();
@@ -121,9 +121,15 @@ export function useReport() {
               ...opened.map((image) => {
                 const check = verifications[image.key];
                 const checked = check && 'md5' in check ? check : undefined;
+                const from = originOf(image.file);
                 return {
                   title: image.file.name,
                   rows: present([
+                    [
+                      t('takenFrom'),
+                      from &&
+                        `${from.imageName} › ${partitionName(from.partitionInfo)} › ${from.entry.path}`,
+                    ],
                     [
                       tDisk('size'),
                       getBytes(image.info?.size ?? image.file.size),
@@ -138,10 +144,11 @@ export function useReport() {
                     ),
                     [
                       tDisk('verify'),
-                      image.info?.format === 'ewf' &&
-                        (check && check.status !== 'running'
+                      image.info?.format !== 'ewf'
+                        ? t('noStoredHash')
+                        : check && check.status !== 'running'
                           ? verificationText(check)
-                          : t('notVerified')),
+                          : t('notVerified'),
                     ],
                     [tDisk('md5Now'), checked?.md5],
                     [tDisk('sha1Now'), checked?.sha1],
@@ -173,6 +180,7 @@ export function useReport() {
                   when(b.times[key]),
                 ]),
                 [tDisk('mftId'), b.disk?.mft?.toString()],
+                [tDisk('owner'), b.disk?.owner],
                 ['MD5', b.hashes?.md5 ?? t('noHash')],
                 ['SHA-256', b.hashes?.sha256 ?? t('noHash')],
                 [
@@ -195,6 +203,8 @@ export function useReport() {
       imagesOf,
       locale,
       numberBase,
+      originOf,
+      partitionName,
       place,
       state,
       t,
@@ -216,6 +226,7 @@ export function useReport() {
           t('type'),
           ...TIME_KEYS.map((key) => tDisk(key)),
           tDisk('mftId'),
+          tDisk('owner'),
           'MD5',
           'SHA-256',
           t('rangeStart'),
@@ -231,6 +242,7 @@ export function useReport() {
           b.file.type,
           ...TIME_KEYS.map((key) => when(b.times[key])),
           b.disk?.mft,
+          b.disk?.owner,
           b.hashes?.md5,
           b.hashes?.sha256,
           b.range?.offset,

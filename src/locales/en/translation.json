@@ -661,6 +661,10 @@
     "lostPartial": "Some places or folders could not be read to the end. Some folders or files may be missing."
   },
   "bookmarks": {
+    "removeTitle": "Remove bookmark for {name}?",
+    "removeText": "Its note will be removed too. This cannot be undone.",
+    "noStoredHash": "Not done: the image has no recorded hash to compare",
+    "takenFrom": "Taken from",
     "title": "Bookmarks",
     "addFile": "Bookmark File",
     "addRange": "Bookmark Selection ({count, number} bytes)",
