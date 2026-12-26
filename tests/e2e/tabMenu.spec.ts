@@ -55,7 +55,9 @@ test('탭 메뉴로 여러 탭을 닫고, 닫은 파일은 탐색기에 남음',
   const box = (await memo.boundingBox())!;
   await page.mouse.move(box.x + 80, box.y + 16);
   await page.mouse.down();
-  await page.mouse.move(420, 70, { steps: 4 });
+  const row = (await tabs.nth(1).boundingBox())!;
+  // (첫 탭은 가리지 않고, 메뉴가 펼쳐질 자리는 덮게)
+  await page.mouse.move(row.x + 80, row.y + 16, { steps: 4 });
   await page.mouse.up();
   await tabs.nth(0).click({ button: 'right' });
   await item(t.close).click({ trial: true });

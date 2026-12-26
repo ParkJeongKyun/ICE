@@ -314,7 +314,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(exfat).toHaveAttribute('aria-disabled', 'true');
   });
 
-  test('관련 없는 탭에서는 파일 목록을 숨김 (탐색기는 열어 둔 그대로)', async ({
+  test('관련 없는 파일을 열어도 목록과 탐색기는 그대로, 탭 줄도 같은 자리', async ({
     page,
   }) => {
     await page.goto('/ko');
@@ -323,10 +323,20 @@ test.describe('디스크 이미지 탐색기', () => {
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(list).toBeVisible();
 
-    // 일반 사진을 열면 헥스 뷰어 자리를 그대로 (파일 목록 없음)
+    // 탭 줄은 목록 아래, 어떤 탭을 보든 같은 자리
+    const tabRow = page.getByRole('tablist', { name: ko.common.openFiles });
+    const top = async () => (await tabRow.boundingBox())!.y;
+    const at = await top();
+    const box = (await list.boundingBox())!;
+    expect(at).toBeGreaterThanOrEqual(box.y + box.height - 1);
+    await list.getByRole('row', { name: 'readme.txt', exact: true }).dblclick();
+    await expect(tabRow.getByRole('tab')).toHaveCount(2);
+    expect(await top()).toBe(at);
+    await tabRow.getByRole('tab').nth(1).getByRole('button').click();
     await openFile(page, FIXTURES.jpeg);
     await expect(page.getByText(EXIF_MAKE)).toBeVisible();
-    await expect(list).toHaveCount(0);
+    await expect(list).toBeVisible();
+    expect(await top()).toBe(at);
     await expect(tree(page)).toBeVisible();
     // 연 사진도 이미지 아래에 한 줄로 (디스크 이미지는 이미지 줄 하나뿐)
     // 긴 파티션 이름이 있어도 오른쪽 끝의 단추가 칸 밖으로 잘리지 않음
@@ -337,9 +347,9 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(photo).toHaveAttribute('aria-selected', 'true');
     await expect(node(page, 'disk.img')).toHaveCount(1);
 
-    // 디스크 이미지 탭으로 돌아오면 다시 보임
     await page.getByRole('tab', { name: /disk\.img/ }).click();
     await expect(list).toBeVisible();
+    expect(await top()).toBe(at);
     await expect(tree(page)).toBeVisible();
     await expect(photo).toHaveAttribute('aria-selected', 'false');
 
@@ -538,7 +548,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(bar).toHaveCount(0);
   });
 
-  test('가운데 나누기: 이미지는 목록만, 연 파일은 나란히, 헥스만 보다가 폴더를 고르면 다시 목록', async ({
+  test('가운데 나누기: 위는 목록 아래는 헥스, 접은 칸도 위치로 이동하거나 폴더를 고르면 다시 보임', async ({
     page,
   }) => {
     await page.goto('/ko');
@@ -551,16 +561,16 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(
       list.getByRole('row', { name: 'readme.txt', exact: true })
     ).toBeVisible({ timeout: 60_000 });
+    await expect(hex).toBeVisible();
+    // 파일 칸을 접었어도 위치로 이동하면 헥스 뷰어가 보임
+    await view(ko.centerView.fileFold).click();
     await expect(hex).toBeHidden();
-    // 위치로 이동하면 헥스 뷰어도 보임
     const offset = page.getByPlaceholder(ko.offsetNavigator.hexPlaceholder);
     await offset.fill('1FE');
     await offset.press('Enter');
     await expect(hex).toBeVisible();
     await expect.poll(() => selectedOffset(page)).toBe(0x1fe);
     await expect(list).toBeVisible();
-    await view(ko.centerView.fileFold).click();
-    await expect(hex).toBeHidden();
 
     await list.getByRole('row', { name: 'readme.txt', exact: true }).dblclick();
     await expect(hex).toBeVisible();
@@ -572,11 +582,13 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(list).toBeVisible();
     await expect(node(page, 'DCIM')).toBeVisible();
 
-    // 디스크와 상관없는 파일에는 디스크 칸이 없음
+    // 접은 것은 어느 탭에서든 그대로 (상관없는 파일도)
+    await view(ko.centerView.diskFold).click();
     await openFile(page, FIXTURES.png);
     await expect(page.getByRole('tab', { name: /sample\.png/ })).toBeVisible();
-    await expect(view(ko.centerView.diskFold)).toHaveCount(0);
-    await expect(view(ko.centerView.diskOpen)).toHaveCount(0);
+    await expect(list).toHaveCount(0);
+    await view(ko.centerView.diskOpen).click();
+    await expect(list).toBeVisible();
   });
 
   test('이미지 두 개: 다른 이미지의 폴더를 골라도 목록, 탐색기 접힘은 탭을 바꿔도 그대로', async ({
@@ -631,13 +643,13 @@ test.describe('디스크 이미지 탐색기', () => {
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(list).toBeVisible();
     await page.getByRole('button', { name: ko.centerView.fileOpen }).click();
-    // 탭, 목록, 헥스 뷰어가 위에서부터 겹치지 않고 보임
+    // 목록, 탭, 헥스 뷰어가 위에서부터 겹치지 않고 보임
     const tab = page.getByRole('tab', { name: /disk\.img/ });
     await tab.click();
     const hex = page.getByTestId('hex-viewer');
     await expect(hex).toBeInViewport();
     const boxes = await Promise.all(
-      [tab, list, hex].map((l) => l.boundingBox())
+      [list, tab, hex].map((l) => l.boundingBox())
     );
     for (const [above, below] of [
       [boxes[0]!, boxes[1]!],
@@ -675,12 +687,11 @@ test.describe('디스크 이미지 탐색기', () => {
 
     // 파일 목록: 항목이 하나뿐인 폴더도 정한 높이, 끌어서 늘림
     await node(page, 'DCIM').click();
-    await page.getByRole('button', { name: ko.centerView.fileOpen }).click();
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(
       list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
     ).toBeVisible();
-    // 선이 맞음: 탭 줄은 '탐색기' 제목 줄과, 메뉴 줄은 찾기 칸 줄과 같은 높이에서 끝남
+    // 선이 맞음: 메뉴 줄은 '탐색기' 제목 줄과, 경로 줄은 찾기 칸 줄과 같은 높이에서 끝남
     const lines = () =>
       page.evaluate(() => {
         const bottom = (el: Element | null) =>
@@ -689,15 +700,15 @@ test.describe('디스크 이미지 탐색기', () => {
         const section = document.querySelector('[role=grid]')!.parentElement!;
         return [
           bottom(treeEl.parentElement!.previousElementSibling),
-          bottom(section.previousElementSibling),
+          bottom(section.children[0]),
           bottom(treeEl.previousElementSibling),
-          bottom(section.firstElementChild),
+          bottom(section.children[1]),
         ];
       });
     await expect
       .poll(async () => {
-        const [title, tabs, filter, menu] = await lines();
-        return [tabs - title, menu - filter];
+        const [title, menu, filter, path] = await lines();
+        return [menu - title, path - filter];
       })
       .toEqual([0, 0]);
     // 왼쪽 칸 크기 조절 막대에 마우스를 올리면 두꺼워진 막대가 열 머리 줄 위에 보임 (머리 줄이 덮지 않음)
@@ -915,8 +926,9 @@ test('이미지 두 개: 다른 이미지의 탭이나 파일로 가면 목록�
     .getByRole('button', { name: ko.centerView.diskFold, exact: true })
     .click();
   await page.getByRole('tab', { name: 'disk.img' }).click();
-  await expect(row('IMG_0001.JPG')).toBeVisible();
-  await page.getByRole('tab', { name: 'just_a_file.txt' }).click();
   await expect(list).toBeHidden();
   await expect(page.getByTestId('hex-viewer')).toBeVisible();
+  // 탐색기에서 이미지를 누르면 그 안을 보려는 것이라 펼침
+  await node(page, 'ntfs.E01').click();
+  await expect(row('just_a_file.txt')).toBeVisible();
 });

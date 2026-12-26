@@ -308,6 +308,19 @@ const TabWindow: React.FC = () => {
       onDragOver={handleGlobalDragOver}
       onDrop={handleDrop}
     >
+      {/* 위 칸: 디스크. 고른 폴더의 파일 목록 (보이지 않을 때도 정렬·조건이 남게 스스로 가림) */}
+      <DiskFileList />
+      {/* 이미지 전체에서 찾기, 야라 (열면 파일 목록 자리에) */}
+      <DiskSearch />
+      {/* 접었어도 무엇이 있는지와 펼치는 단추는 남김 */}
+      {disk && view === 'hex' && (
+        <ListHeader>
+          <DiskNav imageKey={disk.imageKey} view={disk.panel} />
+          <Spacer />
+          <FoldButton pane="disk" />
+        </ListHeader>
+      )}
+      {/* 아래 칸: 연 파일들의 탭과, 고른 파일 (헥스와 분석) */}
       <TabRow $empty={isEmpty}>
         <TabsContainer
           ref={tabsContainerRef}
@@ -343,19 +356,6 @@ const TabWindow: React.FC = () => {
       {menu && tabData[menu.tab] && (
         <TabMenu place={menu} close={close} onClose={closeMenu} />
       )}
-      {/* 위 칸: 디스크. 고른 폴더의 파일 목록 (보이지 않을 때도 정렬·조건이 남게 스스로 가림) */}
-      <DiskFileList />
-      {/* 이미지 전체에서 찾기, 야라 (열면 파일 목록 자리에) */}
-      <DiskSearch />
-      {/* 접었어도 무엇이 있는지와 펼치는 단추는 남김 */}
-      {disk && view === 'hex' && (
-        <ListHeader>
-          <DiskNav imageKey={disk.imageKey} view={disk.panel} />
-          <Spacer />
-          <FoldButton pane="disk" />
-        </ListHeader>
-      )}
-      {/* 아래 칸: 고른 파일 (헥스와 분석) */}
       {view !== 'list' && <DiskBreadcrumb />}
       <FileBar />
       <FileAnalysis />

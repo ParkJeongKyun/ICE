@@ -172,6 +172,7 @@ const DiskTree: React.FC = () => {
     openSearch,
     files,
     showFile,
+    openFiles,
     removeFile,
   } = useDisk();
   const { upper } = useCenterView();
@@ -464,6 +465,7 @@ const DiskTree: React.FC = () => {
     ) {
       // 이미지 파일의 탭으로 (닫았으면 다시 엶), 이미 보고 있으면 아래에서 접고 펼침
       void showFile(row.image.file);
+      openFiles(row.image.key);
     } else if (row.kind === 'more') {
       setShown((prev) => ({
         ...prev,

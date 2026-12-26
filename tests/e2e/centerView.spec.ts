@@ -27,9 +27,7 @@ function diskWithExe() {
   return { name: 'disk.img', mimeType: '', buffer: image };
 }
 
-test('언어를 바꿔도 보던 분석과 나눈 모양 그대로 (열어 둔 이미지의 목록으로 바뀌지 않음)', async ({
-  page,
-}) => {
+test('언어를 바꿔도 보던 분석과 접은 모양 그대로', async ({ page }) => {
   await page.goto('/ko');
   await openFile(page, FIXTURES.disk);
   await expect(page.getByRole('grid', { name: d.fileList })).toBeVisible({
@@ -39,8 +37,8 @@ test('언어를 바꿔도 보던 분석과 나눈 모양 그대로 (열어 둔 �
   await expect(
     page.getByRole('region', { name: ko.fileAnalysis.title })
   ).toContainText('PE32', { timeout: 60_000 });
-  // 분석만 넓게
-  await button(page, v.together).click();
+  // 디스크 칸을 접고 분석만 넓게
+  await button(page, v.diskFold).click();
   await expect(page.getByTestId('hex-viewer')).toBeHidden();
 
   await button(page, ko.settings.title).click();
@@ -126,8 +124,6 @@ test('찾기 창을 가렸다 다시 보아도 고른 줄과 스크롤이 그대
   await expect(grid).toBeHidden();
   await button(page, v.diskOpen).click();
   await expect(grid).toBeVisible();
-  // 펼치면 두 칸이라 목록이 낮아짐: 앞과 같은 높이로
-  await button(page, v.fileFold).click();
   await expect.poll(async () => [await top(), await chosen()]).toEqual(before);
 });
 

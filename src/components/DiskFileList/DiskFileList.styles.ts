@@ -42,19 +42,19 @@ export const ListHeader = styled.div`
   display: flex;
   align-items: center;
   gap: 4px;
-  /* 왼쪽 탐색기의 찾기 칸 줄과 같은 높이 (아래 선이 맞음, 탭 줄은 제목 줄과) */
+  /* 왼쪽 탐색기의 제목 줄과 같은 높이 (아래 선이 맞음) */
   box-sizing: border-box;
   flex-shrink: 0;
-  height: calc(27px + var(--touch-bar));
+  height: calc(26px + var(--touch-bar));
   padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color);
   font-size: 0.74rem;
   white-space: nowrap;
 `;
 
-/** 지금 폴더의 경로 줄 */
+/** 지금 폴더의 경로 줄 (왼쪽 탐색기의 찾기 칸 줄과 같은 높이) */
 export const PathRow = styled(ListHeader)`
-  height: calc(26px + var(--touch-bar));
+  height: calc(27px + var(--touch-bar));
 `;
 
 export const Crumbs = styled.nav`

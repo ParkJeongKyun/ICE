@@ -749,7 +749,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       prev?.imageKey === key
         ? { ...prev }
         : root
-          ? { imageKey: key, partition: root.index, path: '/' }
+          ? (lastPlace.current.get(key) ?? {
+              imageKey: key,
+              partition: root.index,
+              path: '/',
+            })
           : prev
     );
   }, []);

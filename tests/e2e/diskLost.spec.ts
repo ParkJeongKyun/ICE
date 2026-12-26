@@ -183,6 +183,7 @@ test('지워진 폴더를 찾는 동안 전체 찾기를 해도 읽지 못했다
   await button(page, t.lostStart).click();
   await button(page, t.search).click();
   const panel = page.getByRole('region', { name: t.searchAll });
+  await panel.getByRole('searchbox', { name: t.searchName }).fill('IMG_0001');
   await expect(panel.getByRole('row', { name: /IMG_0001/ })).toBeVisible();
   await expect(panel.getByText(t.scanFailed)).toHaveCount(0);
 });

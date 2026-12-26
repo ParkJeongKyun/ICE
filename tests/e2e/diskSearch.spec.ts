@@ -97,15 +97,18 @@ test.describe('이미지 전체 찾기 · 타임라인', () => {
     await expect(panel(page)).toContainText(t.noMatch);
   });
 
-  test('다른 탭에 가렸다가 단추로 다시 엶, 키보드로 폴더에서 보기', async ({
+  test('관련 없는 파일을 열어도 그대로, 접었다가 단추로 다시 엶, 키보드로 폴더에서 보기', async ({
     page,
   }) => {
     await openSearch(page, FIXTURES.disk);
     const name = page.getByRole('searchbox', { name: t.searchName });
     await name.fill('F320.TXT');
     await expect(rows(page)).toHaveCount(1);
-    // 관련 없는 파일의 탭에서는 헥스 뷰어 자리를 비켜 줌
+    // 찾던 것을 두고 다른 파일을 열어 보아도 결과는 위에 그대로
     await openFile(page, FIXTURES.png);
+    await expect(page.getByRole('tab', { name: /sample\.png/ })).toBeVisible();
+    await expect(rows(page)).toHaveCount(1);
+    await page.getByRole('button', { name: ko.centerView.diskFold }).click();
     await expect(panel(page)).toHaveCount(0);
     await page.getByRole('button', { name: t.searchAll }).click();
     await expect(rows(page)).toHaveCount(1);

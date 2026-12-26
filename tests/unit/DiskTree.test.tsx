@@ -72,6 +72,7 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
     imageFor: () => undefined,
     files: [],
     showFile: vi.fn(),
+    openFiles: vi.fn(),
     removeFile: vi.fn(),
     toggle: vi.fn(),
     collapseAll: vi.fn(),

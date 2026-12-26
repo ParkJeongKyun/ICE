@@ -20,13 +20,14 @@ import { partsOf, type PartId } from '@/utils/fileParts';
 export type CenterView = 'list' | 'split' | 'hex';
 
 /**
- * 탭마다 처음 모양
- * image: 디스크 이미지 자체 → 디스크 칸만 넓게
- * inside: 이미지에서 연 파일 → 목록을 보며 넘겨 보게 둘 다
+ * 처음 모양: 넓으면 어느 탭이든 둘 다 (탭을 바꿔도 칸과 탭 줄이 움직이지 않게 접힘도 함께 씀)
+ * 좁으면 둘 다 보일 자리가 없어 탭마다 하나만
+ * image: 디스크 이미지 자체 → 디스크 칸
+ * inside: 이미지에서 연 파일 → 그 파일
  * file: 직접 연 파일 (디스크 칸이 없음)
  */
-const DEFAULTS = { image: 'list', inside: 'split', file: 'hex' } as const;
-type Kind = keyof typeof DEFAULTS;
+const NARROW = { image: 'list', inside: 'hex', file: 'hex' } as const;
+type Kind = keyof typeof NARROW;
 
 interface CenterViewValue {
   view: CenterView;
@@ -58,8 +59,9 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const { activeData, activeKey } = useTab();
   const { images, selected, searching, imageFor, openFiles } = useDisk();
-  const { files, search } = useDiskPanels();
-  const [picked, setPicked] = useState<Partial<Record<Kind, CenterView>>>({});
+  const [picked, setPicked] = useState<
+    Partial<Record<Kind | 'wide', CenterView>>
+  >({});
   // 보던 부분은 파일 종류마다 기억 (사진을 넘기며 태그만 볼 때)
   const [seen, setSeen] = useState<Partial<Record<string, PartId | 'hex'>>>({});
   // 위치를 눌러 헥스로 간 탭: 그 탭만 헥스로 (다음 파일은 기억한 부분으로)
@@ -74,6 +76,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  const { files, search } = useDiskPanels(narrow);
 
   const related = imageFor(activeData);
   const image =
@@ -86,13 +89,13 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
       : related || available
         ? 'image'
         : 'file';
+  // 접고 펼친 것을 기억하는 자리
+  const slot = narrow ? kind : 'wide';
   // 연 탭이 없으면 아래 칸에 보일 것이 없음
   const view: CenterView = !available
     ? 'hex'
     : activeData
-      ? (picked[kind] ??
-        // 좁으면 둘 다 보일 자리가 없어, 이미지에서 연 파일은 그 파일만
-        (narrow && kind === 'inside' ? 'hex' : DEFAULTS[kind]))
+      ? (picked[slot] ?? (narrow ? NARROW[kind] : 'split'))
       : 'list';
   // 보던 목록이 다른 이미지의 것이어도, 이 탭의 이미지를 펼칠 수 있게 접힌 줄은 둠
   const own = related?.info?.partitions.some((p) => p.fs) ? related.key : null;
@@ -114,7 +117,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
     () => (narrow ? [] : partsOf(activeData)),
     [narrow, activeData]
   );
-  const wanted = seen[type] ?? (kind === 'file' ? parts[0] : 'hex');
+  const wanted = seen[type] ?? (related ? 'hex' : parts[0]);
   const part =
     wanted === 'hex' || jumped === activeKey || !parts.length
       ? 'hex'
@@ -146,21 +149,21 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
       setPicked((p) =>
         narrow && kind === 'inside'
           ? { ...p, inside: 'split' }
-          : p[kind] === 'hex'
-            ? { ...p, [kind]: undefined }
+          : p[slot] === 'hex'
+            ? { ...p, [slot]: undefined }
             : p
       );
     }
-  }, [selected, searching, kind, related, narrow, activeKey]);
+  }, [selected, searching, kind, slot, related, narrow, activeKey]);
 
   // 위치를 눌러 헥스 뷰어로 갈 때 가려져 있었으면 보이게
-  const latest = useRef({ view, kind, activeKey, together });
-  latest.current = { view, kind, activeKey, together };
+  const latest = useRef({ view, slot, activeKey, together });
+  latest.current = { view, slot, activeKey, together };
   useEffect(() => {
     const show = () => {
       const now = latest.current;
       if (now.view === 'list')
-        setPicked((p) => ({ ...p, [now.kind]: 'split' }));
+        setPicked((p) => ({ ...p, [now.slot]: 'split' }));
       if (!now.together) setJumped(now.activeKey);
     };
     eventBus.on('showHex', show);
@@ -171,7 +174,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
     () => ({
       view,
       setView: (next) => {
-        setPicked((p) => ({ ...p, [kind]: next }));
+        setPicked((p) => ({ ...p, [slot]: next }));
         if (next !== 'hex' && !available && image) openFiles(image.key);
       },
       disk,
@@ -182,7 +185,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         setSeen((s) => ({ ...s, [type]: next }));
         setJumped(null);
         // 접어 둔 아래 칸에서 골랐으면 펼침
-        if (view === 'list') setPicked((p) => ({ ...p, [kind]: 'split' }));
+        if (view === 'list') setPicked((p) => ({ ...p, [slot]: 'split' }));
       },
       together,
       setTogether: (on) => setBoth((b) => ({ ...b, [kind]: on })),
@@ -191,6 +194,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       view,
       kind,
+      slot,
       disk,
       available,
       image,
