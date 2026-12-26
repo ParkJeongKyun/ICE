@@ -542,6 +542,10 @@ const DiskTree: React.FC = () => {
       entry.local &&
         (entry.modified || entry.created || entry.accessed) &&
         t('noTimeZone'),
+      entry.removed &&
+        `${t('removed')}: ${entryDate(entry.removed, config.ui)}`,
+      entry.link && `${t('link')}: ${entry.link}`,
+      entry.owner && `${t('owner')}: ${entry.owner}`,
       entry.id && `${t('mftId')}: ${mftNumber(entry)}`,
     ]
       .filter(Boolean)

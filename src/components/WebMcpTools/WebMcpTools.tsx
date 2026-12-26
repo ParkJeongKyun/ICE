@@ -164,7 +164,13 @@ const entryJson = (e: DiskEntry, detail = false) => ({
   ...(e.mismatch && { extensionMismatch: true, contentType: e.content }),
   ...(e.modified && { modified: isoTime(e.modified, e.local) }),
   ...(e.created && { created: isoTime(e.created, e.local) }),
-  ...(e.changed && { mftModified: isoTime(e.changed, e.local) }),
+  // (유닉스 계열은 권한이 함께 적힘)
+  ...(e.changed && {
+    [e.owner ? 'inodeChanged' : 'mftModified']: isoTime(e.changed, e.local),
+  }),
+  ...(e.removed && { deletedAt: isoTime(e.removed) }),
+  ...(e.link && { linkTarget: e.link }),
+  ...(e.owner && { permissionsAndOwner: e.owner }),
   ...(e.accessed && {
     accessed: isoEntryTime('accessed', e.accessed, e.local),
   }),
@@ -172,7 +178,9 @@ const entryJson = (e: DiskEntry, detail = false) => ({
     (e.modified || e.created || e.accessed) && {
       timeZone: 'none (local wall-clock time, as stored by FAT)',
     }),
-  ...(mftNumber(e) !== undefined && { mftRecord: mftNumber(e) }),
+  ...(mftNumber(e) !== undefined && {
+    [e.owner ? 'inode' : 'mftRecord']: mftNumber(e),
+  }),
   ...(detail &&
     e.nameTimes && {
       fileNameTimes: Object.fromEntries(
@@ -311,7 +319,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
       throw new Error(
         given
           ? `No partition ${index}. Use ice_disk_list.`
-          : 'No partition with a supported filesystem (FAT12/16/32, exFAT, NTFS).'
+          : 'No partition with a supported filesystem (NTFS, FAT, exFAT, ext, HFS+, APFS, UFS, ISO 9660).'
       );
     if (!part.fs)
       throw new Error(
@@ -979,21 +987,21 @@ function createTools(state: () => AppState): ToolDefinition[] {
     {
       name: 'ice_disk_add',
       description:
-        "Add an open file that is a disk image (raw/dd/img with MBR/GPT/FAT/exFAT/NTFS, or E01) to ICE's explorer so ice_disk_list and ice_disk_open can browse it. Waits until the image is open. For a split E01, other open tabs of the same image (E02, E03…) are included.",
+        "Add an open file that is a disk image (raw/dd/img with an MBR, GPT or Apple partition map, or a single NTFS, FAT, exFAT, ext, HFS+, APFS, UFS or ISO 9660 volume, or E01) to ICE's explorer so ice_disk_list and ice_disk_open can browse it. Waits until the image is open. For a split E01, other open tabs of the same image (E02, E03…) are included.",
       inputSchema: { type: 'object', properties: { tab: tabArg } },
       annotations: { readOnlyHint: false, consequentialHint: false },
       async execute(args) {
         const { data } = resolveTab(args.tab);
         if (!(await looksLikeDiskImage(data.file)))
           throw new Error(
-            `${data.fileInfo.name} does not look like a disk image (no partition table, FAT/exFAT/NTFS boot sector or E01 header).`
+            `${data.fileInfo.name} does not look like a disk image (no partition table, known filesystem or E01 header).`
           );
         const key = state().disk.addImage(data.file);
         for (let waited = 0; waited < DISK_OPEN_WAIT_MS; waited += 250) {
           const image = state().disk.images.find((i) => i.key === key);
           if (!image && waited > 0)
             throw new Error(
-              `ICE could not open ${data.fileInfo.name}: either no partition table or supported filesystem (FAT12/16/32, exFAT, NTFS) was found, or the disk engine failed to load (ICE shows the reason to the user).`
+              `ICE could not open ${data.fileInfo.name}: either no partition table or supported filesystem was found, or the disk engine failed to load (ICE shows the reason to the user).`
             );
           if (image?.missing)
             return `${image.file.name} is a split E01 image and its other files (E02, E03…) are missing. Ask the user to open them in ICE, or to click "add remaining files" in the explorer.`;

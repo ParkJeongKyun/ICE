@@ -53,6 +53,8 @@ export function useEntryTable() {
         t('content'),
         ...TIME_KEYS.map((k) => t(k)),
         t('mftId'),
+        t('owner'),
+        t('link'),
       ],
       detailsOf: ({ entry }: DiskQueryRow): CsvRow => {
         const times = new Map(entryTimes(entry).map((x) => [x.key, x.ms]));
@@ -61,6 +63,8 @@ export function useEntryTable() {
           entry.content,
           ...TIME_KEYS.map((k) => time(k, times.get(k), entry.local)),
           mftNumber(entry),
+          entry.owner,
+          entry.link,
         ];
       },
     };

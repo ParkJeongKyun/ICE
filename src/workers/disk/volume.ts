@@ -19,7 +19,10 @@ const ATTR = { nonresident: 2, encrypted: 0x10, packed: 0x20, recovered: 0x80 };
 const RUN = { filler: 1, sparse: 2 };
 const NTFS_DATA = 0x80;
 const NTFS_REPARSE = 0xc0;
-const META = { allocated: 1, dir: 2, virtual: 10, virtualDir: 11 };
+/** 맥의 리소스 포크, 확장 속성 */
+const RESOURCE = 0x1101;
+const EXTENDED = 0x1102;
+const META = { allocated: 1, dir: 2, link: 6, virtual: 10, virtualDir: 11 };
 const NAME = { dir: 3, virtual: 10, virtualDir: 11, unallocated: 2 };
 const LABEL = ' (Volume Label Entry)';
 export const ORPHANS = '$OrphanFiles';
@@ -111,6 +114,10 @@ export class Volume {
   readonly info: VolumeAnswer;
   readonly ntfs: boolean;
   readonly fat: boolean;
+  /** 유닉스 계열 (ext, HFS+, APFS, UFS, CD) */
+  readonly unix: boolean;
+  /** 파일의 빈 구간을 적지 않고 건너뛰는 파일시스템 */
+  private readonly holes: boolean;
   private listings = new Map<string, Listing>();
   /** 같은 자리를 쓴 지워진 파일들의 속성 (NTFS, 처음 필요할 때) */
   private shared?: Set<string> | null;
@@ -125,11 +132,15 @@ export class Volume {
     readonly engine: Engine,
     readonly image: number,
     readonly start: number,
-    private kept: Kept = { items: [], doubts: new Map() }
+    private kept: Kept = { items: [], doubts: new Map() },
+    /** 엔진에서 이 볼륨을 가리키는 값 (APFS는 한 자리에 볼륨이 여럿) */
+    readonly handle = start
   ) {
-    this.info = engine.call('volume', image, start);
+    this.info = engine.call('volume', image, handle);
     this.ntfs = this.info.fs === 'ntfs';
     this.fat = /^(fat|exfat)/.test(this.info.fs);
+    this.unix = !this.ntfs && !this.fat;
+    this.holes = /^(ext\d|ufs)/.test(this.info.fs);
   }
 
   forget(dir?: string) {
@@ -151,14 +162,14 @@ export class Volume {
         const buffer = new Uint8Array(256);
         const got = this.engine.fill(
           'read',
-          [this.image, this.start, 3, 0x60, 0],
+          [this.image, this.handle, 3, 0x60, 0],
           0,
           buffer
         );
         for (let id = 1; got < 0 && id < 8; id++) {
           const n = this.engine.fill(
             'read',
-            [this.image, this.start, 3, 0x60, id],
+            [this.image, this.handle, 3, 0x60, id],
             0,
             buffer
           );
@@ -169,7 +180,7 @@ export class Volume {
           buffer.subarray(0, Math.max(got, 0))
         );
       }
-      if (!this.fat) return '';
+      if (this.unix) return this.unixLabel();
       const label = this.dir(this.info.root).entries.find((e) =>
         e.name.endsWith(LABEL)
       );
@@ -180,11 +191,29 @@ export class Volume {
     }
   }
 
+  /** 볼륨 머리에 적힌 이름 (HFS+는 엔진이 주지 않음, APFS는 컨테이너가 앎) */
+  private unixLabel(): string {
+    const { fs } = this.info;
+    const [at, length] = fs.startsWith('ext')
+      ? [1024 + 120, 16]
+      : fs === 'iso9660'
+        ? [32768 + 40, 32]
+        : fs === 'ufs2'
+          ? [65536 + 680, 32]
+          : [0, 0];
+    const b = new Uint8Array(length);
+    const n = this.engine.fill('raw', [this.image], this.start + at, b);
+    return new TextDecoder()
+      .decode(b.subarray(0, Math.max(n, 0)))
+      .split('\0')[0]
+      .trim();
+  }
+
   private dir(inode: number) {
     return this.engine.call<{ entries: NameAnswer[]; partial: boolean }>(
       'dir',
       this.image,
-      this.start,
+      this.handle,
       inode
     );
   }
@@ -274,7 +303,7 @@ export class Volume {
         seq,
         type: isDir ? NAME.dir : 5,
         flags: 1,
-        meta: this.engine.call('meta', this.image, this.start, addr),
+        meta: this.engine.call('meta', this.image, this.handle, addr),
       });
     }
     if (broken && !found) throw broken;
@@ -304,7 +333,7 @@ export class Volume {
         const { entries } = this.engine.call<{ entries: NameAnswer[] }>(
           'metas',
           this.image,
-          this.start,
+          this.handle,
           from,
           to,
           +live
@@ -366,7 +395,7 @@ export class Volume {
       const now: MetaAnswer = this.engine.call(
         'meta',
         this.image,
-        this.start,
+        this.handle,
         n.addr
       );
       const same =
@@ -389,8 +418,10 @@ export class Volume {
   ): Item[] {
     const meta = this.metaOf(n, parent, inDeleted);
     const virtual = n.type === NAME.virtualDir || n.type === NAME.virtual;
+    // CD는 지울 수 없음: 엔진은 다른 목록(Joliet 등)에만 있는 것을 지워졌다고 함
     const deleted =
       !virtual &&
+      this.info.fs !== 'iso9660' &&
       (inDeleted ||
         !!(n.flags & NAME.unallocated) ||
         (!!meta && !(meta.flags & META.allocated)));
@@ -406,9 +437,18 @@ export class Volume {
     };
     if (deleted) it.deleted = true;
     // 0번은 $MFT 자신: 지워진 이름에 적혀 있으면 번호를 잃은 것
-    if (this.ntfs && !virtual && (n.addr || !deleted)) it.id = String(n.addr);
+    if (!this.fat && !virtual && (n.addr || !deleted)) it.id = String(n.addr);
     // 이름만 남고 그 번호는 지금 다른 파일이 씀: 그 파일의 크기나 내용을 이 이름의 것처럼 보이지 않게
-    if (!meta || (this.ntfs && !virtual && !sameRecord(n, meta, inDeleted))) {
+    const other =
+      !!meta &&
+      !virtual &&
+      (this.ntfs
+        ? !sameRecord(n, meta, inDeleted)
+        : this.unix &&
+          deleted &&
+          (!!(meta.flags & META.allocated) ||
+            (n.type !== 0 && (n.type === NAME.dir) !== isDir)));
+    if (!meta || other) {
       if (!virtual) it.elsewhere = 'place';
       return [it];
     }
@@ -416,7 +456,9 @@ export class Volume {
     const data = meta.attrs.filter((a) => a[1] !== NTFS_REPARSE);
     const main = this.ntfs
       ? data.find((a) => a[0] === '')
-      : this.exact(data[0], meta, deleted);
+      : this.unix
+        ? data.find((a) => a[1] !== RESOURCE && a[1] !== EXTENDED)
+        : this.exact(data[0], meta, deleted);
     // 내용이 적힌 곳을 잃은 파일: 빈 파일로 보이지 않게 (관리용 파일은 원래 없는 것이 있음)
     if (this.ntfs && !isDir && !virtual && !main && !meta.index)
       if (meta.broken || (n.addr >= 24 && parent !== EXTEND))
@@ -424,9 +466,26 @@ export class Volume {
     if (!isDir && !validSize(main ? main[3] : meta.size))
       it.elsewhere = 'place';
     else if (!isDir && main) {
-      it.size = main[3];
+      // 맥의 압축 파일: 속성에는 압축된 크기가 적힘
+      it.size = (this.unix && main[5] & ATTR.packed && meta.size) || main[3];
       it.attr = main;
     } else if (!isDir && !this.ntfs) it.size = meta.size;
+    // 지우면 내용의 자리와 크기까지 지우는 파일시스템(ext3·4 등): 원래 빈 파일이었는지 알 수 없음
+    if (this.unix && deleted && !virtual && !(isDir ? meta.size : it.size))
+      it.elsewhere ??= 'place';
+    if (this.unix && !virtual) {
+      if (meta.type === META.link) {
+        it.link = meta.link ?? this.linkOf(it);
+        // 내용은 가리키는 경로뿐: 파일의 내용처럼 읽으면 0이 나오기도 함
+        if (it.link !== undefined) {
+          it.size = 0;
+          it.attr = undefined;
+        }
+      }
+      if (meta.mode !== undefined)
+        it.owner = `${modeText(meta.type, meta.mode)} ${meta.uid}:${meta.gid}`;
+      if (meta.removed) it.removed = meta.removed;
+    }
     if (main && main[5] & ATTR.encrypted) it.encrypted = true;
     this.reparse(it, meta);
     this.judge(it, meta);
@@ -436,20 +495,22 @@ export class Volume {
       if (run && this.used(run[0], 1) > 0) it.overwritten = true;
     }
     const out = [it];
-    // 파일에 딸린 ADS
-    if (this.ntfs)
+    // 파일에 딸린 ADS, 맥의 리소스 포크와 확장 속성
+    if (!this.fat)
       for (const attr of data) {
-        if (attr[0] === '') continue;
+        if (attr === main || (this.ntfs && attr[0] === '')) continue;
+        const title = attr[1] === RESOURCE ? 'rsrc' : attr[0];
         const known = validSize(attr[3]);
         const stream: Item = {
           ...it,
-          name: `${name}:${attr[0]}`,
-          path: childPath(dir, `${name}:${attr[0]}`),
+          name: `${name}:${title}`,
+          path: childPath(dir, `${name}:${title}`),
           dir: false,
           size: known ? attr[3] : 0,
           ads: true,
           attr: known ? attr : undefined,
           wof: undefined,
+          link: undefined,
           elsewhere: known ? undefined : 'place',
           overwritten: undefined,
           doubt: undefined,
@@ -516,12 +577,21 @@ export class Volume {
       return;
     }
     put('changed', changed);
+    if (this.unix) return;
     // 하드 링크는 이름마다 시각이 따로 있음
     const link =
       meta.links?.find((l) => l[0] === parent && l[2] === name) ??
       meta.links?.find((l) => l[2] === name) ??
       meta.links?.find((l) => l[1] !== 2);
     if (link) it.nameTimes = link.slice(3) as number[];
+  }
+
+  /** 엔진이 주지 않는 긴 링크: 내용이 곧 경로 */
+  private linkOf(it: Item): string | undefined {
+    if (!it.attr || !it.size || it.size > 4096) return undefined;
+    const b = new Uint8Array(it.size);
+    const n = this.engine.fill('read', this.place(it, it.attr), 0, b);
+    return n === b.length ? new TextDecoder().decode(b) : undefined;
   }
 
   /** 자리만 남기고 내용을 다른 곳에 두었거나 따로 압축한 파일 */
@@ -591,7 +661,7 @@ export class Volume {
     if (!this.ntfs && stored * this.info.block < it.size) it.overwritten = true;
     if (this.ntfs && covered * this.info.block < Math.min(attr[3], attr[4]))
       it.overwritten = true;
-    if (this.ntfs && !it.overwritten) {
+    if (!this.fat && !it.overwritten) {
       const shared = this.sharing();
       if (!shared) it.doubt ??= 'unknown';
       else if (shared.has(this.key(it, attr))) it.doubt = 'shared';
@@ -628,7 +698,7 @@ export class Volume {
     try {
       this.metas(false, ({ addr, meta }) => {
         for (const attr of meta?.attrs ?? [])
-          if (attr[1] === NTFS_DATA)
+          if (this.unix || attr[1] === NTFS_DATA)
             for (const [block, count, flags] of attr[8])
               if (!(flags & (RUN.sparse | RUN.filler)))
                 spans.push([
@@ -648,7 +718,7 @@ export class Volume {
 
   /** 엔진에서 속성 하나를 가리키는 값들 */
   place(it: Item, attr: AttrAnswer): number[] {
-    return [this.image, this.start, it.inode, attr[1], attr[2]];
+    return [this.image, this.handle, it.inode, attr[1], attr[2]];
   }
 
   /**
@@ -667,12 +737,12 @@ export class Volume {
     let at = -skip;
     for (const [block, count, flags] of runs) {
       if (at >= size) break;
-      if (flags & RUN.filler)
+      if (flags & RUN.filler && !this.holes)
         throw new EngineError('file run list is incomplete');
       const length = count * this.info.block;
       const from = Math.max(at, 0);
       const to = Math.min(at + length, size);
-      const zero = !!(flags & RUN.sparse);
+      const zero = !!(flags & (RUN.sparse | RUN.filler));
       // 기록된 크기 뒤는 아직 쓰지 않은 자리: 디스크에 남은 다른 내용이 섞이지 않게 0으로
       const real = zero ? from : Math.max(from, Math.min(to, written));
       if (real > from)
@@ -686,7 +756,8 @@ export class Volume {
     if (at < size) {
       // 살아 있는 파일의 자리가 모자라면 0을 내용인 것처럼 보여 주지 않음
       // (기록된 크기까지는 있으면 나머지는 원래 저장하지 않은 자리)
-      if (at < written && (!it.deleted || at <= 0))
+      // (ext와 UFS는 끝의 빈 구간을 적지 않음)
+      if (at < written && !this.holes && (!it.deleted || at <= 0))
         throw new EngineError('file run list is incomplete');
       out.push({ offset: 0, length: size - Math.max(at, 0), zero: true });
     }
@@ -737,7 +808,7 @@ export class Volume {
 
   /** 쓰는 블록이 있으면 1, 모두 비었으면 0, 알 수 없으면 -1 */
   private used(block: number, count: number) {
-    return this.engine.number('used', this.image, this.start, block, count);
+    return this.engine.number('used', this.image, this.handle, block, count);
   }
 
   /** 폴더 항목이 놓인 클러스터 (FAT) */
@@ -779,6 +850,20 @@ export class Volume {
       inside,
     };
   }
+}
+
+/** "drwxr-xr-x" (엔진의 종류와 권한 비트) */
+function modeText(type: number, mode: number): string {
+  // 엔진의 번호: 파일, 폴더, FIFO, 문자 장치, 블록 장치, 링크, 그림자, 소켓
+  const kind = '?-dpcbl?s'[type] ?? '?';
+  const bits = [...'rwxrwxrwx'].map((c, i) => (mode & (0o400 >> i) ? c : '-'));
+  for (const [bit, at, c] of [
+    [0o4000, 2, 's'],
+    [0o2000, 5, 's'],
+    [0o1000, 8, 't'],
+  ] as const)
+    if (mode & bit) bits[at] = bits[at] === '-' ? c.toUpperCase() : c;
+  return kind + bits.join('');
 }
 
 /** 손상된 기록에는 음수나 말이 안 되는 크기가 적혀 있을 수 있음 */

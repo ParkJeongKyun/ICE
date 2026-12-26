@@ -48,7 +48,7 @@ const FEATURES: { label: string; desc: string }[] = [
   },
   {
     label: 'Disk Image Explorer',
-    desc: 'Browse partitions, folders and deleted files inside dd and E01 images (FAT, exFAT, NTFS), search the whole image, and build a timeline.',
+    desc: 'Browse partitions, folders and deleted files inside dd and E01 images (NTFS, FAT, exFAT, ext4, HFS+, APFS), search the whole image, and build a timeline.',
   },
   {
     label: 'EXIF Analyzer',

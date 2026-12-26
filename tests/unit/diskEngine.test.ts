@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { vi, beforeAll, describe, expect, it } from 'vitest';
 import { WASM_MANIFEST } from '@/constants/wasm';
 import { mismatched } from '@/workers/disk/content';
@@ -529,4 +530,85 @@ it.each([
   ['SYSTEM.LOG1', 'registry', false],
 ])('확장자와 내용: %s에 %s이면 다름 %s', (name, content, expected) => {
   expect(mismatched(name, content)).toBe(expected);
+});
+
+describe('유닉스 계열 (리눅스와 macOS로 만든 작은 이미지)', () => {
+  const load = (name: string) => {
+    const info = disks.open([source(name, gunzipSync(fixture(`${name}.gz`)))]);
+    const items = new Map(all(info.session).map((e) => [e.path, e]));
+    const read = (path: string) => {
+      const { index } = info.partitions[0];
+      const { size } = items.get(path)!;
+      return Buffer.from(disks.read(info.session, index, path, 0, size));
+    };
+    return { info, items, read };
+  };
+
+  it('ext4: 1970년 전의 시각, 권한, 링크, 빈 구간, 크기까지 지워진 파일', () => {
+    const { info, items, read } = load('ext4.img');
+    expect(info.partitions).toMatchObject([{ fs: 'ext4', label: 'ICE-EXT4' }]);
+    expect(info.partitions[0].also).toBeUndefined();
+    expect(read('/hello.txt').toString()).toBe('hello ext4');
+    expect(items.get('/old.txt')).toMatchObject({
+      modified: -100_000_000_000,
+      owner: '-rw-r----- 1000:1001',
+    });
+    expect(items.get('/link')).toMatchObject({ link: 'hello.txt', size: 0 });
+    expect(items.get('/long-link')!.link).toBe(`/${'x'.repeat(100)}`);
+    const holes = Buffer.alloc(300_000);
+    holes.fill('A', 0, 3000).fill('B', 200_000, 203_000);
+    expect(read('/문서/holes.bin').equals(holes)).toBe(true);
+    // 지우면 내용의 자리도 사라짐: 빈 파일인 것처럼 보이지 않게, 지운 시각은 남음
+    const gone = [...items.values()].filter((e) => e.deleted);
+    expect(gone).toHaveLength(3);
+    for (const e of gone)
+      expect(e).toMatchObject({
+        elsewhere: 'place',
+        removed: expect.any(Number),
+      });
+  });
+
+  it('HFS+: 맥 파티션 표, 리소스 포크와 확장 속성, 압축된 파일', () => {
+    const { info, items, read } = load('hfs.img');
+    expect(info).toMatchObject({
+      table: 'apm',
+      partitions: [{ fs: 'hfs', type: 'Apple_HFS' }],
+    });
+    expect(read('/fork.txt').toString()).toBe('data fork');
+    expect(read('/fork.txt:rsrc').toString()).toBe('resource fork');
+    expect(read('/fork.txt:user.note').toString()).toBe('a note');
+    expect(items.get('/fork.txt:rsrc')!.ads).toBe(true);
+    expect(read('/z/packed.txt').toString()).toBe(
+      'packed text\n'.repeat(20000)
+    );
+    expect(items.get('/link')!.link).toBe('fork.txt');
+    expect(read('/폴더/a.txt'.normalize('NFD')).toString()).toBe('a');
+  });
+
+  it('APFS: 컨테이너 안의 볼륨, 복제한 파일, 압축된 파일', () => {
+    const { info, items, read } = load('apfs.img');
+    expect(info.partitions).toMatchObject([
+      { index: 0, fs: 'apfs', label: 'ICE-APFS', volume: 1 },
+    ]);
+    expect(read('/a.txt').toString()).toBe('on apfs');
+    expect(read('/clone.txt').toString()).toBe('on apfs');
+    expect(read('/a.txt:rsrc').toString()).toBe('rsrc');
+    expect(read('/z/packed.txt').toString()).toBe(
+      'packed text\n'.repeat(20000)
+    );
+    expect(items.get('/link')!.link).toBe('a.txt');
+  });
+
+  it('CD: 긴 이름과 권한(Rock Ridge), 지워진 것은 없음', () => {
+    const { info, items, read } = load('disc.iso');
+    expect(info.partitions).toMatchObject([
+      { fs: 'iso9660', label: 'ICE_DISC' },
+    ]);
+    expect(read('/even.txt').toString()).toBe('on a disc');
+    expect(items.get('/even.txt')!.owner).toBe('-rw-r----- 0:0');
+    expect(read('/dir/A long Rock Ridge name 한글.txt').toString()).toBe(
+      'long'
+    );
+    expect([...items.values()].some((e) => e.deleted)).toBe(false);
+  });
 });

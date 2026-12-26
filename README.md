@@ -3,7 +3,7 @@
 A free digital forensics web app. Everything runs in your browser, and files are never uploaded.
 
 - **Hex viewer**: search, data inspector, offset navigation
-- **Disk images (dd, E01)**: FAT, exFAT and NTFS, deleted files, whole-image search, timeline, ZIP export with hashes
+- **Disk images (dd, E01)**: NTFS, FAT, exFAT, ext, HFS+, APFS and more, deleted files, whole-image search, timeline, ZIP export with hashes
 - **File analysis**: EXIF and GPS, PNG text chunks, Windows executables (PE), YARA rules
 - **Hashes, notes and reports**: MD5 to SHA-512, E01 integrity check, case notes, bookmarks, HTML/CSV reports
 

@@ -135,11 +135,11 @@ export class DiskImage {
       let kept = this.kept.get(index);
       if (!kept)
         this.kept.set(index, (kept = { items: [], doubts: new Map() }));
-      const { start } = this.partition(index);
+      const { start, volume: order = 0 } = this.partition(index);
       this.engine.number('faults', this.id);
       let failed: { error: unknown } | undefined;
       try {
-        volume = new Volume(this.engine, this.id, start, kept);
+        volume = new Volume(this.engine, this.id, start, kept, start + order);
       } catch (error) {
         failed = { error };
       }

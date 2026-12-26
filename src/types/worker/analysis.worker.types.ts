@@ -158,10 +158,12 @@ export interface DiskPartition {
   start: number; // 이미지 안 시작 위치 (바이트)
   size: number;
   type: string; // MBR 종류 번호(0x07 등) 또는 GPT 종류
-  fs: string; // fat12, fat16, fat32, exfat, ntfs, '' (모름)
+  fs: string; // fat12, fat16, fat32, exfat, ntfs, ext2, ext3, ext4, hfs, apfs, iso9660, ufs1, ufs2, '' (모름)
+  /** APFS: 같은 자리(컨테이너)에 있는 볼륨 가운데 몇 번째인지 (1부터) */
+  volume?: number;
   label?: string;
-  kind?: string; // 알아보지만 읽지 못하는 볼륨 (ext, APFS, BitLocker…)
-  encrypted?: boolean; // 볼륨 전체가 암호화됨 (BitLocker, LUKS)
+  kind?: string; // 알아보지만 읽지 못하는 볼륨 (XFS, LVM, BitLocker…)
+  encrypted?: boolean; // 볼륨 전체가 암호화됨 (BitLocker, LUKS, APFS의 FileVault)
   also?: string; // 같은 자리에 흔적이 남은 다른 파일시스템 (보이는 것이 옛것일 수 있음)
 }
 
@@ -201,15 +203,18 @@ export interface DiskEntry {
   modified?: number;
   created?: number;
   accessed?: number;
-  changed?: number; // NTFS: MFT 레코드가 바뀐 시각
+  changed?: number; // NTFS: MFT 레코드가, 유닉스 계열: inode가 바뀐 시각
+  removed?: number; // ext: 지운 시각
+  link?: string; // 심볼릭 링크가 가리키는 경로
+  owner?: string; // 유닉스 계열: 권한과 소유자 ("-rwxr-xr-x 1000:1000")
   /** NTFS: 이름 속성($FILE_NAME)의 만든·수정·MFT 수정·접근 시각 (0이면 모름) */
   nameTimes?: number[];
   encrypted?: boolean; // NTFS: EFS로 암호화됨 (내용은 암호화된 그대로)
-  ads?: boolean; // NTFS: 파일에 딸린 ADS (시각은 파일의 것)
+  ads?: boolean; // 파일에 딸린 내용: NTFS의 ADS, 맥의 리소스 포크·확장 속성 (시각은 파일의 것)
   /** 내용으로 알아낸 형식 (확장자 검사를 했을 때만, 모르는 형식이면 unknown) */
   content?: string;
   mismatch?: boolean; // 확장자와 내용의 형식이 다름
-  id?: string; // NTFS MFT 번호
+  id?: string; // NTFS의 MFT 번호, 유닉스 계열의 inode 번호
   deleted?: boolean; // 지워진 항목 (FAT: 다른 파일이 쓰지 않는 클러스터를 모아 복구)
   truncated?: boolean; // 연 파일의 일부가 이미지에 없음 (잘린 이미지, 그 자리는 0으로 채움)
   assumed?: boolean; // 지워진 항목의 조각 위치가 남지 않아 이어져 있었다고 보고 읽음

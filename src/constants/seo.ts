@@ -31,7 +31,7 @@ export const SITE_INFO: Record<
     features: [
       '헥스 뷰어, 텍스트·헥스 검색, 데이터 검사',
       '이미지 EXIF·GPS와 PNG 텍스트 청크 분석',
-      'dd·E01 디스크 이미지 탐색 (FAT, exFAT, NTFS, 삭제된 파일, 포맷한 USB)',
+      'dd·E01 디스크 이미지 탐색 (NTFS, FAT, exFAT, ext4, HFS+, APFS, 삭제된 파일, 포맷한 USB)',
       '이미지 전체 찾기, 확장자와 내용이 다른 파일 찾기, 타임라인',
       'Windows 실행 파일(PE) 분석, 야라(YARA) 규칙 검사',
       'MD5, SHA-1, SHA-256, SHA-512 해시와 E01 무결성 검증',
@@ -56,7 +56,7 @@ export const SITE_INFO: Record<
     features: [
       'Hex viewer, text and hex search, data inspector',
       'Image EXIF, GPS and PNG text chunk analysis',
-      'dd and E01 disk image explorer (FAT, exFAT, NTFS, deleted files, formatted USB drives)',
+      'dd and E01 disk image explorer (NTFS, FAT, exFAT, ext4, HFS+, APFS, deleted files, formatted USB drives)',
       'Whole-image search, extension mismatch search and timeline',
       'Windows executable (PE) analysis and YARA rule scanning',
       'MD5, SHA-1, SHA-256, SHA-512 hashes and E01 integrity check',

@@ -34,7 +34,7 @@
     },
     {
       "q": "디스크 이미지(dd, E01)를 열 수 있나요?",
-      "a": "네. raw(dd, img 등)와 E01(E01, E02…로 나뉜 것 포함) 이미지의 FAT, exFAT, NTFS 파티션을 폴더 트리로 둘러보고, 안의 파일을 새 탭에서 바로 분석하거나 ZIP으로 내보낼 수 있습니다. ext, APFS, HFS+의 안과 BitLocker 등으로 암호화된 볼륨은 볼 수 없습니다."
+      "a": "네. raw(dd, img 등)와 E01(E01, E02…로 나뉜 것 포함) 이미지의 NTFS, FAT, exFAT, ext2·3·4, HFS+, APFS, UFS 파티션과 CD(ISO 9660)를 폴더 트리로 둘러보고, 안의 파일을 새 탭에서 바로 분석하거나 ZIP으로 내보낼 수 있습니다. XFS와 Btrfs, 그리고 BitLocker나 FileVault 등으로 암호화된 볼륨은 볼 수 없습니다."
     },
     {
       "q": "삭제된 파일도 볼 수 있나요?",
@@ -458,7 +458,7 @@
     "noTimeZone": "시간대 정보 없음",
     "title": "탐색기",
     "open": "탐색기에 추가",
-    "openHint": "파티션과 파일시스템(FAT, exFAT, NTFS) 안의 파일을 탐색합니다",
+    "openHint": "파티션과 파일시스템(NTFS, FAT, exFAT, ext, HFS+, APFS 등) 안의 파일을 탐색합니다",
     "loading": "불러오는 중...",
     "created": "만든 시각",
     "empty": "빈 폴더",
@@ -469,7 +469,10 @@
     "noTable": "파티션 표 없음",
     "pathInImage": "이미지 안 경로",
     "accessed": "접근 시각",
-    "changed": "MFT 수정 시각",
+    "changed": "MFT·inode 변경 시각",
+    "removed": "지운 시각",
+    "link": "링크가 가리키는 곳",
+    "owner": "권한과 소유자",
     "nameCreated": "만든 시각 ($FILE_NAME)",
     "nameModified": "수정 시각 ($FILE_NAME)",
     "nameChanged": "MFT 수정 시각 ($FILE_NAME)",
@@ -551,14 +554,15 @@
     "events": {
       "modified": "수정",
       "created": "만듦",
-      "changed": "MFT 수정",
+      "changed": "MFT·inode 변경",
+      "removed": "지움",
       "accessed": "접근",
       "nameCreated": "만듦 ($FN)",
       "nameModified": "수정 ($FN)",
       "nameChanged": "MFT 수정 ($FN)",
       "nameAccessed": "접근 ($FN)"
     },
-    "mftId": "MFT 번호",
+    "mftId": "MFT·inode 번호",
     "close": "닫기 (여기서 연 탭도 함께)",
     "closeImageAsk": "{name} 이미지를 닫을까요?",
     "closeImageText": "{count, plural, =0 {탐색기에서 빠집니다.} other {관련된 탭 #개도 함께 닫힙니다.}} 메모와 북마크는 남습니다.",

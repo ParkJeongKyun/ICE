@@ -155,7 +155,7 @@
   },
   "DISK_OPEN_FAILED": {
     "title": "디스크 이미지를 열 수 없음",
-    "message": "파티션 표나 지원하는 파일시스템(FAT, exFAT, NTFS)을 찾지 못했습니다."
+    "message": "파티션 표나 지원하는 파일시스템(NTFS, FAT, exFAT, ext, HFS+, APFS 등)을 찾지 못했습니다."
   },
   "DISK_LIST_FAILED": {
     "title": "폴더를 읽을 수 없음",

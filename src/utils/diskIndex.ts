@@ -89,7 +89,7 @@ interface Events {
   at: Float64Array;
   item: Uint32Array;
   /** 어느 시각들인지 (TIME_KEYS의 자리마다 1비트) */
-  mask: Uint8Array;
+  mask: Uint16Array;
   /** 항목마다 사건이 있는지 */
   timed: Uint8Array;
 }
@@ -312,7 +312,7 @@ export class DiskIndex {
       key,
       at: Float64Array.from(order, (i) => at[i]),
       item: Uint32Array.from(order, (i) => item[i]),
-      mask: Uint8Array.from(order, (i) => mask[i]),
+      mask: Uint16Array.from(order, (i) => mask[i]),
       timed,
     };
     return this.events;

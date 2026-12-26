@@ -316,6 +316,7 @@ const DiskFileList: React.FC = () => {
               title={[
                 label,
                 e.path,
+                e.link && `${t('link')}: ${e.link}`,
                 ...contentHints(e, t),
                 e.encrypted &&
                   t(e.dir ? 'encryptedFolderHint' : 'encryptedHint'),

@@ -47,14 +47,17 @@ export function groupFiles(files: File[]): File[][] {
 }
 
 /**
- * 디스크 이미지처럼 보이는지 (앞 1KB만 봄)
+ * 디스크 이미지처럼 보이는지 (앞 2KB와, UFS·CD의 머리가 있는 곳만 봄)
  * - E01: 맨 앞에 "EVF" 표시 (나뉜 파일 E02… 도)
  * - GPT: 512번 위치에 "EFI PART"
- * - 볼륨 이미지: NTFS·exFAT·FAT·BitLocker 부트 섹터, LUKS 머리
+ * - 볼륨 이미지: NTFS·exFAT·FAT·BitLocker 부트 섹터, LUKS 머리, ext·HFS+·APFS·UFS·CD의 표시
+ * - 맥 파티션 표: 512번 위치에 "PM"
  * - MBR: 510번 위치 55AA + 파티션 항목 4개가 모두 형식에 맞고 하나 이상 채워짐
  */
 export async function looksLikeDiskImage(file: File): Promise<boolean> {
-  const b = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const at = async (from: number, length: number) =>
+    new Uint8Array(await file.slice(from, from + length).arrayBuffer());
+  const b = await at(0, 2048);
   if (EWF_MAGIC.every((v, i) => b[i] === v)) return true;
   if (file.size < 64 * 1024) return false;
   const text = (from: number, to: number) =>
@@ -62,6 +65,22 @@ export async function looksLikeDiskImage(file: File): Promise<boolean> {
 
   if (text(512, 520) === 'EFI PART' || text(0, 6) === 'LUKS\xba\xbe')
     return true;
+  if (
+    text(32, 36) === 'NXSB' ||
+    ['H+\0\x04', 'HX\0\x05'].includes(text(1024, 1028))
+  )
+    return true;
+  if (text(0, 2) === 'ER' && text(512, 514) === 'PM') return true;
+  // ext: 표시가 두 바이트뿐이라 블록 크기와 판 번호도 말이 되는지
+  if (b[1080] === 0x53 && b[1081] === 0xef && b[1048] <= 6 && b[1100] <= 1)
+    return true;
+  if (String.fromCharCode(...(await at(32769, 5))) === 'CD001') return true;
+  for (const [from, magic] of [
+    [8192, '\x54\x19\x01\0'],
+    [65536, '\x19\x01\x54\x19'],
+  ] as const)
+    if (String.fromCharCode(...(await at(from + 1372, 4))) === magic)
+      return true;
   if (b[510] !== 0x55 || b[511] !== 0xaa) return false;
   if (['NTFS    ', 'EXFAT   ', '-FVE-FS-'].includes(text(3, 11))) return true;
   if (text(82, 87) === 'FAT32' || ['FAT12', 'FAT16'].includes(text(54, 59)))
@@ -177,12 +196,13 @@ export const TIME_KEYS = [
   'created',
   'changed',
   'accessed',
+  'removed',
   ...NAME_TIME_KEYS,
 ] as const;
 export type TimeKey = (typeof TIME_KEYS)[number];
 export type EntryTimes = Pick<
   DiskEntry,
-  'modified' | 'created' | 'changed' | 'accessed' | 'nameTimes'
+  'modified' | 'created' | 'changed' | 'accessed' | 'removed' | 'nameTimes'
 >;
 
 /** 기록된 시각만 화면 순서대로 */
@@ -251,6 +271,17 @@ export const unsearchedPartitions = (info: Pick<DiskImageInfo, 'partitions'>) =>
   info.partitions.filter(
     (p) => !p.fs && !NO_FILES.includes(p.type.toUpperCase())
   );
+
+/** 화면에 보일 파일시스템 이름 */
+export const fsName = (fs: string) =>
+  ({
+    exfat: 'exFAT',
+    ext2: 'ext2',
+    ext3: 'ext3',
+    ext4: 'ext4',
+    hfs: 'HFS+',
+    iso9660: 'ISO 9660',
+  })[fs] ?? fs.toUpperCase();
 
 /** 이미지 안 경로의 상위 폴더 ("/DCIM/a.jpg" → "/DCIM", "/a" → "/") */
 export const parentPath = (path: string) =>
@@ -352,7 +383,7 @@ export const compareTime = (a?: number, b?: number) =>
         : 1
     : a - b;
 
-/** NTFS MFT 번호 (FAT은 없음) */
+/** NTFS의 MFT 번호, 유닉스 계열의 inode 번호 (FAT은 없음) */
 export const mftNumber = (entry: Pick<DiskEntry, 'id'>) =>
   entry.id ? Number(entry.id) : undefined;
 

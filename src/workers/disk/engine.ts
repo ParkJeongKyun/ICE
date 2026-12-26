@@ -281,6 +281,12 @@ export interface MetaAnswer {
   broken?: boolean;
   /** NTFS: 폴더처럼 색인을 가짐 (내용이 없는 것이 정상) */
   index?: boolean;
+  /** 유닉스 계열: 권한 비트, 소유자, 링크가 가리키는 경로, 지운 시각(ext) */
+  mode?: number;
+  uid?: number;
+  gid?: number;
+  link?: string;
+  removed?: number;
   attrs: AttrAnswer[];
 }
 

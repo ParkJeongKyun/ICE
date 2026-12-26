@@ -1,6 +1,6 @@
-- **New disk engine and exFAT** ([#26](https://github.com/ParkJeongKyun/ICE/issues/26))
-  - Disk images are now read by established open-source forensic tools running in your browser: The Sleuth Kit for partitions, FAT, exFAT and NTFS, and libewf for E01.
-  - exFAT is supported. ext4 and Ex01 are not supported yet.
+- **New disk engine and more filesystems** ([#26](https://github.com/ParkJeongKyun/ICE/issues/26))
+  - Disk images are now read by established open-source forensic tools running in your browser: The Sleuth Kit for partitions and filesystems, and libewf for E01.
+  - exFAT, ext2/3/4 (Linux), HFS+ and APFS (Mac), UFS and CDs (ISO 9660) are supported. XFS, Btrfs and Ex01 are not supported yet.
   - **Verify E01**: recalculate the hash of the whole disk and compare it with the one recorded at acquisition (File Info → Integrity Check).
   - **Find Deleted Folders** recovers folders and files from quick-formatted FAT and exFAT drives.
   - Deleted files are marked when their content may be wrong, for example when another file has overwritten them. If part of an image cannot be read, ICE shows an error or a notice instead of leaving it out silently.
@@ -39,9 +39,9 @@ ICE is not a certified forensic tool. Check important results with another tool;
 <details>
 <summary>한국어</summary>
 
-- **새 디스크 엔진과 exFAT** ([#26](https://github.com/ParkJeongKyun/ICE/issues/26))
-  - 디스크 이미지를 오래 쓰인 공개 포렌식 도구로 읽습니다. 파티션과 FAT·exFAT·NTFS는 The Sleuth Kit, E01은 libewf를 쓰며, 모두 브라우저 안에서 돕니다.
-  - exFAT을 지원합니다. ext4와 Ex01은 아직 지원하지 않습니다.
+- **새 디스크 엔진과 더 많은 파일시스템** ([#26](https://github.com/ParkJeongKyun/ICE/issues/26))
+  - 디스크 이미지를 오래 쓰인 공개 포렌식 도구로 읽습니다. 파티션과 파일시스템은 The Sleuth Kit, E01은 libewf를 쓰며, 모두 브라우저 안에서 돕니다.
+  - exFAT, ext2·3·4(리눅스), HFS+와 APFS(Mac), UFS, CD(ISO 9660)를 지원합니다. XFS, Btrfs, Ex01은 아직 지원하지 않습니다.
   - **E01 무결성 검증**: 디스크 전체의 해시를 다시 계산해 취득할 때 적은 값과 비교합니다(파일 정보 → 무결성 검증).
   - **지워진 폴더 찾기**: 빠른 포맷한 FAT·exFAT 드라이브에서 폴더와 파일을 찾습니다.
   - 지워진 파일의 내용이 틀릴 수 있으면(다른 파일이 덮어쓴 경우 등) 표시합니다. 이미지에서 읽지 못한 곳이 있으면 조용히 빼지 않고 오류나 안내로 알립니다.

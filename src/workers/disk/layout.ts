@@ -18,6 +18,9 @@ interface TableAnswer {
 
 const SECTOR = 512;
 const ALLOCATED = 1;
+/** 엔진의 표 종류 (ice_partitions) */
+const APM = 2;
+const BSD = 3;
 const ascii = (b: Uint8Array, from: number, to: number) =>
   String.fromCharCode(...b.subarray(from, to));
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
@@ -51,7 +54,32 @@ const FILESYSTEMS: Record<string, string> = {
   fat32: 'fat32',
   exfat: 'exfat',
   ntfs: 'ntfs',
+  ext2: 'ext2',
+  ext3: 'ext3',
+  ext4: 'ext4',
+  hfsp: 'hfs',
+  hfs: 'hfs',
+  iso9660: 'iso9660',
+  ufs1: 'ufs1',
+  ufs2: 'ufs2',
+  apfs: 'apfs',
 };
+
+/** 볼륨의 종류 → 흔적으로 알아보는 이름 (자기 자신을 다른 것의 흔적이라고 하지 않게) */
+const familyOf = (fs: string) =>
+  fs.startsWith('ext') && fs !== 'exfat'
+    ? 'ext'
+    : fs.startsWith('ufs')
+      ? 'UFS'
+      : fs === 'hfs'
+        ? 'HFS+'
+        : fs === 'iso9660'
+          ? 'ISO 9660'
+          : '';
+
+interface PoolAnswer {
+  volumes: { name: string; encrypted: boolean }[];
+}
 
 export interface Layout {
   table: string;
@@ -71,6 +99,7 @@ export function readLayout(
   const detect = (start: number) => {
     const kind = volumeKind(read(start, 2048));
     if (encrypted(kind)) return { fs: '', kind, encrypted: true };
+    if (kind === 'APFS') return { fs: '', kind };
     try {
       const { fs, lastBlock, lastInImage, block, cluster } = engine.call<{
         fs: string;
@@ -106,7 +135,7 @@ export function readLayout(
   const merge = (parts: DiskPartition[], sector: number, gpt: boolean) => {
     let answer: TableAnswer;
     try {
-      answer = engine.call('partitions', image, sector, +gpt);
+      answer = engine.call('partitions', image, sector, +gpt, 0);
     } catch (error) {
       if (!(error instanceof EngineError)) throw error;
       return parts;
@@ -126,6 +155,17 @@ export function readLayout(
         });
     }
     return parts;
+  };
+  /** 맥과 BSD의 파티션 표 (엔진이 읽는 그대로) */
+  const others = (kind: number, start: number) => {
+    try {
+      return engine
+        .call<TableAnswer>('partitions', image, SECTOR, kind, start)
+        .parts.filter((p) => p.flags & ALLOCATED && p.size);
+    } catch (error) {
+      if (!(error instanceof EngineError)) throw error;
+      return [];
+    }
   };
   const isVolume = (start: number) => start < size && known(probe(start));
   const anyKnown = (parts: DiskPartition[]) =>
@@ -159,6 +199,19 @@ export function readLayout(
     if (gpt.note) notes.add(gpt.note);
   }
 
+  if (!table && ascii(read(SECTOR, 2), 0, 2) === 'PM') {
+    table = 'apm';
+    parts = others(APM, 0)
+      .filter(({ desc }) => !/^Apple_(partition_map|Free)$/.test(desc))
+      .map(({ start, size, desc }, i) => ({
+        index: i + 1,
+        start,
+        size,
+        type: desc,
+        fs: '',
+      }));
+  }
+
   // 맨 앞이 곧바로 볼륨이면 파티션 표가 없는 볼륨 이미지 (FAT 부트 섹터도 끝이 55AA라 MBR로 읽힐 수 있으므로
   // 파티션 표가 가리키는 자리에 정말 볼륨이 있는지로 가름)
   parts = parts.filter((p) => p.start !== 0);
@@ -166,19 +219,39 @@ export function readLayout(
   const inside = anyKnown(parts);
   // 0번 섹터가 아니라 그 뒤의 표시로 알아낸 것은 옛 흔적일 수 있음
   const stale =
-    !whole.fs &&
-    ['ext', 'LVM', 'HFS+'].includes(whole.kind) &&
-    parts.length > 0;
+    parts.length > 0 &&
+    ['ext', 'LVM', 'HFS+', 'UFS'].includes(whole.kind || familyOf(whole.fs));
   const volume: DiskPartition = { index: 0, start: 0, size, type: '', fs: '' };
   if (known(whole) && !inside && !stale) {
     table = 'none';
     parts = [volume];
     notes.clear();
-  } else if (whole.fs || (stale && !inside)) {
+  } else if (stale ? !inside : whole.fs) {
     parts = [volume, ...parts];
     notes.add('volumeAndPartitions');
   }
   if (!table) throw new EngineError('no partition table or known filesystem');
+  // BSD: 파티션 하나를 다시 나눔 (안쪽 표의 자리는 그 파티션의 시작이나 디스크의 처음에서 셈)
+  for (const p of [...parts]) {
+    if (!['0xA5', '0xA6', '0xA9'].includes(p.type) || isVolume(p.start))
+      continue;
+    const inner = new Map<number, number>();
+    for (const { start, size } of others(BSD, p.start))
+      for (const at of [start, start - p.start])
+        if (at > p.start && isVolume(at)) inner.set(at, size);
+    if (!inner.size) continue;
+    let index = Math.max(...parts.map((q) => q.index));
+    parts.splice(
+      parts.indexOf(p),
+      1,
+      ...[...inner].map(([start, size], i) => ({
+        ...p,
+        index: i ? ++index : p.index,
+        start,
+        size,
+      }))
+    );
+  }
 
   const out: DiskPartition[] = [];
   for (const p of parts) {
@@ -196,20 +269,54 @@ export function readLayout(
     if (found.encrypted) p.encrypted = true;
     if (found.cut) notes.add('partitionCut');
     if (p.fs) {
-      const also = otherKind(read, p.start);
+      const also = otherKind(read, p.start, familyOf(p.fs));
       if (also) p.also = also;
     }
     out.push(p);
   }
+  let next = Math.max(...out.map((p) => p.index)) + 1;
+  for (const p of [...out]) {
+    if (p.kind !== 'APFS') continue;
+    // 컨테이너 하나에 볼륨이 여럿: 저마다 파티션처럼
+    const volumes = apfsVolumes(engine, image, p.start);
+    if (!volumes.length) continue;
+    out.splice(
+      out.indexOf(p),
+      1,
+      ...volumes.map(({ name, encrypted }, i) => {
+        const { kind, ...rest } = p;
+        return {
+          ...rest,
+          index: i ? next++ : p.index,
+          label: name || p.label,
+          ...(encrypted ? { kind, encrypted } : { fs: 'apfs', volume: i + 1 }),
+        };
+      })
+    );
+  }
   return { table, partitions: out, notes: [...notes] };
 }
 
-/** 이미 알아낸 것 말고 다른 파일시스템의 흔적 (다시 포맷했으면 보이는 것이 옛것일 수 있음) */
-function otherKind(read: Read, start: number): string {
+/** APFS 컨테이너의 볼륨들 (읽지 못하면 없음) */
+function apfsVolumes(engine: Engine, image: number, start: number) {
+  try {
+    return engine.call<PoolAnswer>('pool', image, start).volumes;
+  } catch (error) {
+    if (!(error instanceof EngineError)) throw error;
+    return [];
+  }
+}
+
+/** 이미 알아낸 것(own) 말고 다른 파일시스템의 흔적 (다시 포맷했으면 보이는 것이 옛것일 수 있음) */
+function otherKind(read: Read, start: number, own: string): string {
   const b = read(start, 2048);
   if (b.length < 2048) return '';
-  if (u16(b, 1080) === 0xef53) return 'ext';
-  if (['H+', 'HX'].includes(ascii(b, 1024, 1026))) return 'HFS+';
+  if (own !== 'ext' && u16(b, 1080) === 0xef53) return 'ext';
+  if (own !== 'HFS+' && ['H+', 'HX'].includes(ascii(b, 1024, 1026)))
+    return 'HFS+';
+  if (own !== 'ISO 9660' && ascii(read(start + 32769, 5), 0, 5) === 'CD001')
+    return 'ISO 9660';
+  if (own === 'UFS') return '';
   // UFS1은 8KB, UFS2는 64KB에 머리가 있고 표시는 그 1372번째 (엔디언은 만든 컴퓨터에 따름)
   for (const [at, magic] of [
     [8192, 0x011954],

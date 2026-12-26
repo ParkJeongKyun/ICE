@@ -53,7 +53,7 @@ export class LostScan {
           image.engine.call<{ entries: NameAnswer[] }>(
             'metas',
             image.id,
-            volume.start,
+            volume.handle,
             this.at,
             to,
             0
@@ -121,7 +121,7 @@ export class LostScan {
           image.engine.call<{ entries: NameAnswer[] }>(
             'dir',
             image.id,
-            volume.start,
+            volume.handle,
             folder.addr
           )
         ).result.entries;
@@ -187,7 +187,7 @@ export class LostScan {
       const { entries } = image.engine.call<{ entries: NameAnswer[] }>(
         'dir',
         image.id,
-        volume.start,
+        volume.handle,
         volume.firstEntry(cluster)
       );
       const long = new Map(entries.map((n) => [n.addr, n.name]));

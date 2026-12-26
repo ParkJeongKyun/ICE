@@ -189,6 +189,17 @@ const FileInfoCollapse: React.FC = () => {
                     <CellBodyDiv>{t('diskExplorer.timeCheckHint')}</CellBodyDiv>
                   </ContentDiv>
                 )}
+                {(['link', 'owner'] as const).map(
+                  (key) =>
+                    source.entry[key] && (
+                      <ContentDiv key={key}>
+                        <CellHeaderDiv>
+                          {t(`diskExplorer.${key}`)}
+                        </CellHeaderDiv>
+                        <CellBodyDiv>{source.entry[key]}</CellBodyDiv>
+                      </ContentDiv>
+                    )
+                )}
                 {source.entry.id && (
                   <ContentDiv>
                     <CellHeaderDiv>{t('diskExplorer.mftId')}</CellHeaderDiv>

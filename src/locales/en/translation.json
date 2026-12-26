@@ -34,7 +34,7 @@
     },
     {
       "q": "Can it open disk images (dd, E01)?",
-      "a": "Yes. Browse FAT, exFAT and NTFS partitions in raw (dd, img) and E01 images, including split sets (E01, E02…), as a folder tree. Open files inside them in a new tab or export them as a ZIP. The contents of ext, APFS and HFS+ partitions and of encrypted volumes such as BitLocker cannot be viewed."
+      "a": "Yes. Browse NTFS, FAT, exFAT, ext2/3/4, HFS+, APFS and UFS partitions and CDs (ISO 9660) in raw (dd, img) and E01 images, including split sets (E01, E02…), as a folder tree. Open files inside them in a new tab or export them as a ZIP. XFS and Btrfs partitions, and encrypted volumes such as BitLocker or FileVault, cannot be viewed."
     },
     {
       "q": "Can I see deleted files?",
@@ -458,7 +458,7 @@
     "noTimeZone": "no time zone recorded",
     "title": "Explorer",
     "open": "Add to Explorer",
-    "openHint": "Browse files inside partitions and filesystems (FAT, exFAT, NTFS)",
+    "openHint": "Browse files inside partitions and filesystems (NTFS, FAT, exFAT, ext, HFS+, APFS and others)",
     "loading": "Loading...",
     "created": "Created",
     "empty": "Empty folder",
@@ -469,7 +469,10 @@
     "noTable": "No partition table",
     "pathInImage": "Path in Image",
     "accessed": "Accessed",
-    "changed": "MFT Modified",
+    "changed": "MFT/inode Changed",
+    "removed": "Deleted at",
+    "link": "Link Target",
+    "owner": "Permissions and Owner",
     "nameCreated": "Created ($FILE_NAME)",
     "nameModified": "Modified ($FILE_NAME)",
     "nameChanged": "MFT Modified ($FILE_NAME)",
@@ -551,14 +554,15 @@
     "events": {
       "modified": "Modified",
       "created": "Created",
-      "changed": "MFT modified",
+      "changed": "MFT/inode changed",
+      "removed": "Deleted",
       "accessed": "Accessed",
       "nameCreated": "Created ($FN)",
       "nameModified": "Modified ($FN)",
       "nameChanged": "MFT modified ($FN)",
       "nameAccessed": "Accessed ($FN)"
     },
-    "mftId": "MFT Number",
+    "mftId": "MFT/inode Number",
     "close": "Close (with tabs opened from it)",
     "closeImageAsk": "Close {name}?",
     "closeImageText": "{count, plural, =0 {It is removed from the Explorer.} one {Its # related tab closes too.} other {Its # related tabs close too.}} Notes and bookmarks are kept.",

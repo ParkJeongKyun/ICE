@@ -1,0 +1,297 @@
+--- a/tsk/fs/apfs.cpp
++++ b/tsk/fs/apfs.cpp
+@@ -1092,7 +1092,7 @@
+ APFSExtentRefBtreeNode::iterator APFSExtentRefBtreeNode::find(
+     apfs_block_num block) const {
+   return APFSBtreeNode::find(
+-      block, [](const auto& key, const auto block) noexcept->int64_t {
++      block, [](const auto& key, const auto block) /* ICE: a damaged key throws here */ ->int64_t {
+         return key.template as<APFSPhysicalExtentKey>()->start_block() - block;
+       });
+ }
+--- a/tsk/fs/apfs_fs.cpp
++++ b/tsk/fs/apfs_fs.cpp
+@@ -250,7 +250,7 @@
+ 
+   auto end = std::find_if(
+       _next,
+-      _tree->_jobj_root.end(), [oid = key->oid()](const auto& it) noexcept {
++      _tree->_jobj_root.end(), [oid = key->oid()](const auto& it) /* ICE: a damaged key throws here */ {
+         const auto key = it.key.template as<APFSJObject::key_type>();
+         return key->oid() > oid;
+       });
+--- a/tsk/fs/apfs_fs.hpp
++++ b/tsk/fs/apfs_fs.hpp
+@@ -117,7 +117,7 @@
+ 
+   inline auto jobjs(uint64_t oid) const {
+     return _jobj_root.find_range(
+-        oid, [](const auto &key, const auto &b) noexcept->int64_t {
++        oid, [](const auto &key, const auto &b) /* ICE: a damaged key throws here */ ->int64_t {
+           const auto akey = key.template as<APFSJObject::key_type>();
+ 
+           return akey->oid() - b;
+--- a/tsk/fs/ext2fs.c
++++ b/tsk/fs/ext2fs.c
+@@ -823,25 +823,26 @@
+     fs_meta->gid =
+         tsk_getu16(fs->endian, dino_buf->i_gid) + ((TSK_GID_T)tsk_getu16(fs->endian,
+             dino_buf->i_gid_high) << 16);
+-    fs_meta->mtime = tsk_getu32(fs->endian, dino_buf->i_mtime);
+-    fs_meta->atime = tsk_getu32(fs->endian, dino_buf->i_atime);
+-    fs_meta->ctime = tsk_getu32(fs->endian, dino_buf->i_ctime);
+-    fs_meta->time2.ext2.dtime = tsk_getu32(fs->endian, dino_buf->i_dtime);
+-    if (fs->ftype == TSK_FS_TYPE_EXT4) {
+-        fs_meta->mtime_nano =
+-            tsk_getu32(fs->endian, dino_buf->i_mtime_extra) >> 2;
+-        fs_meta->atime_nano =
+-            tsk_getu32(fs->endian, dino_buf->i_atime_extra) >> 2;
+-        fs_meta->ctime_nano =
+-            tsk_getu32(fs->endian, dino_buf->i_ctime_extra) >> 2;
+-        fs_meta->crtime = tsk_getu32(fs->endian, dino_buf->i_crtime);
+-        fs_meta->crtime_nano =
+-            tsk_getu32(fs->endian, dino_buf->i_crtime_extra) >> 2;
++    /* ICE: seconds are signed, and the two low bits of the extra field extend them past 2038.
++     * Any inode with room for the extra fields has them (ext2 and ext3 as well). */
++    {
++        const int wide = ext2fs->inode_size > 128
++            && tsk_getu16(fs->endian, dino_buf->i_extra_isize) >= 24;
++#define ICE_TIME(to, base, extra) do { \
++            const uint32_t more = wide ? tsk_getu32(fs->endian, extra) : 0; \
++            to = (time_t) (int32_t) tsk_getu32(fs->endian, base) + ((time_t) (more & 3) << 32); \
++            to##_nano = more >> 2; \
++        } while (0)
++        ICE_TIME(fs_meta->mtime, dino_buf->i_mtime, dino_buf->i_mtime_extra);
++        ICE_TIME(fs_meta->atime, dino_buf->i_atime, dino_buf->i_atime_extra);
++        ICE_TIME(fs_meta->ctime, dino_buf->i_ctime, dino_buf->i_ctime_extra);
++        if (wide)
++            ICE_TIME(fs_meta->crtime, dino_buf->i_crtime, dino_buf->i_crtime_extra);
++        else
++            fs_meta->crtime = fs_meta->crtime_nano = 0;
++#undef ICE_TIME
+     }
+-    else {
+-        fs_meta->mtime_nano = fs_meta->atime_nano = fs_meta->ctime_nano = 0;
+-        fs_meta->crtime = 0;
+-    }
++    fs_meta->time2.ext2.dtime = tsk_getu32(fs->endian, dino_buf->i_dtime);
+     fs_meta->time2.ext2.dtime_nano = 0;
+     fs_meta->seq = 0;
+ 
+--- a/tsk/fs/ext2fs_dent.c
++++ b/tsk/fs/ext2fs_dent.c
+@@ -312,6 +312,14 @@
+         return TSK_COR;
+     }
+ 
++    /* ICE: a damaged size would be read for a long time (missing blocks are zeros) */
++    if (fs_dir->fs_file->meta->size > (TSK_OFF_T) a_fs->block_count * a_fs->block_size) {
++        tsk_error_reset();
++        tsk_error_set_errno(TSK_ERR_FS_INODE_COR);
++        tsk_error_set_errstr("ext2fs_dir_open_meta: directory is larger than the volume");
++        return TSK_COR;
++    }
++
+     // We only read in and process a single block at a time
+     if ((dirbuf = tsk_malloc((size_t)a_fs->block_size)) == NULL) {
+         return TSK_ERR;
+--- a/tsk/fs/ffs.c
++++ b/tsk/fs/ffs.c
+@@ -618,7 +618,8 @@
+         fs_meta->mtime = (time_t) tsk_gets64(fs->endian, in->di_mtime);
+         fs_meta->atime = (time_t) tsk_gets64(fs->endian, in->di_atime);
+         fs_meta->ctime = (time_t) tsk_gets64(fs->endian, in->di_ctime);
+-        fs_meta->crtime = 0;
++        /* ICE: UFS2 has a creation time */
++        fs_meta->crtime = (time_t) tsk_gets64(fs->endian, in->di_crtime);
+         fs_meta->mtime_nano = tsk_getu32(fs->endian, in->di_mtimensec);
+         fs_meta->atime_nano = tsk_getu32(fs->endian, in->di_atimensec);
+         fs_meta->ctime_nano = tsk_getu32(fs->endian, in->di_ctimensec);
+--- a/tsk/fs/ffs_dent.c
++++ b/tsk/fs/ffs_dent.c
+@@ -288,6 +288,13 @@
+ 
+     /* dirbuf will only be used to process one block at a time */
+     size = roundup(fs_dir->fs_file->meta->size, FFS_DIRBLKSIZ);
++    /* ICE: a damaged size would be read for hours (missing blocks are zeros) */
++    if (fs_dir->fs_file->meta->size > (TSK_OFF_T) a_fs->block_count * a_fs->block_size) {
++        tsk_error_reset();
++        tsk_error_set_errno(TSK_ERR_FS_INODE_COR);
++        tsk_error_set_errstr("ffs_dir_open_meta: directory is larger than the volume");
++        return TSK_COR;
++    }
+     if ((dirbuf = tsk_malloc((size_t)FFS_DIRBLKSIZ)) == NULL) {
+         return TSK_ERR;
+     }
+--- a/tsk/fs/fs_dir.c
++++ b/tsk/fs/fs_dir.c
+@@ -1245,6 +1245,9 @@
+     return TSK_WALK_CONT;
+ }
+ 
++/* ICE: deleted directories that could not be read while looking for orphan files */
++int ice_skipped_dirs = 0;
++
+ /* used to identify the unnamed metadata structures */
+ static TSK_WALK_RET_ENUM
+ find_orphan_meta_walk_cb(TSK_FS_FILE * a_fs_file, void *a_ptr)
+@@ -1311,9 +1314,12 @@
+                 TSK_FS_DIR_WALK_FLAG_UNALLOC | TSK_FS_DIR_WALK_FLAG_RECURSE
+                 | TSK_FS_DIR_WALK_FLAG_NOORPHAN, load_orphan_dir_walk_cb,
+                 data, 0)) {
+-            tsk_error_errstr2_concat
+-                (" - find_orphan_meta_walk_cb: identifying inodes allocated by file names");
+-            return TSK_WALK_ERROR;
++            /* ICE: ext4 clears the size of a deleted directory, so it cannot be opened.
++             * Keep going: giving up here hides every other orphan file. */
++            if (a_fs_file->meta->size > 0)
++                ice_skipped_dirs++;
++            tsk_error_reset();
++            return TSK_WALK_CONT;
+         }
+     }
+ 
+--- a/tsk/fs/hfs_dent.c
++++ b/tsk/fs/hfs_dent.c
+@@ -258,7 +258,9 @@
+ 
+         /* This will link the folder to its parent, which is the ".." entry */
+         else if (rec_type == HFS_FOLDER_THREAD) {
+-            if ((nodesize < sizeof(hfs_thread)) || (rec_off2 > nodesize - sizeof(hfs_thread))) {
++            /* ICE: a thread record ends with a name of variable length. Requiring room for the longest
++             * possible name makes folders near the end of a node unreadable. Only the first 8 bytes are used. */
++            if ((nodesize < 8) || (rec_off2 > nodesize - 8)) {
+                 tsk_error_set_errno(TSK_ERR_FS_GENFS);
+                 tsk_error_set_errstr("hfs_dir_open_meta: nodesize value out of bounds");
+                 return HFS_BTREE_CB_ERR;
+--- a/tsk/fs/iso9660.c
++++ b/tsk/fs/iso9660.c
+@@ -172,6 +172,14 @@
+                           free(rr);
+                           return NULL;
+ 			}
++                        /* ICE: long names and attributes continue here, do not drop them */
++                        strncat(rr->fn, rr_sub_entry->fn,
++                            ISO9660_MAXNAMLEN_RR - 1 - strlen(rr->fn));
++                        if (rr->mode == 0) {
++                            rr->uid = rr_sub_entry->uid;
++                            rr->gid = rr_sub_entry->gid;
++                            rr->mode = rr_sub_entry->mode;
++                        }
+                         free(rr_sub_entry);
+                     }
+                     else if (tsk_verbose) {
+@@ -273,7 +281,8 @@
+             rr_px = (iso9660_rr_px_entry *) buf;
+             rr->uid = tsk_getu32(fs->endian, rr_px->uid_m);
+             rr->gid = tsk_getu32(fs->endian, rr_px->gid_m);
+-            rr->mode = tsk_getu16(fs->endian, rr_px->mode_m);
++            /* ICE: the field has 32 bits */
++            rr->mode = (uint16_t) tsk_getu32(fs->endian, rr_px->mode_m);
+             rr->nlink = tsk_getu32(fs->endian, rr_px->links_m);
+             if (hFile) {
+                 fprintf(hFile, "PX Entry\n");
+@@ -327,12 +336,12 @@
+ 
+             // Make sure the name will fit in the buffer
+             len = rr_nm->len - 5;
+-            if (len >= ISO9660_MAXNAMLEN_RR) {
+-                len = ISO9660_MAXNAMLEN_RR - 1;
++            /* ICE: a long name is split over several entries */
++            if (len > (int) (ISO9660_MAXNAMLEN_RR - 1 - strlen(rr->fn))) {
++                len = (int) (ISO9660_MAXNAMLEN_RR - 1 - strlen(rr->fn));
+             }
+ 
+-            strncpy(rr->fn, &rr_nm->name[0], len);
+-            rr->fn[len] = '\0';
++            strncat(rr->fn, &rr_nm->name[0], len);
+             if (hFile) {
+                 fprintf(hFile, "NM Entry\n");
+                 fprintf(hFile, "* %s\n", rr->fn);
+@@ -711,13 +720,15 @@
+             /* RockRidge data is located after the name.  See if it is there.  */
+             if ((int) (dentry->entry_len - sizeof(iso9660_dentry) -
+                     dentry->fi_len) > 1) {
++                /* ICE: a pad byte follows the name when its length is even */
++                const int pad = (sizeof(iso9660_dentry) + dentry->fi_len) & 1;
+                 int extra_bytes =
+                     dentry->entry_len - sizeof(iso9660_dentry) -
+-                    dentry->fi_len;
++                    dentry->fi_len - pad;
+ 
+                 in_node->inode.rr =
+                     parse_susp(fs,
+-                    &buf[b_offs + sizeof(iso9660_dentry) + dentry->fi_len],
++                    &buf[b_offs + sizeof(iso9660_dentry) + dentry->fi_len + pad],
+                     extra_bytes, NULL, 0);
+                 if (in_node->inode.rr == NULL) {
+                     if (tsk_verbose)
+@@ -729,7 +740,7 @@
+                 }
+                 
+                 in_node->inode.susp_off =
+-                    b_offs + sizeof(iso9660_dentry) + dentry->fi_len +
++                    b_offs + sizeof(iso9660_dentry) + dentry->fi_len + pad +
+                     s_offs;
+                 in_node->inode.susp_len = extra_bytes;
+             }
+--- a/tsk/fs/iso9660_dent.c
++++ b/tsk/fs/iso9660_dent.c
+@@ -169,7 +169,9 @@
+ 
+             // copy the data in fs_name for loading
+             fs_name->meta_addr = in->inum;
+-            snprintf(fs_name->name, ISO9660_MAXNAMLEN + 1, "%s", in->inode.fn);
++            /* ICE: show the real (Rock Ridge) name when there is one */
++            snprintf(fs_name->name, ISO9660_MAXNAMLEN + 1, "%s",
++                in->inode.rr && in->inode.rr->fn[0] ? in->inode.rr->fn : in->inode.fn);
+ 
+             if (dd->flags & ISO9660_FLAG_DIR)
+                 fs_name->type = TSK_FS_NAME_TYPE_DIR;
+@@ -266,6 +268,9 @@
+ 
+     //  handle the orphan directory if its contents were requested
+     if (a_addr == TSK_FS_ORPHANDIR_INUM(a_fs)) {
++        /* ICE: a damaged entry can point here, and looking for orphans walks every directory */
++        if (recursion_depth > 0)
++            return TSK_OK;
+         return tsk_fs_dir_find_orphans(a_fs, fs_dir);
+     }
+ 
+--- a/tsk/fs/unix_misc.c
++++ b/tsk/fs/unix_misc.c
+@@ -153,6 +153,25 @@
+         return -1;
+     }
+ 
++    /* ICE: nothing is stored below a missing pointer block. One run for all of it, instead of
++     * one per block (hours for a 1 TB sparse file). */
++    if (addr == 0) {
++        const int wide = fs->ftype == TSK_FS_TYPE_FFS2 ? 8 : 4;
++        TSK_DADDR_T len = fs_blen;
++        int i;
++        for (i = 0; i < level; i++)
++            len *= fs_bufsize / wide;
++        if (length > 0 && len > (TSK_DADDR_T) length / fs->block_size + fs_blen)
++            len = (TSK_DADDR_T) length / fs->block_size + fs_blen;
++        data_run = tsk_fs_attr_run_alloc();
++        if (data_run == NULL)
++            return -1;
++        data_run->len = len;
++        data_run->flags = TSK_FS_ATTR_RUN_FLAG_SPARSE;
++        tsk_fs_attr_append_run(fs, fs_attr, data_run);
++        return (TSK_OFF_T) (len * fs->block_size);
++    }
++
+     // make a non-resident run
+     data_run = tsk_fs_attr_run_alloc();
+     if (data_run == NULL)
+@@ -222,7 +241,7 @@
+     else {
+         size_t i;
+         retval = 0;
+-        for (i = 0; i < addr_cnt && retval != -1; i++) {
++        for (i = 0; i < addr_cnt && retval != -1 && length_remain > 0; i++) {
+             retval =
+                 unix_make_data_run_indirect(fs, fs_attr, fs_attr_indir,
+                 buf, level - 1, myaddrs[i], length_remain);

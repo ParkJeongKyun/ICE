@@ -30,6 +30,7 @@ import eventBus from '@/types/eventBus';
 import {
   ancestors,
   compareEwfHashes,
+  fsName,
   isEwfSegmentName,
   looksLikeDiskImage,
   markPartial,
@@ -1023,9 +1024,7 @@ export const usePartitionName = () => {
     (p: DiskPartition) =>
       `${p.label || (p.index === 0 ? t('volume') : t('partition', { index: p.index }))} · ${
         p.fs
-          ? p.fs === 'exfat'
-            ? 'exFAT'
-            : p.fs.toUpperCase()
+          ? fsName(p.fs)
           : // 알아본 종류(ext, BitLocker)면 함께 (MBR 번호·GPT 종류는 툴팁에)
             p.kind
             ? `${t(

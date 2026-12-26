@@ -1,5 +1,6 @@
 ICE disk engine: built from the sources below with engine/disk in https://github.com/ParkJeongKyun/ICE
   The Sleuth Kit 4.15.0   https://github.com/sleuthkit/sleuthkit   (IBM Public License 1.0, Common Public License 1.0, and others listed below)
+                        with the changes in engine/disk/tsk.patch (marked ICE)
   libewf 20140817       https://github.com/libyal/libewf-legacy  (LGPL 3.0 or later)
   wimlib 1.14.5         https://wimlib.net                       (decompression code only, LGPL 2.1 or later)
   zlib                  https://zlib.net                         (zlib License)

@@ -25,6 +25,13 @@ node tests/accuracy/disk.mjs --lost usb.dd > lost.jsonl            # 빈 자리�
 python3 tests/accuracy/mft_times.py case.E01 63 case.E01-search.csv '파티션 1 · NTFS'
 ```
 
+## 리눅스, Mac, BSD, CD
+
+운영체제로 마운트해서 본 것과 비교합니다. (`tests/accuracy/mounted.py`의 설명대로, ext와 CD는 도커의 리눅스에서, HFS+와 APFS는 macOS에서)
+
+- 실제 이미지: 라즈베리파이 OS Lite, Debian 12 nocloud, FreeBSD 15.1 mini-memstick·bootonly, Alpine standard
+- 지워진 파일: [NIST Deleted File Recovery](https://cfreds-archive.nist.gov/dfr-test-images.html) (내용의 512바이트마다 파일 이름이 적혀 있어 되살린 것이 그 파일의 것인지 알 수 있음)
+
 ## Windows 11
 
 공개된 [Magnet Virtual Summit 2023 CTF](https://www.stark4n6.com/2023/03/magnet-virtual-summit-2023-ctf-windows.html)의 `PC-MUS-001.E01`(52.6GB, 22H2)은 앞 엔진으로 모두 확인했고, 지금 엔진으로는 폴더 몇 개만 확인했습니다.

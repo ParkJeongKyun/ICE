@@ -14,7 +14,8 @@ import subprocess
 import sys
 
 PATH = '이미지 안 경로'
-TIMES = ['만든 시각', '수정 시각', 'MFT 수정 시각', '접근 시각']
+TIMES = ['만든 시각', '수정 시각', 'MFT·inode 변경 시각', '접근 시각']
+NAME_TIMES = ['만든 시각', '수정 시각', 'MFT 수정 시각', '접근 시각']
 
 
 def seconds(filetime):
@@ -52,7 +53,7 @@ def parse(image, start):
 
 def shown(row, suffix=''):
     return tuple(
-        int(datetime.datetime.fromisoformat(row[t + suffix].replace(' +', '+')).timestamp()) for t in TIMES
+        int(datetime.datetime.fromisoformat(row[t + suffix].replace(' +', '+')).timestamp()) for t in (NAME_TIMES if suffix else TIMES)
     )
 
 
@@ -60,11 +61,11 @@ image, start, file, partition = sys.argv[1:]
 csv.field_size_limit(10**8)
 standard, names = parse(image, start)
 with open(file, encoding='utf-8-sig', newline='') as f:
-    rows = [r for r in csv.DictReader(f) if r['파티션'] == partition and '삭제' not in r['상태'] and r['MFT 번호']]
-ids = {r[PATH]: int(r['MFT 번호']) for r in rows} | {'/': 5}
+    rows = [r for r in csv.DictReader(f) if r['파티션'] == partition and '삭제' not in r['상태'] and r['MFT·inode 번호']]
+ids = {r[PATH]: int(r['MFT·inode 번호']) for r in rows} | {'/': 5}
 bad = 0
 for r in rows:
-    record = int(r['MFT 번호'])
+    record = int(r['MFT·inode 번호'])
     ok = shown(r) == standard.get(record)
     if r['만든 시각 ($FILE_NAME)']:
         parent, name = r[PATH].rsplit('/', 1)

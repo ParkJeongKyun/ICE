@@ -155,7 +155,7 @@
   },
   "DISK_OPEN_FAILED": {
     "title": "Cannot Open Disk Image",
-    "message": "No partition table or supported filesystem (FAT, exFAT, NTFS) was found."
+    "message": "No partition table or supported filesystem (NTFS, FAT, exFAT, ext, HFS+, APFS and others) was found."
   },
   "DISK_LIST_FAILED": {
     "title": "Cannot Read Folder",

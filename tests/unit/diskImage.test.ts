@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DISK_OPEN_LIMIT,
@@ -77,6 +80,25 @@ describe('looksLikeDiskImage', () => {
         image((b) => (signature(b), partition(b, 0, 0x80, 0x07, 204800)))
       )
     ).toBe(true);
+  });
+
+  it.each(['ext4.img', 'hfs.img', 'apfs.img', 'disc.iso'])(
+    '%s: 리눅스·맥·CD 이미지도 알아봄',
+    async (name) => {
+      const bytes = gunzipSync(
+        readFileSync(join(__dirname, '../fixtures', `${name}.gz`))
+      );
+      expect(await looksLikeDiskImage(new File([bytes], name))).toBe(true);
+    }
+  );
+
+  it('ext의 두 바이트 표시만 우연히 맞는 파일은 아님', async () => {
+    const file = image((b) => {
+      b.fill(0x41);
+      b[1080] = 0x53;
+      b[1081] = 0xef;
+    });
+    expect(await looksLikeDiskImage(file)).toBe(false);
   });
 
   it('암호화된 볼륨 이미지 (BitLocker, LUKS)도 알아봄', async () => {

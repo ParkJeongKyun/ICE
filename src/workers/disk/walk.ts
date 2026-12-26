@@ -34,8 +34,8 @@ export class Walker {
       const { partition, path } = at;
       const volume = this.image.volume(partition);
       // 고아 폴더는 마지막에: 나머지 폴더에서 본 것을 엔진에 알려 주어 다시 훑지 않게
-      if (path === `/${ORPHANS}` && volume.ntfs)
-        this.image.engine.number('walked', this.image.id, volume.start);
+      if (path === `/${ORPHANS}` && !volume.fat)
+        this.image.engine.number('walked', this.image.id, volume.handle);
       let items: Item[];
       try {
         const listing = this.image.list(partition, path);

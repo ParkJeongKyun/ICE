@@ -12,8 +12,8 @@ TSK=4.15.0 TSK_SHA=3a8c1e7d18a9b81f3e5e8aa78313974aceaafc6e051d636bc92cd7168286e
 WIM=1.14.5 WIM_SHA=84221a3abd5b91228f15f8e6065c335a336237b5738197b75bf419eea561a194
 EWF=20140817 EWF_SHA=6dbbefe68e913243dc000b9daaf59f293e33c2340024f7dfb144f1ad90b06544
 
-# 버전이나 설정(이 파일)이 바뀌면 새 폴더에서 처음부터 (앞의 것이 섞이지 않게)
-build=$cache/$(shasum build.sh | cut -c1-12)
+# 버전이나 설정(이 파일, 고친 곳)이 바뀌면 새 폴더에서 처음부터 (앞의 것이 섞이지 않게)
+build=$cache/$(cat build.sh tsk.patch | shasum | cut -c1-12)
 export obj=$build/obj
 mkdir -p "$obj"
 
@@ -27,6 +27,11 @@ fetch() { # 주소 검사값 폴더
   mv "$build/unpack/$3" "$build/$3"
 }
 fetch "https://github.com/sleuthkit/sleuthkit/releases/download/sleuthkit-$TSK/sleuthkit-$TSK.tar.gz" $TSK_SHA sleuthkit-$TSK
+# 라이브러리의 결함을 고침 (이유는 tsk.patch 안에)
+if [ ! -f "$build/patched" ]; then
+  patch -s -p1 -d "$build/sleuthkit-$TSK" <tsk.patch
+  touch "$build/patched"
+fi
 fetch "https://github.com/libyal/libewf-legacy/releases/download/$EWF/libewf-$EWF.tar.gz" $EWF_SHA libewf-$EWF
 fetch "https://wimlib.net/downloads/wimlib-$WIM.tar.gz" $WIM_SHA wimlib-$WIM
 emsdk=$cache/emsdk-$EMSDK
@@ -41,7 +46,7 @@ source "$emsdk/emsdk_env.sh" >/dev/null 2>&1
 
 tsk=$build/sleuthkit-$TSK ewf=$build/libewf-$EWF wim=$build/wimlib-$WIM jobs=${JOBS:-6}
 # 스레드를 쓰지 않음: SharedArrayBuffer는 GitHub Pages에서 쓸 수 없음
-common=(-O2 -DNDEBUG -DHAVE_CONFIG_H -sUSE_ZLIB=1 -Wno-everything)
+common=(-O2 -DNDEBUG -DHAVE_CONFIG_H -sUSE_ZLIB=1 -fwasm-exceptions -Wno-everything)
 
 if [ ! -f "$ewf/libewf/.libs/libewf.a" ]; then
   (cd "$ewf" && emconfigure ./configure --disable-shared --enable-static --without-openssl --without-libuuid \
@@ -83,6 +88,7 @@ em++ -std=c++17 "${common[@]}" -I"$tsk" -I"$tsk/tsk" -I"$ewf/include" -I"$ewf/co
 {
   echo "ICE disk engine: built from the sources below with engine/disk in https://github.com/ParkJeongKyun/ICE"
   echo "  The Sleuth Kit $TSK   https://github.com/sleuthkit/sleuthkit   (IBM Public License 1.0, Common Public License 1.0, and others listed below)"
+  echo "                        with the changes in engine/disk/tsk.patch (marked ICE)"
   echo "  libewf $EWF       https://github.com/libyal/libewf-legacy  (LGPL 3.0 or later)"
   echo "  wimlib $WIM         https://wimlib.net                       (decompression code only, LGPL 2.1 or later)"
   echo "  zlib                  https://zlib.net                         (zlib License)"

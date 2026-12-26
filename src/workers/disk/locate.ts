@@ -92,9 +92,14 @@ export class Locator {
     this.spots = offsets.map((offset, index) => {
       const spot = this.spot(offset);
       if (spot.partition >= 0) {
-        const hits = this.hits.get(spot.partition) ?? [];
-        hits.push({ offset, index });
-        this.hits.set(spot.partition, hits);
+        // APFS는 한 자리를 여러 볼륨이 함께 씀: 모두에서 주인을 찾음
+        const { start } = image.partition(spot.partition);
+        for (const p of image.layout.partitions) {
+          if (p.start !== start) continue;
+          const hits = this.hits.get(p.index) ?? [];
+          hits.push({ offset, index });
+          this.hits.set(p.index, hits);
+        }
       }
       return spot;
     });
