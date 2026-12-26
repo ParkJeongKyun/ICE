@@ -264,7 +264,6 @@
     "analysisUnsupported": "분석 대상 아님 (이미지, EXE/DLL)",
     "analysisLoading": "엔진 준비 중이라 건너뜀",
     "analysisTooLarge": "256MB보다 커서 분석하지 않음",
-    "showAnalysis": "분석 보기",
     "nameTimes": "이름 속성($FILE_NAME)의 시각"
   },
   "exifThumbnail": {
@@ -577,7 +576,6 @@
     "name": "이름",
     "items": "{count}개 항목",
     "deletedCount": "삭제됨 {count}개",
-    "closeList": "파일 목록 닫기",
     "parentFolder": "상위 폴더",
     "fileList": "파일 목록",
     "resizeList": "파일 목록 높이 조절",
@@ -615,7 +613,6 @@
     "peekTitle": "{name}의 {offset} 주변",
     "yara": "야라",
     "files": "파일",
-    "ownFile": "이 파일",
     "query": "검색어",
     "resultsOf": "아래는 ‘{query}’의 결과입니다.",
     "use_unsure": "쓰는 자리 (어느 파일인지 확인하지 못함)",
@@ -758,15 +755,13 @@
     "notApplied": "적용을 눌러야 검사에 쓰입니다."
   },
   "centerView": {
-    "title": "가운데 화면 나누기",
-    "list": "목록",
-    "split": "나란히",
+    "file": "고른 파일 보기",
     "hex": "헥스",
-    "listHint": "디스크의 목록만 넓게",
-    "splitHint": "아래에 헥스 뷰어",
-    "hexHint": "헥스 뷰어만 넓게",
-    "analysis": "분석",
-    "analysisHint": "분석만 넓게"
+    "together": "아래에 헥스도 보기",
+    "diskFold": "디스크 칸 접기",
+    "diskOpen": "디스크 칸 펼치기",
+    "fileFold": "파일 칸 접기",
+    "fileOpen": "파일 칸 펼치기"
   },
   "tools": {
     "title": "도구",
@@ -775,7 +770,7 @@
     "notes": "메모"
   },
   "fileAnalysis": {
-    "pe": "실행 파일 분석",
+    "title": "파일 분석",
     "summary": "요약",
     "headers": "헤더",
     "sections": "섹션",
@@ -783,7 +778,6 @@
     "imports": "임포트·익스포트",
     "signing": "보안·서명",
     "resize": "분석 높이 조절",
-    "image": "사진 분석",
     "tags": "Exif 태그",
     "map": "지도",
     "structure": "Exif 구조",

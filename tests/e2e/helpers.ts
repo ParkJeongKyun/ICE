@@ -137,18 +137,17 @@ export async function confirmRemove(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 
-/** 디스크 이미지에서 연 사진: 왼쪽에 썸네일, '분석 보기'를 누르면 가운데에 태그, 다시 목록으로 */
+/** 디스크 이미지에서 연 사진: 왼쪽에 썸네일, 아래 칸에서 태그를 보고 헥스로 돌아옴 */
 export async function checkPhotoAnalysis(page: Page) {
-  const show = page.getByRole('button', { name: ko.fileInfo.showAnalysis });
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
   await expect(
     page.getByText(ko.exifThumbnail.title, { exact: true })
   ).toBeVisible();
-  await show.click();
+  await button(ko.fileAnalysis.tags).click();
   await expect(
-    page.getByRole('region', { name: ko.fileAnalysis.image })
+    page.getByRole('region', { name: ko.fileAnalysis.title })
   ).toContainText(EXIF_MAKE);
-  await page
-    .getByRole('button', { name: ko.diskExplorer.files, exact: true })
-    .click();
-  await expect(show).toBeVisible();
+  await button(ko.centerView.hex).click();
+  await expect(page.getByTestId('hex-viewer')).toBeVisible();
 }

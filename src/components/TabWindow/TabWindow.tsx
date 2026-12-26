@@ -19,7 +19,8 @@ import {
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { useRefs } from '@/contexts/RefContext/RefContext';
 import TabMenu, { type TabMenuPlace } from './TabMenu';
-import ViewSwitch from './ViewSwitch';
+import FileBar from './FileBar';
+import FoldButton from './FoldButton';
 import FileAnalysis from '@/components/FileAnalysis/FileAnalysis';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import XIcon from '@/components/common/Icons/XIcon';
@@ -29,13 +30,16 @@ import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import { useTranslations } from 'next-intl';
 import DiskBreadcrumb from '@/components/DiskBreadcrumb/DiskBreadcrumb';
 import DiskFileList from '@/components/DiskFileList/DiskFileList';
+import DiskNav from '@/components/DiskNav/DiskNav';
+import { ListHeader } from '@/components/DiskFileList/DiskFileList.styles';
+import { Spacer } from '@/components/DiskSearch/DiskSearch.styles';
 import DiskSearch from '@/components/DiskSearch/DiskSearch';
 
 const TabWindow: React.FC = () => {
   const { isProcessing } = useProcess();
   const { menuBtnZoneRef } = useRefs();
   const t = useTranslations();
-  const { view, upper, switchable, setView } = useCenterView();
+  const { view, disk, part, together } = useCenterView();
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const {
     tabData,
@@ -335,30 +339,33 @@ const TabWindow: React.FC = () => {
             </svg>
           </MoreBtn>
         )}
-        {/* 볼 것이 없어도 자리는 그대로 두고 끄기만 함 */}
-        {!isEmpty && (
-          <ViewSwitch
-            view={view}
-            disabled={!switchable}
-            // 위 칸에 보일 것: 디스크 목록인지 파일의 분석인지
-            label={upper === 'analysis' ? 'analysis' : 'list'}
-            onChange={setView}
-          />
-        )}
       </TabRow>
       {menu && tabData[menu.tab] && (
         <TabMenu place={menu} close={close} onClose={closeMenu} />
       )}
-      {/* 탐색기에서 고른 폴더의 파일 목록 (FTK처럼 목록 아래에 연 파일), 보이지 않을 때도 정렬·조건이 남게 스스로 가림 */}
+      {/* 위 칸: 디스크. 고른 폴더의 파일 목록 (보이지 않을 때도 정렬·조건이 남게 스스로 가림) */}
       <DiskFileList />
       {/* 이미지 전체에서 찾기, 야라 (열면 파일 목록 자리에) */}
       <DiskSearch />
-      {/* 실행 파일의 분석 (위 칸에는 목록과 분석 중 하나만) */}
-      <FileAnalysis />
+      {/* 접었어도 무엇이 있는지와 펼치는 단추는 남김 */}
+      {disk && view === 'hex' && (
+        <ListHeader>
+          <DiskNav imageKey={disk.imageKey} view={disk.panel} />
+          <Spacer />
+          <FoldButton pane="disk" />
+        </ListHeader>
+      )}
+      {/* 아래 칸: 고른 파일 (헥스와 분석) */}
       {view !== 'list' && <DiskBreadcrumb />}
+      <FileBar />
+      <FileAnalysis />
       <TabContentContainer
-        // 목록만 볼 때도 헥스 뷰어는 그대로 두어, 위치를 누르면 바로 그 자리로
-        style={view === 'list' ? { display: 'none' } : undefined}
+        // 가려도 헥스 뷰어는 그대로 두어, 위치를 누르면 바로 그 자리로
+        style={
+          view === 'list' || (part !== 'hex' && !together)
+            ? { display: 'none' }
+            : undefined
+        }
       >
         {activeData ? (
           activeData.window.contents

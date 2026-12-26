@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
+import FoldButton from '@/components/TabWindow/FoldButton';
 import DiskNav from '@/components/DiskNav/DiskNav';
 import type { PanelView } from '@/utils/diskViews';
 import { CloseIcon } from '@/components/DiskIcons/DiskIcons';
@@ -43,6 +44,7 @@ const SearchFrame: React.FC<{
         >
           <CloseIcon />
         </HeaderBtn>
+        <FoldButton pane="disk" />
       </ListHeader>
 
       <Controls>

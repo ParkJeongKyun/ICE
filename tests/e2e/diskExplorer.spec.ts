@@ -178,7 +178,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await list.focus();
     await page.keyboard.press('Backspace');
     await expect(row('readme.txt')).toBeVisible();
-    await page.getByRole('button', { name: t.closeList }).click();
+    await page.getByRole('button', { name: ko.centerView.diskFold }).click();
     await expect(list).toHaveCount(0);
   });
 
@@ -433,9 +433,10 @@ test.describe('디스크 이미지 탐색기', () => {
     await search.press('Enter');
     await expect(run).toBeDisabled();
 
-    // 목록까지 닫으면 무엇을 할지 알림
-    await page.getByRole('button', { name: t.closeList }).click();
-    await expect(page.getByText(t.pickFile)).toBeVisible();
+    // 연 파일이 없으면 목록을 접어도 보일 것이 없어 접지 않음
+    await expect(
+      page.getByRole('button', { name: ko.centerView.diskFold })
+    ).toBeDisabled();
 
     // 이미지 줄을 누르면 이미지의 탭이 다시 열리고, 보고 있을 때 누르면 접힘
     await node(page, 'disk.img').click();
@@ -566,23 +567,24 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(hex).toBeVisible();
     await expect.poll(() => selectedOffset(page)).toBe(0x1fe);
     await expect(list).toBeVisible();
-    await view(ko.centerView.list).click();
+    await view(ko.centerView.fileFold).click();
     await expect(hex).toBeHidden();
 
     await list.getByRole('row', { name: 'readme.txt', exact: true }).dblclick();
     await expect(hex).toBeVisible();
     await expect(list).toBeVisible();
-    await view(ko.centerView.hex).click();
+    await view(ko.centerView.diskFold).click();
     await expect(list).toHaveCount(0);
     // 저절로 골라진 파티션을 처음 누르면 접지 않고 목록을 보임
     await node(page, 'ICETEST · FAT12').click();
     await expect(list).toBeVisible();
     await expect(node(page, 'DCIM')).toBeVisible();
 
-    // 디스크와 상관없는 파일에는 나누기가 없음
+    // 디스크와 상관없는 파일에는 디스크 칸이 없음
     await openFile(page, FIXTURES.png);
     await expect(page.getByRole('tab', { name: /sample\.png/ })).toBeVisible();
-    await expect(view(ko.centerView.list)).toHaveCount(0);
+    await expect(view(ko.centerView.diskFold)).toHaveCount(0);
+    await expect(view(ko.centerView.diskOpen)).toHaveCount(0);
   });
 
   test('이미지 두 개: 다른 이미지의 폴더를 골라도 목록, 탐색기 접힘은 탭을 바꿔도 그대로', async ({
@@ -605,6 +607,17 @@ test.describe('디스크 이미지 탐색기', () => {
       list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
     ).toBeVisible();
 
+    // 보던 목록이 다른 이미지의 것이면 접힌 줄에서 이 이미지의 목록을 펼침
+    await page.getByRole('tab', { name: /disk\.img/ }).click();
+    await node(page, 'Test Volume · NTFS').click();
+    await page.getByRole('tab', { name: /ntfs\.E01/ }).click();
+    await page.getByRole('tab', { name: /disk\.img/ }).click();
+    await expect(list).toHaveCount(0);
+    await page.getByRole('button', { name: ko.centerView.diskOpen }).click();
+    await expect(
+      list.getByRole('row', { name: 'readme.txt', exact: true })
+    ).toBeVisible();
+
     // 탐색기 칸을 접으면 탭을 바꿔도 접힌 그대로
     await page.getByText(t.title, { exact: true }).click();
     await expect(tree(page)).toHaveCount(0);
@@ -624,7 +637,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await node(page, 'MANY').click();
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(list).toBeVisible();
-    await page.getByRole('button', { name: ko.centerView.split }).click();
+    await page.getByRole('button', { name: ko.centerView.fileOpen }).click();
     // 탭, 목록, 헥스 뷰어가 위에서부터 겹치지 않고 보임
     const tab = page.getByRole('tab', { name: /disk\.img/ });
     await tab.click();
@@ -669,7 +682,7 @@ test.describe('디스크 이미지 탐색기', () => {
 
     // 파일 목록: 항목이 하나뿐인 폴더도 정한 높이, 끌어서 늘림
     await node(page, 'DCIM').click();
-    await page.getByRole('button', { name: ko.centerView.split }).click();
+    await page.getByRole('button', { name: ko.centerView.fileOpen }).click();
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(
       list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })

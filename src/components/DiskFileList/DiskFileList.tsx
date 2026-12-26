@@ -30,13 +30,13 @@ import {
 import { canFindLost } from '@/hooks/useDiskLost';
 import LostFolders from './LostFolders';
 import DiskNav from '@/components/DiskNav/DiskNav';
+import FoldButton from '@/components/TabWindow/FoldButton';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import { isExporting } from '@/hooks/useDiskExport';
 import { useExportFiles } from '@/hooks/useExportFiles';
 import { keepText, useRowSelection } from '@/hooks/useRowSelection';
 import type { DiskEntry } from '@/types/worker/analysis.worker.types';
 import {
-  CloseIcon,
   DownloadIcon,
   ExportIcon,
   FileIcon,
@@ -224,14 +224,7 @@ const DiskFileList: React.FC = () => {
               ` · ${t('chosenCount', { count: chosen.size })}`}
           </Count>
         )}
-        <HeaderBtn
-          type="button"
-          title={t('closeList')}
-          aria-label={t('closeList')}
-          onClick={() => select(null)}
-        >
-          <CloseIcon />
-        </HeaderBtn>
+        <FoldButton pane="disk" />
       </ListHeader>
       <PathRow>
         <HeaderBtn

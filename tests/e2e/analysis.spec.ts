@@ -46,7 +46,7 @@ test.describe('파일 분석', () => {
 
     await openFile(page, { name: 'a.exe', mimeType: '', buffer: buildPe() });
     await expect(
-      page.getByRole('region', { name: ko.fileAnalysis.pe })
+      page.getByRole('region', { name: ko.fileAnalysis.title })
     ).toContainText('PE32', { timeout: 60_000 });
     expect(requests).toHaveLength(1);
   });

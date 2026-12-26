@@ -264,7 +264,6 @@
     "analysisUnsupported": "Not an analyzed type (images, EXE/DLL)",
     "analysisLoading": "Skipped while the engine was loading",
     "analysisTooLarge": "Not analyzed: larger than 256 MB",
-    "showAnalysis": "Show Analysis",
     "nameTimes": "$FILE_NAME times"
   },
   "exifThumbnail": {
@@ -577,7 +576,6 @@
     "name": "Name",
     "items": "{count} items",
     "deletedCount": "{count} deleted",
-    "closeList": "Close File List",
     "parentFolder": "Parent Folder",
     "fileList": "File List",
     "resizeList": "Resize File List",
@@ -615,7 +613,6 @@
     "peekTitle": "Around {offset} in {name}",
     "yara": "YARA",
     "files": "Files",
-    "ownFile": "This file",
     "query": "Search term",
     "resultsOf": "Results below are for \"{query}\".",
     "use_unsure": "In use (file not confirmed)",
@@ -758,15 +755,13 @@
     "notApplied": "Click Apply to use these rules in the scan."
   },
   "centerView": {
-    "title": "Center layout",
-    "list": "List",
-    "split": "Split",
+    "file": "Selected file",
     "hex": "Hex",
-    "listHint": "Only the disk list",
-    "splitHint": "Hex viewer below",
-    "hexHint": "Only the hex viewer",
-    "analysis": "Analysis",
-    "analysisHint": "Only the analysis"
+    "together": "Show hex below",
+    "diskFold": "Collapse disk pane",
+    "diskOpen": "Expand disk pane",
+    "fileFold": "Collapse file pane",
+    "fileOpen": "Expand file pane"
   },
   "tools": {
     "title": "Tools",
@@ -775,7 +770,7 @@
     "notes": "Notes"
   },
   "fileAnalysis": {
-    "pe": "Executable analysis",
+    "title": "File analysis",
     "summary": "Summary",
     "headers": "Headers",
     "sections": "Sections",
@@ -783,7 +778,6 @@
     "imports": "Imports",
     "signing": "Security",
     "resize": "Resize analysis",
-    "image": "Photo analysis",
     "tags": "Exif Tags",
     "map": "Map",
     "structure": "Exif Structure",

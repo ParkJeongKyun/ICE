@@ -47,6 +47,7 @@ export const ListHeader = styled.div`
   height: 27px;
   padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color);
+  font-size: 0.74rem;
   white-space: nowrap;
 `;
 
@@ -101,6 +102,10 @@ export const HeaderBtn = styled.button`
 
   &:hover:not(:disabled) {
     color: var(--main-color);
+    background: var(--main-hover-color);
+  }
+  &[aria-pressed='true'] {
+    color: var(--ice-main-color);
     background: var(--main-hover-color);
   }
   &:disabled {

@@ -10,7 +10,6 @@ import {
   CellBodyDiv,
   CellHeaderDiv,
   ContentDiv,
-  InlineButton,
   NameTimes,
   NoDataMessage,
   VerifyResult,
@@ -25,7 +24,6 @@ import {
   mftNumber,
   contentHints,
 } from '@/utils/diskImage';
-import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import EwfVerify from './EwfVerify';
 
@@ -39,7 +37,6 @@ const FileInfoCollapse: React.FC = () => {
     ? contentHints(source.entry, (key) => t(`diskExplorer.${key}`))
     : [];
   const { imageFor } = useDisk();
-  const { analysis, narrow, upper, showAnalysis } = useCenterView();
   const file = activeData?.file;
 
   // 이 탭이 탐색기에 추가한 이미지 파일 자체인지 (안에서 연 파일은 diskSource로 따로 보임)
@@ -122,17 +119,7 @@ const FileInfoCollapse: React.FC = () => {
             {activeData?.analysis && (
               <ContentDiv>
                 <CellHeaderDiv>{t('fileInfo.analysis')}</CellHeaderDiv>
-                <CellBodyDiv>
-                  {t(`fileInfo.${analysisKey}`)}
-                  {analysis && !narrow && upper !== 'analysis' && (
-                    <>
-                      {' '}
-                      <InlineButton onClick={showAnalysis}>
-                        {t('fileInfo.showAnalysis')}
-                      </InlineButton>
-                    </>
-                  )}
-                </CellBodyDiv>
+                <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
               </ContentDiv>
             )}
             {source && (

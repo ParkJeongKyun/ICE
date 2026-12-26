@@ -11,45 +11,46 @@ import React, {
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useDiskPanels } from '@/hooks/useDiskPanels';
-import {
-  useFileAnalysis,
-  type FileAnalysisKind,
-} from '@/hooks/useFileAnalysis';
 import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 import eventBus from '@/types/eventBus';
+import type { PanelView } from '@/utils/diskViews';
+import { partsOf, type PartId } from '@/utils/fileParts';
 
-/** 가운데를 나누는 방법: 위 칸(목록이나 분석)만, 위아래로 나란히, 헥스만 */
-export const CENTER_VIEWS = ['list', 'split', 'hex'] as const;
-export type CenterView = (typeof CENTER_VIEWS)[number];
+/** 두 칸 가운데 무엇을 펼쳤는지: 디스크만, 둘 다, 파일만 */
+export type CenterView = 'list' | 'split' | 'hex';
 
 /**
  * 탭마다 처음 모양
- * image: 디스크 이미지 자체 → 목록만 넓게
- * inside: 이미지에서 연 파일 → 목록을 보며 넘겨 보게 나란히
- * file: 직접 연 파일 (가운데에서 볼 분석이 있을 때) → 분석과 헥스를 나란히
+ * image: 디스크 이미지 자체 → 디스크 칸만 넓게
+ * inside: 이미지에서 연 파일 → 목록을 보며 넘겨 보게 둘 다
+ * file: 직접 연 파일 (디스크 칸이 없음)
  */
-const DEFAULTS = { image: 'list', inside: 'split', file: 'split' } as const;
+const DEFAULTS = { image: 'list', inside: 'split', file: 'hex' } as const;
 type Kind = keyof typeof DEFAULTS;
 
 interface CenterViewValue {
   view: CenterView;
   setView: (view: CenterView) => void;
-  /** 이 탭에서 고를 수 있는지 (위 칸에 보일 것이 있음) */
-  switchable: boolean;
-  /** 위 칸에 보이는 것 (헥스만 보고 있으면 null): 늘 하나만 (files: 고른 폴더의 목록, search: 이미지 전체를 보는 창) */
-  upper: 'files' | 'search' | 'analysis' | null;
-  /** 지금 파일의 분석 */
-  analysis: FileAnalysisKind | null;
+  /** 위 칸(디스크)이 있는지 (접혀 있어도), 어느 이미지의 것인지 */
+  disk: { imageKey: string; panel: PanelView | 'files' } | null;
+  /** 위 칸에 펼쳐 보이는 것 (files: 고른 폴더의 목록, search: 이미지 전체를 보는 창) */
+  upper: 'files' | 'search' | null;
+  /** 지금 파일에서 볼 수 있는 분석의 부분들 (좁은 화면이면 아래 정보 칸에 보여 비어 있음) */
+  parts: PartId[];
+  /** 아래 칸(파일)에서 보는 것 */
+  part: PartId | 'hex';
+  setPart: (part: PartId | 'hex') => void;
+  /** 분석 아래에 헥스도 함께 */
+  together: boolean;
+  setTogether: (on: boolean) => void;
   /** 화면이 좁아 분석을 아래 정보 칸에 보임 */
   narrow: boolean;
-  /** 디스크 목록 대신 지금 파일의 분석을 위 칸에 */
-  showAnalysis: () => void;
 }
 
 const CenterViewContext = createContext<CenterViewValue | undefined>(undefined);
 
 /**
- * 가운데 화면을 어떻게 나누고 무엇을 보일지 (고른 모양은 탭의 종류마다 기억)
+ * 가운데 화면: 위 칸은 디스크(목록, 찾기…), 아래 칸은 고른 파일(헥스와 분석)
  * 언어를 바꿔 페이지가 다시 그려져도 보던 그대로이게 탭·탐색기와 같은 곳에 둠
  */
 export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -58,11 +59,13 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
   const { activeData, activeKey } = useTab();
   const { images, selected, searching, imageFor, openFiles } = useDisk();
   const { files, search } = useDiskPanels();
-  const analysis = useFileAnalysis();
   const [picked, setPicked] = useState<Partial<Record<Kind, CenterView>>>({});
-  // 이미지에서 연 파일에서 '이 파일'을 고른 탭
-  const [own, setOwn] = useState<string | null>(null);
-  // 휴대폰처럼 좁으면 위 칸이 낮아, 분석은 전처럼 아래 정보 칸에
+  // 보던 부분은 파일 종류마다 기억 (사진을 넘기며 태그만 볼 때)
+  const [seen, setSeen] = useState<Partial<Record<string, PartId | 'hex'>>>({});
+  // 위치를 눌러 헥스로 간 탭: 그 탭만 헥스로 (다음 파일은 기억한 부분으로)
+  const [jumped, setJumped] = useState<string | null>(null);
+  const [both, setBoth] = useState<Partial<Record<Kind, boolean>>>({});
+  // 휴대폰처럼 좁으면 분석은 아래 정보 칸에
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const query = window.matchMedia(`(max-width: ${BREAKPOINTS.mobile})`);
@@ -75,54 +78,89 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
   const related = imageFor(activeData);
   const image =
     related ?? images.find((i) => i.key === (searching ?? selected)?.imageKey);
-  const disk = files || search;
+  const available = search ? 'search' : files ? 'files' : null;
   // (꺼낸 이미지를 탐색기에서 뺐으면 직접 연 파일과 같음)
   const kind: Kind =
     activeData?.diskSource && related
       ? 'inside'
-      : related || disk
+      : related || available
         ? 'image'
         : 'file';
-  const available =
-    analysis && (kind === 'file' ? !narrow : own === activeKey)
-      ? 'analysis'
-      : search
-        ? 'search'
-        : files
-          ? 'files'
-          : null;
-  // 연 탭이 없으면 헥스 자리에 보일 것이 없음
+  // 연 탭이 없으면 아래 칸에 보일 것이 없음
   const view: CenterView = !available
     ? 'hex'
     : activeData
-      ? (picked[kind] ?? DEFAULTS[kind])
+      ? (picked[kind] ??
+        // 좁으면 둘 다 보일 자리가 없어, 이미지에서 연 파일은 그 파일만
+        (narrow && kind === 'inside' ? 'hex' : DEFAULTS[kind]))
       : 'list';
+  // 보던 목록이 다른 이미지의 것이어도, 이 탭의 이미지를 펼칠 수 있게 접힌 줄은 둠
+  const own = related?.info?.partitions.some((p) => p.fs) ? related.key : null;
+  const panelKey = search
+    ? searching?.imageKey
+    : files
+      ? selected?.imageKey
+      : own;
+  const panel: PanelView | 'files' | undefined = search
+    ? searching?.view
+    : 'files';
+  const disk = useMemo(
+    () => (panelKey && panel ? { imageKey: panelKey, panel } : null),
+    [panelKey, panel]
+  );
+
+  const type = activeData?.peData ? 'pe' : 'image';
+  const parts = useMemo(
+    () => (narrow ? [] : partsOf(activeData)),
+    [narrow, activeData]
+  );
+  const wanted = seen[type] ?? (kind === 'file' ? parts[0] : 'hex');
+  const part =
+    wanted === 'hex' || jumped === activeKey || !parts.length
+      ? 'hex'
+      : wanted && parts.includes(wanted)
+        ? wanted
+        : parts[0];
+  const together = both[kind] ?? kind === 'file';
 
   // 폴더를 고르거나 찾기를 열었는데 헥스나 분석을 보고 있었으면 목록이 보이게
-  const opened = useRef({ selected, searching });
+  const opened = useRef({ selected, searching, activeKey });
   useEffect(() => {
     const before = opened.current;
-    opened.current = { selected, searching };
+    opened.current = { selected, searching, activeKey };
+    // 좁은 화면: 다른 파일을 열면 그 파일만 (폴더를 고르거나 직접 펼친 것은 그 파일을 보는 동안만)
+    if (narrow && activeKey !== before.activeKey) {
+      setPicked((p) => ({ ...p, inside: undefined }));
+      return;
+    }
     if (
       // (저절로 고른 폴더는 그 이미지를 보고 있을 때만)
       (selected &&
         selected !== before.selected &&
-        (!selected.auto || related?.key === selected.imageKey)) ||
+        (selected.auto
+          ? !narrow && related?.key === selected.imageKey
+          : true)) ||
       (searching && searching !== before.searching)
     ) {
-      setOwn(null);
-      setPicked((p) => (p[kind] === 'hex' ? { ...p, [kind]: undefined } : p));
+      setPicked((p) =>
+        narrow && kind === 'inside'
+          ? { ...p, inside: 'split' }
+          : p[kind] === 'hex'
+            ? { ...p, [kind]: undefined }
+            : p
+      );
     }
-  }, [selected, searching, kind, related]);
+  }, [selected, searching, kind, related, narrow, activeKey]);
 
-  // 위치를 눌러 헥스 뷰어로 갈 때 위 칸만 보고 있었으면 나란히
-  const latest = useRef({ view, kind });
-  latest.current = { view, kind };
+  // 위치를 눌러 헥스 뷰어로 갈 때 가려져 있었으면 보이게
+  const latest = useRef({ view, kind, activeKey, together });
+  latest.current = { view, kind, activeKey, together };
   useEffect(() => {
     const show = () => {
       const now = latest.current;
       if (now.view === 'list')
         setPicked((p) => ({ ...p, [now.kind]: 'split' }));
+      if (!now.together) setJumped(now.activeKey);
     };
     eventBus.on('showHex', show);
     return () => eventBus.off('showHex', show);
@@ -135,28 +173,32 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         setPicked((p) => ({ ...p, [kind]: next }));
         if (next !== 'hex' && !available && image) openFiles(image.key);
       },
-      switchable:
-        !!activeData &&
-        (!!available || !!related?.info?.partitions.some((p) => p.fs)),
+      disk,
       upper: view === 'hex' ? null : available,
-      analysis,
-      narrow,
-      showAnalysis: () => {
-        setOwn(activeKey);
-        setPicked((p) => (p[kind] === 'hex' ? { ...p, [kind]: undefined } : p));
+      parts,
+      part,
+      setPart: (next) => {
+        setSeen((s) => ({ ...s, [type]: next }));
+        setJumped(null);
+        // 접어 둔 아래 칸에서 골랐으면 펼침
+        if (view === 'list') setPicked((p) => ({ ...p, [kind]: 'split' }));
       },
+      together,
+      setTogether: (on) => setBoth((b) => ({ ...b, [kind]: on })),
+      narrow,
     }),
     [
       view,
       kind,
+      disk,
       available,
       image,
-      related,
-      analysis,
-      narrow,
-      activeData,
-      activeKey,
       openFiles,
+      parts,
+      part,
+      type,
+      together,
+      narrow,
     ]
   );
   return (

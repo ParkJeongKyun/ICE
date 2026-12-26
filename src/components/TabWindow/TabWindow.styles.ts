@@ -9,14 +9,13 @@ export const TabWindowContainer = styled.div`
   width: 100%;
   overflow: hidden;
 
-  /* 목록만 볼 때는 디스크 창이 남은 자리를 모두 씀 (끌어 정한 높이보다 우선) */
+  /* 목록만 볼 때는 디스크 칸이 남은 자리를 모두 씀 (끌어 정한 높이보다 우선) */
   &[data-view='list'] > section,
   &[data-view='list'] > [data-panel] > section {
     flex: 1 1 0;
     max-height: none;
   }
-  &[data-view='list'] section > [role='grid'],
-  &[data-view='list'] section > [data-fill] {
+  &[data-view='list'] section > [role='grid'] {
     flex: 1 1 0;
     height: auto !important;
   }
@@ -31,46 +30,6 @@ export const TabRow = styled.div<{ $empty: boolean }>`
   flex-shrink: 0;
   border-bottom: ${(props) =>
     props.$empty ? 'none' : '1px solid var(--main-line-color)'};
-`;
-
-/** 목록 · 나란히 · 헥스 (좁으면 그림만) */
-export const Switch = styled.div`
-  display: flex;
-  flex-shrink: 0;
-  align-self: stretch;
-  border-left: 1px solid var(--main-line-color);
-
-  button {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0 7px;
-    border: none;
-    background: none;
-    color: var(--main-color-reverse);
-    font: inherit;
-    font-size: 0.68rem;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  button:hover:enabled,
-  button:focus-visible {
-    outline: none;
-    color: var(--ice-main-color);
-    background-color: var(--main-hover-color);
-  }
-  button[aria-pressed='true'] {
-    color: var(--ice-main-color);
-    background-color: var(--main-hover-color);
-  }
-  @media (max-width: 640px) {
-    span {
-      display: none;
-    }
-  }
 `;
 
 /** 탭 메뉴를 여는 단추 (탭이 둘 이상일 때) */
@@ -249,7 +208,11 @@ export const EmptyNote = styled.div`
 `;
 
 export const TabContentContainer = styled.div`
-  flex-grow: 1; // 남는 부분을 전부 차지
+  /* 남는 자리를 전부 차지. 기준을 0으로: 내용(칸에 맞춰 그리는 헥스)의 높이가 기준이면
+     헥스가 칸에 맞춰 줄고 칸이 다시 헥스에 맞춰 줄기를 끝없이 되풀이함 */
+  flex: 1 1 0;
+  /* 위 칸들이 많아도 몇 줄은 보이게 */
+  min-height: min(130px, 25%);
   padding: 0px;
   overflow: hidden; // 콘텐츠가 많을 경우 스크롤
 
