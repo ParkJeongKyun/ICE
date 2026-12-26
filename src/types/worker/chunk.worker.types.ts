@@ -6,8 +6,6 @@
 // Request
 // ============================================================================
 
-export type ChunkWorkerRequestType = 'READ_CHUNK' | 'CANCEL_ALL';
-
 export interface ReadChunkRequest {
   type: 'READ_CHUNK';
   /** 어느 파일의 요청인지 (응답에 그대로 돌아옴) */

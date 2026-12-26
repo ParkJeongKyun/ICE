@@ -98,6 +98,17 @@ export function useDiskExport(
         show({ status: 'running', total, totalBytes: bytes, incomplete });
         const hash = (hasher = createHashManager());
         let shown = 0;
+        // 작은 파일이 수만 개여도 화면은 가끔만 다시 그림
+        const update = (now: Partial<DiskExport>) => {
+          if (!active() || performance.now() - shown < 100) return;
+          shown = performance.now();
+          show(now);
+        };
+        // 큰 파일 하나를 담는 동안에도 멈춘 것처럼 보이지 않게 (해시를 계산하며 읽은 만큼 더함)
+        let stored = 0;
+        hash.events.on('PROGRESS', (now) => {
+          if (now) update({ bytes: stored + now.done });
+        });
         const sum = await exportFiles({
           rows,
           read: (row) => read(imageOf(imageKey) ?? image, row),
@@ -115,10 +126,8 @@ export function useDiskExport(
           describe,
           documents,
           onProgress: (now) => {
-            // 작은 파일이 수만 개여도 화면은 가끔만 다시 그림
-            if (!active() || performance.now() - shown < 100) return;
-            shown = performance.now();
-            show(now);
+            stored = now.bytes;
+            update(now);
           },
         });
         if (!sum || !active()) return { status: 'cancelled' };

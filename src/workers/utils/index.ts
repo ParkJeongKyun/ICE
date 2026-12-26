@@ -50,9 +50,9 @@ export function calculateProgressInterval(fileSize: number): {
       ms: 1000,
     };
   } else {
-    // 1GB 이상: 5% 또는 2000ms마다
+    // 1GB 이상: 5% (많아도 128MB, 수백 GB에서 멈춘 것처럼 보이지 않게) 또는 2000ms마다
     return {
-      bytes: Math.floor(fileSize * 0.05),
+      bytes: Math.min(Math.floor(fileSize * 0.05), 128 * 1024 * 1024),
       ms: 2000,
     };
   }

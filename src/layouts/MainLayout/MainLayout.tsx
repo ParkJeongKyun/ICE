@@ -57,6 +57,25 @@ const MIN_SIDER_WIDTH = 100;
 const siderWidth = (screen: number) =>
   Math.round(Math.min(MIN_SIDER_WIDTH * 5, Math.max(300, screen / 4)));
 
+/** 머리 아래의 진행 막대 (진행률이 바뀔 때마다 화면 전체를 다시 그리지 않게 따로) */
+const HeaderProgress: React.FC = () => {
+  const t = useTranslations();
+  const { isProcessing } = useProcess();
+  const progress = useProgress();
+  if (!isProcessing) return null;
+  return (
+    <IceHeaderProgressBar
+      role="progressbar"
+      aria-label={t('home.processing')}
+      aria-valuenow={progress}
+      $progress={progress}
+      $isProcessing
+    >
+      <div />
+    </IceHeaderProgressBar>
+  );
+};
+
 /** 오른쪽 칸: 연 파일이 없어도 모아 둔 북마크가 있으면 보임 (메모를 적을 때마다 화면 전체를 다시 그리지 않게 따로) */
 const ToolsSider: React.FC<React.ComponentProps<typeof IceRightSider>> = ({
   $isEmpty,
@@ -85,7 +104,6 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
   const { isEmpty } = useTab();
   const { config, updateConfig } = useConfig();
   const { isProcessing } = useProcess();
-  const { progress } = useProgress();
   const [mobileTab, setMobileTab] = useState<'info' | 'tools'>('info');
   // 휴대폰: 아래 패널 높이 (가운데 영역에서의 비율, 손잡이로 바꿈)
   const layoutRef = useRef<HTMLElement>(null);
@@ -148,16 +166,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
           <MenuBtnZone />
         </IceHeaderLeftSider>
         {!idle && <OffsetNavigator />}
-        {isProcessing && (
-          <>
-            <IceHeaderProgressBar
-              $progress={progress}
-              $isProcessing={isProcessing}
-            >
-              <div />
-            </IceHeaderProgressBar>
-          </>
-        )}
+        <HeaderProgress />
       </IceHeader>
 
       <CaseResume />

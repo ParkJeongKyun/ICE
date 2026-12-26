@@ -6,8 +6,8 @@ import React, {
   useState,
   useCallback,
   useMemo,
-  useEffect,
 } from 'react';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 
 interface ProcessContextType {
   // 해시 워커 상태 (동시 실행 가능)
@@ -33,19 +33,8 @@ export const ProcessProvider: React.FC<{ children: React.ReactNode }> = ({
   const [hashCount, setHashCount] = useState(0);
   const [analysisCount, setAnalysisCount] = useState(0);
 
-  // 이탈 방지: 작업 중일 때 beforeunload 이벤트를 걸어둡니다
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (hashCount > 0 || analysisCount > 0) {
-        e.preventDefault();
-        // Some browsers require returnValue to be set
-        e.returnValue = '';
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hashCount, analysisCount]);
+  // 이탈 방지: 작업 중에 나가려 하면 물어봄
+  useLeaveGuard(hashCount > 0 || analysisCount > 0);
 
   // 해시 워커 콜백
   const startHashProcessing = useCallback(() => {

@@ -1,5 +1,5 @@
 import mitt from 'mitt';
-import { WorkerStats } from './worker/index.worker.types';
+import { WorkerStats, WorkProgress } from './worker/index.worker.types';
 
 export type ToastEvent = {
   code: string;
@@ -17,8 +17,8 @@ export type Events = {
   toast: ToastEvent;
   // 떠 있는 이 코드의 알림을 닫음 (알림 내역에는 남김), 알린 상황이 이미 풀렸을 때
   toastDismiss: { code: string };
-  hashProgress: WorkerStats | null; // 해시 전용 채널 (null: 비움)
-  analysisProgress: WorkerStats | null; // 검색 전용 채널 (null: 비움)
+  hashProgress: WorkProgress | null; // 해시 전용 채널 (null: 비움)
+  analysisProgress: WorkProgress | null; // 검색 전용 채널 (null: 비움)
   hexSelectionPreview: HexSelectionPreviewEvent;
   hexSelectionEnd: undefined;
   // 헥스 뷰어의 자리를 보여 줘야 함 (목록만 보고 있었으면 나란히)

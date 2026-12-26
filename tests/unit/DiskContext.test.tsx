@@ -156,6 +156,7 @@ const fake = vi.hoisted(() => {
 // 내보낼 때 쓰는 해시 워커 (hold면 끝나지 않음)
 const hasher = vi.hoisted(() => ({
   hold: false,
+  events: { on: () => undefined },
   terminate: vi.fn(),
   execute: vi.fn(async () => {
     if (hasher.hold) await new Promise(() => undefined);

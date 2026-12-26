@@ -12,6 +12,7 @@ import React, {
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import type { ExportSource } from '@/hooks/useDiskExport';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import type { TabKey } from '@/types';
 import type { DiskQueryRow } from '@/types/worker/analysis.worker.types';
 import type { YaraMatch, YaraSource } from '@/types/yara';
@@ -219,6 +220,7 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
     engine.current?.cancel();
   }, []);
 
+  useLeaveGuard(Object.values(imageScans).some((s) => s.status === 'running'));
   const cancelImage = useCallback((imageKey: string) => {
     pools.current.get(imageKey)?.stop();
   }, []);

@@ -167,14 +167,9 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
           eventBus.emit('hashProgress', data);
         });
 
-        hashManager.events.on('DONE', () => {
-          eventBus.emit('hashProgress', null);
-        });
-
         // 진행 중 상태는 WorkerManager가 대기 요청 수에 맞춰 관리
         hashManager.events.on('ERROR', (err) => {
           eventBus.emit('toast', { code: err.code }); // 토스트 띄우기
-          eventBus.emit('hashProgress', null); // 해시 진행률 0으로
         });
       }
 
@@ -190,13 +185,8 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
           eventBus.emit('analysisProgress', data);
         });
 
-        analysisManager.events.on('DONE', () => {
-          eventBus.emit('analysisProgress', null);
-        });
-
         analysisManager.events.on('ERROR', (err) => {
           eventBus.emit('toast', { code: err.code }); // 토스트 띄우기
-          eventBus.emit('analysisProgress', null); // 검색 진행률 0으로
           endCoreInit(); // Core 초기화 실패인 경우 초기화 중 상태 해제
         });
       }

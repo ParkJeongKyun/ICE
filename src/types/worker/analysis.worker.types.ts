@@ -37,13 +37,6 @@ export type AnalysisWorkerRequestType =
 // disk: 디스크 이미지 탐색 엔진 (설정과 상관없이 탐색기를 열 때만 로드)
 export type EngineType = 'image' | 'pe' | 'disk';
 
-export interface LoadEngineRequest {
-  type: 'LOAD_ENGINE';
-  id: string;
-  engineType: EngineType;
-  path: string;
-}
-
 export interface AnalysisWorkerRequest {
   type: AnalysisWorkerRequestType;
   id: string; // WorkerManager에서 생성한 랜덤 UUID ID (내부 추적 포함)

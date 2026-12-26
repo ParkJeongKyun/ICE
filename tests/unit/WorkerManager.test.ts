@@ -63,9 +63,6 @@ afterEach(() => {
 describe('처리 중 상태 (startProcessing / stopProcessing)', () => {
   it('일반 작업은 시작과 완료 시 정확히 한 번씩 호출', async () => {
     const { manager, startProcessing, stopProcessing } = createManager();
-    const done = vi.fn();
-    manager.events.on('DONE', done);
-
     const promise = manager.execute('PROCESS_HASH', hashPayload());
     expect(startProcessing).toHaveBeenCalledTimes(1);
 
@@ -74,7 +71,6 @@ describe('처리 중 상태 (startProcessing / stopProcessing)', () => {
 
     await expect(promise).resolves.toMatchObject({ data: 'hash' });
     expect(stopProcessing).toHaveBeenCalledTimes(1);
-    expect(done).toHaveBeenCalledTimes(1);
   });
 
   it('작업 실패 시에도 한 번만 해제하고 ERROR 이벤트 발행', async () => {
@@ -113,11 +109,8 @@ describe('처리 중 상태 (startProcessing / stopProcessing)', () => {
     expect(stopProcessing).toHaveBeenCalledTimes(2);
   });
 
-  it('엔진 로드(백그라운드 작업)는 UI를 잠그지 않고 DONE도 보내지 않음', async () => {
+  it('엔진 로드(백그라운드 작업)는 UI를 잠그지 않음', async () => {
     const { manager, startProcessing, stopProcessing } = createManager();
-    const done = vi.fn();
-    manager.events.on('DONE', done);
-
     const promise = manager.execute('LOAD_ENGINE', {
       engineType: 'image',
       path: WASM_MANIFEST.image,
@@ -128,7 +121,6 @@ describe('처리 중 상태 (startProcessing / stopProcessing)', () => {
     await promise;
     expect(startProcessing).not.toHaveBeenCalled();
     expect(stopProcessing).not.toHaveBeenCalled();
-    expect(done).not.toHaveBeenCalled();
   });
 });
 
@@ -203,9 +195,6 @@ describe('타임아웃 / 취소', () => {
   it('타임아웃된 요청의 늦은 응답은 무시', async () => {
     vi.useFakeTimers();
     const { manager } = createManager();
-    const done = vi.fn();
-    manager.events.on('DONE', done);
-
     const hash = manager.execute('PROCESS_HASH', hashPayload());
     const staleWorker = latestWorker();
     const staleId = staleWorker.lastId();
@@ -214,7 +203,6 @@ describe('타임아웃 / 취소', () => {
     await result;
 
     staleWorker.reply({ status: 'SUCCESS', id: staleId, data: 'late' });
-    expect(done).not.toHaveBeenCalled();
   });
 
   it('cancel은 대기 요청을 실패 처리하고 워커를 재시작', async () => {
@@ -244,5 +232,47 @@ describe('타임아웃 / 취소', () => {
 
     await result;
     expect(stopProcessing).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('진행률', () => {
+  const stats = (id: string, processedBytes: number, totalBytes: number) => ({
+    status: 'PROGRESS',
+    stats: { id, processedBytes, totalBytes },
+  });
+
+  it('겹친 요청은 합치고, 하나가 끝나도 남은 것의 진행률은 그대로', async () => {
+    const { manager } = createManager();
+    const seen: unknown[] = [];
+    manager.events.on('PROGRESS', (now) => seen.push(now));
+    const first = manager.execute('PROCESS_HASH', hashPayload());
+    const a = latestWorker().lastId();
+    void manager.execute('PROCESS_HASH', hashPayload());
+    const worker = latestWorker();
+    const b = worker.lastId();
+    worker.reply(stats(a, 50, 100));
+    worker.reply(stats(b, 30, 300));
+    expect(seen.at(-1)).toEqual({ done: 80, total: 400 });
+    worker.reply({ status: 'SUCCESS', id: a, data: 'x' });
+    await first;
+    expect(seen.at(-1)).toEqual({ done: 30, total: 300 });
+    worker.reply({ status: 'SUCCESS', id: b, data: 'x' });
+    expect(seen.at(-1)).toBeNull();
+  });
+
+  it('하나를 취소하면 다시 하는 요청은 0부터', async () => {
+    const { manager } = createManager();
+    const seen: unknown[] = [];
+    manager.events.on('PROGRESS', (now) => seen.push(now));
+    const stopped = manager.execute('PROCESS_HASH', hashPayload());
+    const id = latestWorker().lastId();
+    void manager.execute('PROCESS_HASH', {
+      file: hashPayload().file,
+      hashTypes: ['md5'],
+    });
+    latestWorker().reply(stats(latestWorker().lastId(), 90, 100));
+    manager.cancel('HASH_CANCELLED', (p) => 'id' in p && p.id === id);
+    await expect(stopped).rejects.toThrow('HASH_CANCELLED');
+    expect(seen.at(-1)).toBeNull();
   });
 });

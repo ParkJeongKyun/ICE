@@ -14,6 +14,7 @@ import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
+  isExporting,
   useDiskExport,
   type DiskExport,
   type ExportRequest,
@@ -25,6 +26,7 @@ import {
 } from '@/hooks/useDiskContent';
 import { useDiskLost, type DiskLost } from '@/hooks/useDiskLost';
 import { useDiskScan, type DiskScan } from '@/hooks/useDiskScan';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useFileProcessor } from '@/hooks/useFileProcessor';
 import eventBus from '@/types/eventBus';
 import {
@@ -922,6 +924,15 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [getDiskManager, withSession]
+  );
+
+  // 큰 이미지는 몇십 분이 걸리므로 나가려 하면 물어봄
+  useLeaveGuard(
+    isExporting(exporting) ||
+      Object.values(verifications).some((v) => v.status === 'running') ||
+      Object.values(contents).some(
+        (c) => c.status === 'reading' || c.status === 'locating'
+      )
   );
 
   const imageFor = useCallback(

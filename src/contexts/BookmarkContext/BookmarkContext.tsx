@@ -4,7 +4,6 @@ import React, {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -12,6 +11,7 @@ import React, {
 import { useDisk, type DiskImage } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useCaseDraft } from '@/hooks/useCaseDraft';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import eventBus from '@/types/eventBus';
 import {
@@ -152,16 +152,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
     useCaseDraft(bookmarks, info, dirty);
   // 브라우저에도 파일로도 저장하지 못한 것이 있으면 페이지를 나갈 때 확인
   const unsaved = dirty && hasCase(bookmarks, info);
-  const losing = unsaved && !stored;
-  useEffect(() => {
-    if (!losing) return;
-    const ask = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [losing]);
+  useLeaveGuard(unsaved && !stored);
 
   const digest = useCallback(
     (file: File) => {

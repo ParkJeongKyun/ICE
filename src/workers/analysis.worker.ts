@@ -94,6 +94,8 @@ class AnalysisWorker {
   private lastProgressReportBytes = 0;
   private progressReportInterval = 4 * 1024 * 1024;
   private progressStartTime = 0;
+  /** 이어서 찾을 때 앞서 끝낸 양 */
+  private progressBase = 0;
 
   // ✅ FileReaderSync를 사용한 동기 파일 읽기
   private syncReader = new FileReaderSync();
@@ -199,8 +201,10 @@ class AnalysisWorker {
   private initProgress(
     fileSize: number,
     requestId: string,
-    fileName: string = ''
+    fileName: string = '',
+    base: number = 0
   ): void {
+    this.progressBase = base;
     this.totalReadCount = 0;
     this.totalReadBytes = 0;
     this.lastProgressReportBytes = 0;
@@ -226,7 +230,7 @@ class AnalysisWorker {
       stats: createStats(
         requestId,
         duration,
-        this.totalReadBytes,
+        this.progressBase + this.totalReadBytes,
         this.currentFileSize,
         this.currentFileName
       ),
@@ -721,7 +725,7 @@ class AnalysisWorker {
     patterns: BytePattern[],
     from?: SearchCursor
   ): void {
-    this.initProgress(file.size, id, file.name);
+    this.initProgress(file.size, id, file.name, from && Math.min(...from));
     const started = performance.now();
     try {
       const data = searchBytes(

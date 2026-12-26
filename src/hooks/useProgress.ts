@@ -1,107 +1,40 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import eventBus from '@/types/eventBus';
-import { WorkerStats } from '@/types/worker/index.worker.types';
+import type { WorkProgress } from '@/types/worker/index.worker.types';
 
-export interface ProgressState {
-  progress: number;
-  speed: number;
-  eta: number;
-}
-
-/**
- * 해시와 검색 작업의 진행률을 통합하여 보여주는 훅
- * 각 채널(hash_progress, analysis_progress)의 데이터를 합산
- * RAF로 업데이트를 묶어 리렌더링 최소화
- */
+/** 해시와 분석·검색의 진행률을 합쳐 백분율로 (화면을 그릴 때 한 번만 갱신) */
 export const useProgress = () => {
   const [progress, setProgress] = useState(0);
-  const [speed, setSpeed] = useState(0);
-  const [eta, setEta] = useState(0);
-
-  // 해시와 검색의 진행률을 따로 보관
-  const statsRef = useRef({
-    hash: null as WorkerStats | null,
-    analysis: null as WorkerStats | null,
-  });
-
-  const rafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
-    // 두 작업을 합산하여 최종 진행률 계산
-    const updateUnifiedProgress = () => {
-      const { hash, analysis } = statsRef.current;
-      let totalBytes = 0;
-      let processedBytes = 0;
-      let totalSpeed = 0;
-
-      if (hash) {
-        totalBytes += hash.totalBytes ?? 0;
-        processedBytes += hash.processedBytes ?? 0;
-        totalSpeed += hash.speed ?? 0;
-      }
-      if (analysis) {
-        totalBytes += analysis.totalBytes ?? 0;
-        processedBytes += analysis.processedBytes ?? 0;
-        totalSpeed += analysis.speed ?? 0;
-      }
-
-      const currentProgress =
-        totalBytes > 0 ? Math.round((processedBytes / totalBytes) * 100) : 0;
-      const currentEta =
-        totalSpeed > 0
-          ? Math.round(
-              (totalBytes - processedBytes) / (1024 * 1024) / totalSpeed
-            )
-          : 0;
-
-      if (process.env.NODE_ENV === 'development') {
-        console.log(
-          'total:',
-          totalBytes,
-          'processed:',
-          processedBytes,
-          'progress:',
-          currentProgress,
-          'speed:',
-          totalSpeed,
-          'eta:',
-          currentEta
-        );
-      }
-
-      // RAF로 업데이트 묶기 (리렌더링 최소화)
-      if (!rafIdRef.current) {
-        rafIdRef.current = requestAnimationFrame(() => {
-          setProgress(currentProgress);
-          setSpeed(totalSpeed);
-          setEta(currentEta);
-          rafIdRef.current = null;
-        });
-      }
+    let hash: WorkProgress | null = null;
+    let analysis: WorkProgress | null = null;
+    let frame = 0;
+    // 값은 그릴 때 계산: 100%와 끝남이 함께 와도 마지막 것이 남게
+    const update = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        const total = (hash?.total ?? 0) + (analysis?.total ?? 0);
+        const done = (hash?.done ?? 0) + (analysis?.done ?? 0);
+        setProgress(total > 0 ? Math.floor((done / total) * 100) : 0);
+      });
     };
-
-    // 각각의 채널 수신 시 방을 업데이트하고 재계산 (null이면 비움)
-    const handleHashProgress = (data: WorkerStats | null) => {
-      statsRef.current.hash = data;
-      updateUnifiedProgress();
+    const onHash = (now: WorkProgress | null) => {
+      hash = now;
+      update();
     };
-
-    const handleAnalysisProgress = (data: WorkerStats | null) => {
-      statsRef.current.analysis = data;
-      updateUnifiedProgress();
+    const onAnalysis = (now: WorkProgress | null) => {
+      analysis = now;
+      update();
     };
-
-    eventBus.on('hashProgress', handleHashProgress);
-    eventBus.on('analysisProgress', handleAnalysisProgress);
-
+    eventBus.on('hashProgress', onHash);
+    eventBus.on('analysisProgress', onAnalysis);
     return () => {
-      eventBus.off('hashProgress', handleHashProgress);
-      eventBus.off('analysisProgress', handleAnalysisProgress);
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
+      eventBus.off('hashProgress', onHash);
+      eventBus.off('analysisProgress', onAnalysis);
+      cancelAnimationFrame(frame);
     };
   }, []);
 
-  return { progress, speed, eta };
+  return progress;
 };

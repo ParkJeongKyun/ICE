@@ -1,5 +1,6 @@
 import {
   WorkerStats,
+  WorkProgress,
   TaskMap,
   StandardWorkerResponse,
   ExecuteResponse,
@@ -7,12 +8,8 @@ import {
 import mitt, { Emitter } from 'mitt';
 
 export type WorkerEvents = {
-  PROGRESS: WorkerStats;
-  DONE: {
-    type: keyof TaskMap;
-    result: TaskMap[keyof TaskMap]['res'];
-    stats?: WorkerStats;
-  };
+  /** 진행 중인 요청을 모두 합친 진행률 (없으면 null) */
+  PROGRESS: WorkProgress | null;
   WASM_READY: void;
   ERROR: { code: string };
 };
@@ -41,6 +38,7 @@ export class WorkerManager {
       taskType: keyof TaskMap;
       file?: File; // HEIC/HEIF 썸네일 생성용
       quiet?: boolean; // 오류를 알리지 않음
+      stats?: WorkerStats; // 마지막으로 알려 온 진행률
     }
   >();
 
@@ -86,6 +84,7 @@ export class WorkerManager {
    *  pendingRequests를 바꾼 뒤에는 항상 이 메서드로 동기화)
    */
   private syncProcessing() {
+    this.emitProgress();
     let busyCount = 0;
     this.pendingRequests.forEach((req) => {
       if (!BACKGROUND_TASKS.has(req.taskType)) busyCount++;
@@ -97,6 +96,22 @@ export class WorkerManager {
     for (; this.reportedBusyCount > busyCount; this.reportedBusyCount--) {
       this.stopProcessing?.();
     }
+  }
+
+  /** 요청마다의 진행률을 합쳐 알림 (한 요청이 끝나도 다른 요청의 진행률은 남게) */
+  private emitProgress() {
+    const running = [...this.pendingRequests.values()].flatMap(
+      ({ stats }) => stats ?? []
+    );
+    this.events.emit(
+      'PROGRESS',
+      running.length
+        ? {
+            done: running.reduce((n, s) => n + s.processedBytes, 0),
+            total: running.reduce((n, s) => n + s.totalBytes, 0),
+          }
+        : null
+    );
   }
 
   /**
@@ -132,8 +147,10 @@ export class WorkerManager {
           // 워커가 일하고 있으므로 시간 제한을 처음부터 다시 잼
           // (오래 걸리는 것과 멈춘 것을 가름: 수백 GB의 해시는 몇십 분이 걸림)
           this.pendingRequests.forEach((req) => req.keepAlive());
-          if (stats) {
-            this.events.emit('PROGRESS', stats);
+          const worked = this.pendingRequests.get(targetId);
+          if (worked) {
+            worked.stats = stats;
+            this.emitProgress();
           }
           break;
 
@@ -198,20 +215,11 @@ export class WorkerManager {
     id: string,
     req: {
       resolve: (value: ExecuteResponse<unknown>) => void;
-      taskType: keyof TaskMap;
     },
     data: unknown,
     stats?: WorkerStats
   ) {
     req.resolve({ data, stats });
-    // 백그라운드 작업 완료로 진행 중인 검색 등의 진행률 표시가 지워지지 않도록 제외
-    if (!BACKGROUND_TASKS.has(req.taskType)) {
-      this.events.emit('DONE', {
-        type: req.taskType,
-        result: data as TaskMap[keyof TaskMap]['res'],
-        stats,
-      });
-    }
     this.pendingRequests.delete(id);
     this.syncProcessing();
   }
@@ -441,6 +449,8 @@ export class WorkerManager {
       this.pendingRequests.delete(id);
       req.reject(new Error(errorCode));
     }
+    // 남은 요청은 처음부터 다시 함
+    this.pendingRequests.forEach((req) => (req.stats = undefined));
     this.syncProcessing();
     this.respawnWorker();
     this.pendingRequests.forEach((req) => {

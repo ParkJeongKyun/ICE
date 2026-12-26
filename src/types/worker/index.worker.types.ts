@@ -30,6 +30,12 @@ import type {
  * 워커 응답의 통합 stats 구조
  * 모든 Progress/Result에서 동일한 형태로 사용
  */
+/** 진행 중인 일을 모두 합친 양 (바이트) */
+export interface WorkProgress {
+  done: number;
+  total: number;
+}
+
 export interface WorkerStats {
   id: string; // 요청의 고유 ID (WorkerManager에서 생성한 랜덤 UUID)
   durationMs: number; // 처리 시간 (밀리초)
