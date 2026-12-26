@@ -1,6 +1,6 @@
 {
   "title": "Privacy Policy",
-  "lastUpdated": "Last updated: December 8, 2026",
+  "lastUpdated": "Last updated: December 25, 2026",
   "sections": [
     {
       "id": "overview",
@@ -29,7 +29,7 @@
             },
             {
               "bold": "Location Data (Latitude/Longitude):",
-              "text": " When you open a photo that contains location (GPS) data, its coordinates are transmitted to Nominatim (OpenStreetMap) for map display and address conversion (Reverse Geocoding), and the surrounding map area is requested from the OpenStreetMap tile servers (tile.openstreetmap.org) to load the map images. The same applies to photos opened from inside a disk image. This feature is on by default; turning off the 'Allow Location Data Transmission (for map services)' option in the settings stops coordinates from being sent."
+              "text": " When you click 'Show Map' for a photo that contains location (GPS) data, its coordinates are transmitted to Nominatim (OpenStreetMap) for map display and address conversion (Reverse Geocoding), and the surrounding map area is requested from the OpenStreetMap tile servers (tile.openstreetmap.org) to load the map images. The same applies to photos opened from inside a disk image. Coordinates are not sent unless you click it. If you turn on the 'Show maps automatically' option in the settings (off by default), they are sent when you open such a photo, without a click."
             },
             {
               "bold": "Analysis Results When You Connect an AI Agent:",
@@ -60,7 +60,7 @@
       "list": [
         {
           "bold": "100% Local Browser Processing:",
-          "text": " File analysis (Hex, EXIF, PE, etc.) and disk image (dd, E01) browsing run entirely within your device's browser using WebAssembly (Wasm) and browser APIs. The analysis engines (Wasm files) are only downloaded from this site and run locally; your files are never uploaded to us or to any external server (if you connect an AI agent, only the analysis results it requests are passed to it, as described in Section 2). The contents of the files and disk images you open are not stored on your device and are gone when you close the tab or page."
+          "text": " File analysis (Hex, EXIF, PE, etc.) and disk image (dd, E01) browsing run entirely within your device's browser using WebAssembly (Wasm) and browser APIs. The analysis engines (Wasm files) are only downloaded from this site and run locally; your files are never uploaded to us or to any external server (if you connect an AI agent, only the analysis results it requests are passed to it, as described in Section 2). The contents of the files and disk images you open are not stored on your device and are gone when you close the tab or page (notes and bookmarks you create are kept in your browser as described in Section 6)."
         },
         {
           "bold": "Scope of External Service Calls:",
@@ -93,6 +93,10 @@
         {
           "bold": "Local Storage:",
           "text": " Used to keep your preferences (e.g., dark mode, language, analysis options) and screen layout (e.g., the height of the explorer and file list panels). This data is stored locally on your device and is not transmitted to our servers."
+        },
+        {
+          "bold": "Notes and bookmarks (Local Storage):",
+          "text": " So that you can continue after a crash, the case notes, case name and examiner you enter and your bookmarks (file name, size, type, times and hashes; disk image name and size and partition details; path and record number inside the image; status such as deleted or encrypted; position and first 256 bytes of a selected range; note; and when it was bookmarked) are kept in your browser. They are never sent to a server and stay until you delete them. To delete them, press 'Delete' in the notice shown on your next visit, or turn off 'Keep notes and bookmarks in this browser' in Settings. We recommend turning this off on shared devices."
         },
         {
           "bold": "Cache Storage:",
@@ -130,8 +134,8 @@
           "text": " There are two ways to connect. With 'P2P', connection details are passed to the public PeerJS server (0.peerjs.com) and STUN servers (Google, Cloudflare) to set up the first connection; after that, game data travels directly between the two browsers (WebRTC) without going through a server, and your IP address may be visible to your opponent and to the connection servers. With 'Via server', game data (moves, name, chat) passes through a relay server the operator runs on Cloudflare; the relay only forwards messages and never stores them (your IP address is not shown to your opponent; Cloudflare may process access logs to run the service). Either way, the name you set in the game is shown to your opponent."
         },
         {
-          "bold": "Camera and microphone (optional):",
-          "text": " The camera is not used. The microphone permission requested when you turn on 'Same Wi-Fi mode' only lets the browser reveal your local network address; the microphone is turned off as soon as permission is granted, and nothing is heard or recorded."
+          "bold": "Camera and microphone:",
+          "text": " ICE BOARD does not use the camera or microphone and never asks for these permissions."
         },
         {
           "bold": "Browser storage:",
