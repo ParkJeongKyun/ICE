@@ -231,7 +231,14 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   // 디스크 작업은 전용 워커에서 (분석·검색을 막지 않고, 진행 중 표시로 화면을 잠그지 않음)
   const { getDiskManager, createHashManager } = useWorker();
   const { processFile } = useFileProcessor();
-  const { tabData, activeKey, activeData, setActiveKey, closeTabs } = useTab();
+  const {
+    tabData,
+    activeKey,
+    activeData,
+    setActiveKey,
+    closeTabs,
+    forgetClosed,
+  } = useTab();
   const [images, setImages] = useState<DiskImage[]>([]);
   const [folders, setFolders] = useState<Record<string, DiskEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -295,10 +302,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       setSelected((prev) => (prev?.imageKey === key ? null : prev));
       lastPlace.current.delete(key);
+      forgetClosed(key);
       cancelVerify(key);
       onForget.current(key);
     },
-    [changeImages, cancelVerify]
+    [changeImages, cancelVerify, forgetClosed]
   );
 
   // 이미지 파일마다 키 (탐색기에서 뺐다가 다시 넣어도 같은 키라 이미 연 탭과 그대로 이어짐)
@@ -540,9 +548,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             : i
         )
       );
+      // 조각이 더해지면 안의 파일 내용이 달라질 수 있음
+      forgetClosed(key);
       openImage(key, [main, ...segments]);
     },
-    [changeImages, openImage]
+    [changeImages, openImage, forgetClosed]
   );
 
   const brought = useRef(new WeakMap<File, File[]>());

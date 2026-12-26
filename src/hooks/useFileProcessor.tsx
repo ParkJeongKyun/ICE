@@ -5,16 +5,49 @@ import { useRefs } from '@/contexts/RefContext/RefContext';
 import eventBus from '@/types/eventBus';
 import HexViewer from '@/components/HexViewer/HexViewer';
 import type { DiskSource, TabKey } from '@/types';
+import type { AnalysisResult } from '@/types/worker/analysis.worker.types';
+
+/** 직접 연 파일을 아직 읽을 수 있는지 (연 뒤에 디스크에서 지우거나 고치면 브라우저가 읽지 못함) */
+const readable = (file: File) =>
+  file
+    .slice(0, 1)
+    .arrayBuffer()
+    .then(
+      () => true,
+      () => false
+    );
 
 /** 이보다 오래 걸린 분석만 완료 알림을 띄움 */
 const SLOW_ANALYSIS_MS = 1000;
 
+/** 분석한 결과를 탭에 담을 모양으로 */
+const analyzed = (
+  file: File,
+  data: AnalysisResult['data'],
+  source?: DiskSource
+) => ({
+  fileInfo: {
+    name: file.name,
+    lastModified: source ? source.entry.modified : file.lastModified,
+    size: file.size,
+    mimeType: data.mimeType,
+    extension: data.extension,
+  },
+  exifInfo: data.exifInfo,
+  textChunkData: data.textChunkData,
+  peData: data.peData,
+  engines: data.engines,
+  analysis: data.analysis,
+});
+
 /**
  * 파일 분석 및 탭 생성을 담당하는 재사용 가능한 훅
  * 파일을 받아서 EXIF 분석하고 새로운 탭을 생성합니다.
+ * 닫았던 파일이면 기억해 둔 분석 결과와 보던 자리를 그대로 씁니다.
  */
 export const useFileProcessor = () => {
-  const { setTabData, setActiveKey, getNewKey } = useTab();
+  const { setTabData, setActiveKey, getNewKey, closedTab, restorePlace } =
+    useTab();
   const { analysisManager } = useWorker();
   const { hexViewerRef } = useRefs();
 
@@ -32,10 +65,16 @@ export const useFileProcessor = () => {
       try {
         const newActiveKey = getNewKey();
 
+        const kept = closedTab(file, source);
+        const known =
+          kept?.analysis && (source || (await readable(file)))
+            ? kept.analysis
+            : undefined;
+
         // 분석 (형식 알아내기 포함)
-        const result = await analysisManager.execute('PROCESS_ANALYSIS', {
-          file,
-        });
+        const result = known
+          ? undefined
+          : await analysisManager.execute('PROCESS_ANALYSIS', { file });
 
         if (process.env.NODE_ENV === 'development') {
           console.log('[FileProcessor] Analysis result:', result);
@@ -50,25 +89,17 @@ export const useFileProcessor = () => {
               contents: <HexViewer ref={hexViewerRef} />,
             },
             file,
-            fileInfo: {
-              name: file.name,
-              lastModified: source ? source.entry.modified : file.lastModified,
-              size: file.size,
-              mimeType: result.data.mimeType,
-              extension: result.data.extension,
-            },
-            exifInfo: result.data.exifInfo,
-            textChunkData: result.data.textChunkData,
-            peData: result.data.peData,
-            engines: result.data.engines,
-            analysis: result.data.analysis,
+            ...(known ?? analyzed(file, result!.data, source)),
             diskSource: source,
           },
         }));
 
+        if (kept) restorePlace(newActiveKey, kept);
+
         // 새 탭을 활성화 (탭이 열리는 것 자체가 결과라 따로 알리지 않음)
         // 분석 상태(완료, 찾은 정보 없음, 분석 대상 아님, 꺼짐)는 파일 정보 패널에 보임
         if (activate) setActiveKey(newActiveKey);
+        if (!result) return newActiveKey;
 
         // 찾은 정보가 있고 오래 걸렸을 때만 완료 알림 (기다린 사람에게만)
         const found =
@@ -93,7 +124,15 @@ export const useFileProcessor = () => {
         return null;
       }
     },
-    [analysisManager, getNewKey, setTabData, setActiveKey, hexViewerRef]
+    [
+      analysisManager,
+      getNewKey,
+      setTabData,
+      setActiveKey,
+      hexViewerRef,
+      closedTab,
+      restorePlace,
+    ]
   );
 
   return { processFile };

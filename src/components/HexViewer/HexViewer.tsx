@@ -69,7 +69,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
   // ==================================================================================
   const { activeData, activeKey } = useTab();
   const { config } = useConfig();
-  const { scrollPositions, setScrollPositions } = useScroll();
+  const { scrollPositions, setScrollPositions, rowBytes } = useScroll();
   const { activeSelectionState } = useSelection();
   const { chunkWorker } = useWorker();
   const { chunkCacheRef, requestedChunksRef, getByte, checkCacheSize } =
@@ -149,7 +149,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     lastModified: number;
   } | null>(null);
   const prevVisibleRowsRef = useRef<number>(0);
-  const prevBytesPerRowRef = useRef<number>(bytesPerRow);
 
   // Stable References for Effect Dependencies
   const fileRef = useRef(file);
@@ -246,9 +245,11 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
 
   // ✅ bytesPerRow 변경 시 스크롤 위치 보정 (동일한 바이트 오프셋 유지)
   useEffect(() => {
-    if (prevBytesPerRowRef.current !== bytesPerRow) {
+    // 폭을 재기 전의 임시 모양이면 아직 바뀐 것이 아님
+    if (windowWidth === 0) return;
+    if (rowBytes.current !== bytesPerRow) {
       const oldFirstRow = firstRowRef.current;
-      const oldBytesPerRow = prevBytesPerRowRef.current;
+      const oldBytesPerRow = rowBytes.current;
       const byteOffset = oldFirstRow * oldBytesPerRow;
       const newFirstRow = Math.floor(byteOffset / bytesPerRow);
 
@@ -265,7 +266,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
         [activeKey]: clampedRow,
       }));
 
-      prevBytesPerRowRef.current = bytesPerRow;
+      rowBytes.current = bytesPerRow;
       handleDragRepaint();
 
       if (file && chunkWorker) {
@@ -273,6 +274,8 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
       }
     }
   }, [
+    windowWidth,
+    rowBytes,
     bytesPerRow,
     activeKey,
     maxFirstRow,

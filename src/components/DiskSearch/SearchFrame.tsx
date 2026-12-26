@@ -2,12 +2,12 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import FoldButton from '@/components/TabWindow/FoldButton';
+import DiskPane from '@/components/DiskPane/DiskPane';
 import DiskNav from '@/components/DiskNav/DiskNav';
 import type { PanelView } from '@/utils/diskViews';
 import { CloseIcon } from '@/components/DiskIcons/DiskIcons';
 import {
   HeaderBtn,
-  ListContainer,
   ListHeader,
 } from '@/components/DiskFileList/DiskFileList.styles';
 import { HintBtn } from '@/components/DiskTree/DiskTree.styles';
@@ -17,7 +17,7 @@ import { Controls, Note, Select, Spacer } from './DiskSearch.styles';
 const SearchFrame: React.FC<{
   imageKey: string;
   view: PanelView;
-  panelRef?: React.Ref<HTMLElement>;
+  panelRef?: React.RefObject<HTMLElement | null>;
   /** 머리 오른쪽 (개수, 저장 단추) */
   actions: React.ReactNode;
   /** 찾는 조건 칸들 */
@@ -28,7 +28,7 @@ const SearchFrame: React.FC<{
   const { images, scans, cancelScan, retryScan, openSearch } = useDisk();
   const scan = scans[imageKey];
   return (
-    <ListContainer ref={panelRef} aria-label={t('searchAll')}>
+    <DiskPane paneRef={panelRef} label={t('searchAll')}>
       <ListHeader>
         <DiskNav imageKey={imageKey} view={view} />
         <Spacer />
@@ -85,7 +85,7 @@ const SearchFrame: React.FC<{
         </Note>
       )}
       {children}
-    </ListContainer>
+    </DiskPane>
   );
 };
 

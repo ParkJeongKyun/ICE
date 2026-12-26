@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
+import { useResizableHeight } from '@/hooks/useResizableHeight';
 import { useDiskPanels } from '@/hooks/useDiskPanels';
 import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 import eventBus from '@/types/eventBus';
@@ -46,6 +47,10 @@ interface CenterViewValue {
   setTogether: (on: boolean) => void;
   /** 화면이 좁아 분석을 아래 정보 칸에 보임 */
   narrow: boolean;
+  /** 위 칸의 높이 (무엇을 보이든 같음) */
+  diskHeight: number;
+  /** 위 칸의 손잡이를 누를 때 */
+  resizeDisk: (e: React.PointerEvent, pane: HTMLElement | null) => void;
 }
 
 const CenterViewContext = createContext<CenterViewValue | undefined>(undefined);
@@ -77,6 +82,11 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => query.removeEventListener('change', update);
   }, []);
   const { files, search } = useDiskPanels(narrow);
+  const { height: diskHeight, startResize: resizeDisk } = useResizableHeight(
+    'ice_disk_pane_height',
+    160,
+    300
+  );
 
   const related = imageFor(activeData);
   const image =
@@ -190,6 +200,8 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
       together,
       setTogether: (on) => setBoth((b) => ({ ...b, [kind]: on })),
       narrow,
+      diskHeight,
+      resizeDisk,
     }),
     [
       view,
@@ -204,6 +216,8 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
       type,
       together,
       narrow,
+      diskHeight,
+      resizeDisk,
     ]
   );
   return (

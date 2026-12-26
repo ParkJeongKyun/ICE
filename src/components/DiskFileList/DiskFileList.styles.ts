@@ -119,8 +119,8 @@ export const HeaderBtn = styled.button`
 export const Grid = styled.div`
   overflow: auto;
   outline: none;
-  /* 정해 둔 높이보다 자리가 모자라면 줄어듦 (가상 스크롤은 실제 높이를 다시 잼) */
-  flex: 0 1 auto;
+  /* 칸의 남는 자리를 채움 (가상 스크롤은 실제 높이를 다시 잼) */
+  flex: 1 1 0;
   min-height: calc((${ROW_HEIGHT}px + var(--touch-row)) * 2);
 
   &:focus-visible {

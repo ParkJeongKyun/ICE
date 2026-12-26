@@ -29,6 +29,7 @@ import {
 } from '@/utils/diskImage';
 import { canFindLost } from '@/hooks/useDiskLost';
 import LostFolders from './LostFolders';
+import DiskPane from '@/components/DiskPane/DiskPane';
 import DiskNav from '@/components/DiskNav/DiskNav';
 import FoldButton from '@/components/TabWindow/FoldButton';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
@@ -51,7 +52,6 @@ import {
   Crumbs,
   HeaderBtn,
   IconBox,
-  ListContainer,
   ListHeader,
   PathRow,
   Row,
@@ -211,7 +211,7 @@ const DiskFileList: React.FC = () => {
   ];
 
   return (
-    <ListContainer aria-label={t('fileList')}>
+    <DiskPane label={t('fileList')}>
       <ListHeader>
         <DiskNav imageKey={image.key} view="files" />
         <Spacer />
@@ -290,7 +290,6 @@ const DiskFileList: React.FC = () => {
               ? undefined
               : t(selected.path === '/' ? 'emptyRoot' : 'empty')
         }
-        height={{ key: 'ice_disk_list_height', initial: 240 }}
         onOpen={() => rows[cursor] && open(rows[cursor])}
         onBack={() => selected.path !== '/' && go(parentPath(selected.path))}
         onKey={onKey}
@@ -364,7 +363,7 @@ const DiskFileList: React.FC = () => {
           );
         }}
       />
-    </ListContainer>
+    </DiskPane>
   );
 };
 

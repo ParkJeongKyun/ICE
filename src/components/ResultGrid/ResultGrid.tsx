@@ -8,13 +8,11 @@ import {
   HeadRow,
   HEAD_HEIGHT,
   HeaderBtn,
-  ResizeHandle,
   RowBtn,
   ROW_HEIGHT,
 } from '@/components/DiskFileList/DiskFileList.styles';
 import { TOUCH_BAR, TOUCH_ROW } from '@/constants/touch';
 import { useCoarse } from '@/hooks/useCoarse';
-import { useResizableHeight } from '@/hooks/useResizableHeight';
 import { useVirtualRows } from '@/hooks/useVirtualRows';
 
 export interface GridColumn {
@@ -50,7 +48,7 @@ export const useGridRows = (
   return { ...rows, rowHeight };
 };
 
-/** 파일 목록과 찾기 창들의 표: 보이는 줄만 그리고, 키보드로 옮겨 다니고, 아래 끝을 끌어 높이를 바꿈 */
+/** 파일 목록과 찾기 창들의 표: 보이는 줄만 그리고, 키보드로 옮겨 다님 (높이는 담은 칸의 남는 자리) */
 const ResultGrid: React.FC<{
   /** 줄 id의 앞부분 (고른 줄을 화면 읽기 프로그램에 알림) */
   id: string;
@@ -63,15 +61,13 @@ const ResultGrid: React.FC<{
   /** 줄 대신 보일 글 (줄이 있으면 없음) */
   empty?: React.ReactNode;
   multiselectable?: boolean;
-  /** 높이를 기억하는 이름과 처음 높이 */
-  height?: { key: string; initial: number };
   renderRow: (index: number) => React.ReactNode;
   /** Enter, Backspace */
   onOpen: () => void;
   onBack: () => void;
   /** 그 밖의 키: 처리했으면 참 */
   onKey?: (e: React.KeyboardEvent) => boolean;
-  /** 표와 높이 손잡이 사이 (고른 줄의 자세한 내용) */
+  /** 표 아래 (고른 줄의 자세한 내용) */
   children?: React.ReactNode;
 }> = ({
   id,
@@ -82,19 +78,12 @@ const ResultGrid: React.FC<{
   layout,
   empty,
   multiselectable,
-  height: { key, initial } = { key: 'ice_disk_search_height', initial: 280 },
   renderRow,
   onOpen,
   onBack,
   onKey,
   children,
 }) => {
-  const t = useTranslations('diskExplorer');
-  const { height, startResize } = useResizableHeight(
-    key,
-    rowHeight * 4,
-    initial
-  );
   const onKeyDown = (e: React.KeyboardEvent) => {
     // 줄 안의 단추에서 누른 키는 단추가 처리
     if (e.target !== gridRef.current) return;
@@ -116,8 +105,6 @@ const ResultGrid: React.FC<{
           cursor >= first && cursor < last ? `${id}-${cursor}` : undefined
         }
         tabIndex={0}
-        // 항목 수와 상관없이 고정 (사용자가 아래 끝을 끌어 늘리고 줄임)
-        style={{ height }}
         onScroll={onScroll}
         onKeyDown={onKeyDown}
       >
@@ -162,12 +149,6 @@ const ResultGrid: React.FC<{
         )}
       </Grid>
       {children}
-      <ResizeHandle
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={t('resizeList')}
-        onPointerDown={(e) => startResize(e, gridRef.current)}
-      />
     </>
   );
 };

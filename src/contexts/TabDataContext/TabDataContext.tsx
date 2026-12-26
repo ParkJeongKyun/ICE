@@ -1,6 +1,7 @@
 'use client';
 
-import { TabData, TabKey } from '@/types';
+import type { DiskSource, TabData, TabKey } from '@/types';
+import { ClosedTabs, type ClosedTab } from '@/utils/closedTabs';
 import React, {
   createContext,
   useContext,
@@ -8,6 +9,7 @@ import React, {
   useMemo,
   useCallback,
   useEffect,
+  useRef,
 } from 'react';
 
 export interface SelectionState {
@@ -56,6 +58,12 @@ interface TabContextType {
   isEmpty: boolean;
   /** 탭을 닫음 (보던 탭이면 앞의 탭으로, 없으면 뒤의 탭으로, 다 닫으면 빈 글) */
   closeTabs: (keys: TabKey[]) => void;
+  /** 닫을 때 기억해 둔 것 (분석 결과, 보던 자리) */
+  closedTab: (file: File, source?: DiskSource) => ClosedTab | undefined;
+  /** 새 탭을 닫기 전에 보던 자리로 (탭을 만들 때 함께) */
+  restorePlace: (key: TabKey, kept: ClosedTab) => void;
+  /** 이 이미지에서 꺼냈던 파일들의 기억을 지움 */
+  forgetClosed: (imageKey: string) => void;
   tabOrder: TabKey[];
   setTabOrder: React.Dispatch<React.SetStateAction<TabKey[]>>;
   reorderTabs: (fromIndex: number, toIndex: number) => void;
@@ -67,6 +75,8 @@ interface ScrollContextType {
   setScrollPositions: React.Dispatch<
     React.SetStateAction<Record<TabKey, number>>
   >;
+  /** 헥스 뷰어 한 줄의 바이트 수 (줄 번호를 바이트 위치로 바꿀 때) */
+  rowBytes: React.RefObject<number>;
 }
 
 // === Selection Context (선택, 자주 변함) ===
@@ -113,6 +123,21 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
   >({});
   const [tabOrder, setTabOrder] = useState<TabKey[]>([]);
   const [addressCache, setAddressCache] = useState<AddressCache>({});
+  const rowBytes = useRef(16);
+  const closed = useRef(new ClosedTabs());
+  // 닫는 순간의 최신 값 (스크롤할 때마다 closeTabs가 바뀌지 않게)
+  const latest = useRef({
+    tabData,
+    scrollPositions,
+    selectionStates,
+    collapseStates,
+  });
+  latest.current = {
+    tabData,
+    scrollPositions,
+    selectionStates,
+    collapseStates,
+  };
 
   // 언어+좌표키별로 상태를 관리
   const updateAddressCache = useCallback(
@@ -155,6 +180,14 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const closeTabs = useCallback(
     (keys: TabKey[]) => {
       if (keys.length === 0) return;
+      const now = latest.current;
+      for (const key of keys)
+        if (now.tabData[key])
+          closed.current.keep(now.tabData[key], {
+            offset: (now.scrollPositions[key] ?? 0) * rowBytes.current,
+            selection: now.selectionStates[key],
+            collapse: now.collapseStates[key],
+          });
       const left = (key: TabKey) => !keys.includes(key);
       if (!left(activeKey)) {
         const at = tabOrder.indexOf(activeKey);
@@ -172,6 +205,29 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [activeKey, tabOrder]
   );
+
+  const closedTab = useCallback(
+    (file: File, source?: DiskSource) => closed.current.find(file, source),
+    []
+  );
+  const forgetClosed = useCallback(
+    (imageKey: string) => closed.current.forgetImage(imageKey),
+    []
+  );
+  const restorePlace = useCallback((key: TabKey, kept: ClosedTab) => {
+    const { offset, selection, collapse } = kept;
+    if (offset)
+      setScrollPositions((prev) => ({
+        ...prev,
+        [key]: Math.floor(offset / rowBytes.current),
+      }));
+    if (selection)
+      setSelectionStates((prev) => ({
+        ...prev,
+        [key]: { ...selection, isDragging: false },
+      }));
+    if (collapse) setCollapseStates((prev) => ({ ...prev, [key]: collapse }));
+  }, []);
 
   useEffect(() => {
     const currentKeys = Object.keys(tabData);
@@ -217,6 +273,9 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
       activeData,
       isEmpty,
       closeTabs,
+      closedTab,
+      restorePlace,
+      forgetClosed,
       tabOrder,
       setTabOrder,
       reorderTabs,
@@ -227,6 +286,9 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
       tabOrder,
       getNewKey,
       closeTabs,
+      closedTab,
+      restorePlace,
+      forgetClosed,
       reorderTabs,
       activeData,
       isEmpty,
@@ -247,6 +309,7 @@ export const TabDataProvider: React.FC<{ children: React.ReactNode }> = ({
     () => ({
       scrollPositions,
       setScrollPositions,
+      rowBytes,
     }),
     [scrollPositions]
   );

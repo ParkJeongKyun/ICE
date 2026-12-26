@@ -16,10 +16,6 @@ export const TabWindowContainer = styled.div`
     flex: 1 1 0;
     max-height: none;
   }
-  &[data-view='list'] section > [role='grid'] {
-    flex: 1 1 0;
-    height: auto !important;
-  }
   &[data-view='list'] section > [role='separator'] {
     display: none;
   }

@@ -186,6 +186,7 @@ vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
     tabData: env.tabData,
     setActiveKey: env.setActiveKey,
     closeTabs: env.closeTabs,
+    forgetClosed: vi.fn(),
   }),
 }));
 vi.mock('@/hooks/useFileProcessor', () => ({

@@ -329,6 +329,21 @@ test.describe('디스크 이미지 탐색기', () => {
     const at = await top();
     const box = (await list.boundingBox())!;
     expect(at).toBeGreaterThanOrEqual(box.y + box.height - 1);
+    // 안내 줄이 없는 폴더, 찾기 창들을 오가도
+    await node(page, 'DCIM').click();
+    await expect(
+      list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
+    ).toBeVisible();
+    expect(await top()).toBe(at);
+    for (const view of [t.search, t.contents, t.timeline, t.yara]) {
+      await page.getByRole('button', { name: view, exact: true }).click();
+      await expect(
+        page.getByRole('region', { name: t.searchAll })
+      ).toBeVisible();
+      expect(await top()).toBe(at);
+    }
+    await page.getByRole('button', { name: t.files, exact: true }).click();
+    await node(page, 'ICETEST · FAT12').click();
     await list.getByRole('row', { name: 'readme.txt', exact: true }).dblclick();
     await expect(tabRow.getByRole('tab')).toHaveCount(2);
     expect(await top()).toBe(at);
