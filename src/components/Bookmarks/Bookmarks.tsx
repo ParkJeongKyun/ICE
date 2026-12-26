@@ -10,12 +10,6 @@ import {
   InlineButton,
   NoDataMessage,
 } from '@/components/InfoCollapse/InfoCollapse.styles';
-import {
-  SearchData,
-  SearchDiv,
-  SearchInput,
-  SearchLabel,
-} from '@/components/Searcher/Searcher.styles';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
@@ -23,6 +17,7 @@ import { useSelectedRange } from '@/hooks/useSelectedRange';
 import { useShowRange } from '@/hooks/useShowRange';
 import eventBus from '@/types/eventBus';
 import { MAX_NOTE, type Bookmark } from '@/utils/bookmarks';
+import { hasCase } from '@/utils/caseDraft';
 import { formatOffset } from '@/utils/formatters';
 import {
   Buttons,
@@ -35,6 +30,7 @@ import {
   Note,
   PreviewButton,
 } from './Bookmarks.styles';
+import CaseFields from './CaseFields';
 import LoadButton from './LoadButton';
 import { download, useCaseFile } from './useCaseFile';
 import { useReport } from './useReport';
@@ -76,7 +72,6 @@ const Bookmarks: React.FC = () => {
   const {
     bookmarks,
     info,
-    setInfo,
     hashing,
     add,
     setNote,
@@ -89,6 +84,7 @@ const Bookmarks: React.FC = () => {
     canOpen,
   } = useBookmarks();
   const { saveCase } = useCaseFile();
+  const started = hasCase(bookmarks, info);
   const showRange = useShowRange();
   const { html, csv, place } = useReport();
   // 메모를 적은 북마크는 지우기 전에 물어봄 (되돌릴 수 없으므로)
@@ -112,6 +108,7 @@ const Bookmarks: React.FC = () => {
 
   return (
     <CollapseContent>
+      <CaseFields />
       <MemoPreview />
       <Buttons>
         <InlineButton disabled={!activeData} onClick={() => add()}>
@@ -185,45 +182,25 @@ const Bookmarks: React.FC = () => {
         </List>
       )}
 
-      {(bookmarks.length > 0 || info.memo.trim()) && (
-        <>
-          {(
-            [
-              ['name', t('caseName')],
-              ['author', t('author')],
-            ] as const
-          ).map(([key, label]) => (
-            <SearchDiv key={key}>
-              <SearchLabel>{label}</SearchLabel>
-              <SearchData>
-                <SearchInput
-                  aria-label={label}
-                  value={info[key]}
-                  onChange={(e) => setInfo({ [key]: e.target.value })}
-                />
-              </SearchData>
-            </SearchDiv>
-          ))}
-          <Buttons style={{ marginTop: 6 }}>
-            {/* 해시가 빠진 보고서가 나가지 않게 계산이 끝난 뒤에 */}
-            <InlineButton
-              disabled={hashing.size > 0}
-              onClick={() =>
-                download(html(bookmarks, info), 'text/html', 'html')
-              }
-            >
-              {t('exportHtml')}
-            </InlineButton>
-            <InlineButton
-              disabled={hashing.size > 0 || bookmarks.length === 0}
-              onClick={() => download(csv(bookmarks), 'text/csv', 'csv')}
-            >
-              {t('exportCsv')}
-            </InlineButton>
-            <InlineButton onClick={saveCase}>{t('save')}</InlineButton>
-          </Buttons>
-        </>
-      )}
+      {/* 담은 것이 없어도 무엇을 할 수 있는지 보이게 */}
+      <Buttons style={{ marginTop: 6 }}>
+        {/* 해시가 빠진 보고서가 나가지 않게 계산이 끝난 뒤에 */}
+        <InlineButton
+          disabled={hashing.size > 0 || !started}
+          onClick={() => download(html(bookmarks, info), 'text/html', 'html')}
+        >
+          {t('exportHtml')}
+        </InlineButton>
+        <InlineButton
+          disabled={hashing.size > 0 || bookmarks.length === 0}
+          onClick={() => download(csv(bookmarks), 'text/csv', 'csv')}
+        >
+          {t('exportCsv')}
+        </InlineButton>
+        <InlineButton disabled={!started} onClick={saveCase}>
+          {t('save')}
+        </InlineButton>
+      </Buttons>
       {asked && (
         <ConfirmDialog
           title={t('removeTitle', { name: asked.file.name })}

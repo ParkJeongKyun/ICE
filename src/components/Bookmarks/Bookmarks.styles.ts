@@ -95,7 +95,7 @@ export const PreviewButton = styled.button.attrs({ type: 'button' })`
   align-items: center;
   gap: 6px;
   width: 100%;
-  margin-bottom: 8px;
+  margin: 8px 0;
   padding: 6px 8px;
   border: 1px solid var(--main-line-color);
   border-radius: 4px;

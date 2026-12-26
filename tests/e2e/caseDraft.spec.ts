@@ -18,7 +18,9 @@ const notice = (page: Page) => page.getByRole('region', { name: t.leftover });
 const items = (page: Page) =>
   page.getByRole('list', { name: t.title }).getByRole('listitem');
 const memo = (page: Page) =>
-  page.getByRole('dialog', { name: t.memo }).getByRole('textbox');
+  page
+    .getByRole('dialog', { name: t.memo })
+    .getByRole('textbox', { name: t.memo });
 const stored = (page: Page) =>
   page.evaluate(() =>
     Object.keys(localStorage)
@@ -161,8 +163,17 @@ test('남은 작업이 여럿이어도 섞지 않고 바꿔 엶', async ({ page 
     memo: '나 메모',
   });
 
-  // 보던 것을 비우고 곧바로 바꾸면, 비운 것이 되살아나지 않음
+  // 메모만 비우면 이름이 적힌 사건은 남음
   await memo(page).fill('');
+  await expect
+    .poll(async () => (await stored(page)).map((x) => JSON.parse(x).case.memo))
+    .toContain('');
+  expect(await stored(page)).toHaveLength(2);
+
+  // 이름까지 모두 비우고 곧바로 바꾸면, 비운 것이 되살아나지 않음
+  const box = page.getByRole('dialog', { name: t.memo });
+  await box.getByLabel(t.caseName).fill('');
+  await box.getByLabel(t.author).fill('');
   await resume.first().click();
   await expect(memo(page)).toHaveValue('가 메모 더');
   await page.waitForTimeout(500);
@@ -223,4 +234,30 @@ test('저장해 두었으면 나갈 때 묻지 않음', async ({ page }) => {
   await waitForAppReady(page);
   await write(page, '저장됨');
   expect(await closeTriggersLeavePrompt(page)).toBe(false);
+});
+
+test('파일을 열기 전에 사건 이름부터 적어도 남고, 메모 탭에도 처음부터 보임', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await page.locator('#case-memo-button').click();
+  const memo = page.getByRole('dialog', { name: t.memo });
+  await memo.getByLabel(t.caseName).fill('USB 사건');
+  await expect(memo.getByText(t.stored, { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => (await stored(page)).join())
+    .toMatch(/USB 사건/);
+
+  await page.reload();
+  await expect(notice(page)).toContainText('USB 사건');
+  await notice(page).getByRole('button', { name: t.resume }).click();
+  await expect(memo.getByLabel(t.caseName)).toHaveValue('USB 사건');
+  await page.keyboard.press('Escape');
+
+  await openFile(page, FIXTURES.jpeg);
+  await page.getByRole('tab', { name: ko.tools.notes, exact: true }).click();
+  const panel = page.getByRole('tabpanel', { name: ko.tools.notes });
+  await expect(panel.getByLabel(t.caseName)).toHaveValue('USB 사건');
+  await expect(button(page, t.exportHtml)).toBeEnabled();
+  await expect(button(page, t.exportCsv)).toBeDisabled();
 });

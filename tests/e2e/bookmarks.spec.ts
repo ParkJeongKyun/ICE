@@ -177,7 +177,7 @@ test.describe('사건 메모창', () => {
     await page.goto('/ko');
     await toggle(page).click();
     const box = windowOf(page);
-    const memo = box.getByRole('textbox');
+    const memo = box.getByRole('textbox', { name: t.memo });
     await expect(memo).toBeFocused();
     await expect(button(page, t.insertPlace)).toBeDisabled();
     await expect(box.getByText(t.unsaved)).toHaveCount(0);
@@ -263,12 +263,14 @@ test.describe('사건 메모창', () => {
     };
     expect(await box.boundingBox()).toEqual(end);
 
-    await box.getByRole('textbox').fill('메모');
+    await box.getByRole('textbox', { name: t.memo }).fill('메모');
     await page.keyboard.press('Escape');
     await expect(box).toBeHidden();
     await expect(page.locator('#case-memo-button')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(box.getByRole('textbox')).toHaveValue('메모');
+    await expect(box.getByRole('textbox', { name: t.memo })).toHaveValue(
+      '메모'
+    );
 
     await page.keyboard.press('Escape');
     page.on('dialog', (d) => d.accept());

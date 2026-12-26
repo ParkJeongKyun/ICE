@@ -81,6 +81,34 @@ export const Title = styled.h2`
   color: var(--ice-main-color);
 `;
 
+/** 사건 이름과 작성자를 한 줄에 */
+export const Fields = styled.div`
+  display: flex;
+  gap: 12px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--main-line-color);
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+  > div > :first-child {
+    width: auto;
+    flex-shrink: 0;
+  }
+  > div > :last-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @media ${SHEET} {
+    input {
+      /* 16px보다 작으면 아이폰이 화면을 확대함 */
+      font-size: 16px;
+    }
+  }
+`;
+
 export const CloseButton = styled.button.attrs({ type: 'button' })`
   display: flex;
   align-items: center;

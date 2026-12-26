@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import CaseFields from '@/components/Bookmarks/CaseFields';
 import LoadButton from '@/components/Bookmarks/LoadButton';
 import { useCaseFile } from '@/components/Bookmarks/useCaseFile';
 import NoteIcon from '@/components/common/Icons/NoteIcon';
@@ -13,11 +14,13 @@ import { usePartitionName } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useFloatingWindow } from '@/hooks/useFloatingWindow';
 import { useSelectedRange } from '@/hooks/useSelectedRange';
+import { hasCase } from '@/utils/caseDraft';
 import { formatOffset, getZonedDate } from '@/utils/formatters';
 import {
   CloseButton,
   Dot,
   Edge,
+  Fields,
   Header,
   MemoButton,
   SHEET,
@@ -118,7 +121,7 @@ const MemoWindow: React.FC = () => {
   };
 
   // 저장 창에서 취소했는지 알 수 없으므로, 바뀐 것이 없어도 다시 저장할 수 있게
-  const hasContent = bookmarks.length > 0 || !!info.memo.trim();
+  const hasContent = hasCase(bookmarks, info);
   const onKeyDown = (e: React.KeyboardEvent) => {
     // 한글을 조합하는 중의 Esc는 조합을 끝내는 것
     if (e.nativeEvent.isComposing) return;
@@ -162,6 +165,9 @@ const MemoWindow: React.FC = () => {
           <XIcon width={14} height={14} />
         </CloseButton>
       </Header>
+      <Fields>
+        <CaseFields />
+      </Fields>
       <Text
         ref={text}
         aria-label={t('memo')}

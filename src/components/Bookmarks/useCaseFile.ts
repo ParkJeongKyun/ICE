@@ -25,7 +25,7 @@ export function useCaseFile() {
       try {
         const result = await run();
         if (!result) return;
-        const { count, same, skipped, memo, unused } = result;
+        const { count, same, skipped, memo, unused, replaced } = result;
         eventBus.emit('toast', {
           code: 'BOOKMARKS_LOADED',
           message: [
@@ -33,6 +33,7 @@ export function useCaseFile() {
             memo && t('memoLoaded'),
             same > 0 && t('alreadyHere', { count: same }),
             unused && t('infoKept', { info: unused }),
+            replaced && t('infoReplaced', { info: replaced }),
             skipped > 0 && t('skipped', { count: skipped }),
           ]
             .filter(Boolean)
@@ -54,8 +55,8 @@ export function useCaseFile() {
       loadWith(async () => {
         const result = await resume(key);
         if (!result) eventBus.emit('toast', { code: 'CASE_NOT_RESUMED' });
-        // 메모뿐이면 볼 곳이 메모창밖에 없음
-        if (result?.memo && !result.count) setMemoOpen(true);
+        // 북마크가 없으면 볼 곳이 메모창밖에 없음
+        if (result && !result.count) setMemoOpen(true);
         return result;
       }),
     [loadWith, resume, setMemoOpen]

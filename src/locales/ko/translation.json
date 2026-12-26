@@ -708,6 +708,7 @@
     "rangeStart": "범위 시작",
     "rangeLength": "범위 길이",
     "infoKept": "파일의 사건 이름·작성자({info})는 지금 것과 달라 넣지 않았습니다.",
+    "infoReplaced": "적어 둔 사건 이름·작성자({info})는 파일의 것으로 바꿨습니다.",
     "skipped": "읽지 못한 항목 {count}개는 뺐습니다.",
     "cancelHash": "취소",
     "imageNotOpen": "탐색기에 열려 있지 않아 확인하지 못함",

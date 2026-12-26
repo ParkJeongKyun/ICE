@@ -21,8 +21,9 @@ export interface CaseDraft {
   memo: boolean;
 }
 
+/** 남길 것이 있는지 (사건 이름만 먼저 적었어도) */
 export const hasCase = (bookmarks: Bookmark[], info: CaseInfo) =>
-  bookmarks.length > 0 || !!info.memo.trim();
+  bookmarks.length > 0 || Object.values(info).some((text) => text.trim());
 
 export const newDraftKey = () => PREFIX + crypto.randomUUID();
 export const isDraftKey = (key: string | null) => !!key?.startsWith(PREFIX);
@@ -65,7 +66,7 @@ export const summarize = (
 ): CaseDraft => ({
   key,
   at,
-  name: info.name,
+  name: info.name.trim() || info.author.trim(),
   bookmarks: bookmarks.length,
   memo: !!info.memo.trim(),
 });

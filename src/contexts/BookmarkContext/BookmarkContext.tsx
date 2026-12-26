@@ -43,6 +43,8 @@ interface LoadResult {
   memo: boolean;
   /** 지금 것과 달라 넣지 않은 사건 이름·작성자 */
   unused: string;
+  /** 파일의 것으로 바뀐, 적어 두었던 사건 이름·작성자 */
+  replaced: string;
 }
 
 interface BookmarkContextType {
@@ -387,16 +389,22 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
     const pick = (key: 'name' | 'author') =>
       (!fresh && latestInfo.current[key]) || file.info[key];
     const next = { name: pick('name'), author: pick('author'), memo };
-    const unused = (['name', 'author'] as const)
-      .filter((key) => file.info[key] && file.info[key] !== next[key])
-      .map((key) => file.info[key]);
+    const now = latestInfo.current;
+    /** 결과에 남지 않은 이름·작성자 */
+    const dropped = (from: CaseInfo) =>
+      [from.name, from.author]
+        .filter(
+          (text, i) => text.trim() && text !== [next.name, next.author][i]
+        )
+        .join(' · ');
     setInfoState(next);
     return {
       count: added.length,
       same: file.bookmarks.length - added.length,
       skipped: file.skipped,
       memo: memo !== written,
-      unused: unused.join(' · '),
+      unused: dropped(file.info),
+      replaced: dropped(now),
     };
   }, []);
 
@@ -414,6 +422,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
           skipped: next.skipped,
           memo: !!next.info.memo.trim(),
           unused: '',
+          replaced: '',
         }
       );
     },
