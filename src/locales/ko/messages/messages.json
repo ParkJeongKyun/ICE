@@ -1,7 +1,7 @@
 {
   "notifications": {
     "title": "알림",
-    "clearAll": "모두 지우기",
+    "clearAll": "모두 삭제",
     "close": "닫기",
     "openNotifications": "알림 열기",
     "noNotifications": "알림이 없습니다",
@@ -10,7 +10,7 @@
   },
   "WORKER_CREATION_FAILED": {
     "title": "워커 생성 실패",
-    "message": "워커를 생성하는데 실패했습니다.\n페이지를 새로고침해주세요."
+    "message": "워커를 생성하는 데 실패했습니다.\n페이지를 새로고침해주세요."
   },
   "WORKER_ERROR": {
     "title": "Worker 오류",
@@ -81,7 +81,7 @@
   },
   "COPY_CUT": {
     "title": "앞부분만 복사됨",
-    "message": "한 번에 256KB까지 복사할 수 있어, 고른 범위의 앞 256KB만 복사했습니다."
+    "message": "한 번에 256KB까지 복사할 수 있어, 선택한 범위의 처음 256KB만 복사했습니다."
   },
   "COPY_ERROR": {
     "title": "복사 실패",
@@ -105,7 +105,7 @@
   },
   "LEAFLET_MAP_LOAD_ERROR": {
     "title": "지도 로드 실패",
-    "message": "Leaflet 지도를 불러오는데 실패했습니다."
+    "message": "Leaflet 지도를 불러오는 데 실패했습니다."
   },
   "IP_FETCH_SUCCESS": {
     "title": "IP 정보",
@@ -113,7 +113,7 @@
   },
   "IP_FETCH_ERROR": {
     "title": "IP 조회 실패",
-    "message": "IP 주소를 불러오는데 실패했습니다."
+    "message": "IP 주소를 불러오는 데 실패했습니다."
   },
   "IP_COPIED": {
     "title": "IP 복사 완료",
@@ -151,7 +151,7 @@
   },
   "DISK_OPEN_FAILED": {
     "title": "디스크 이미지를 열 수 없음",
-    "message": "파티션 표나 지원하는 파일시스템(NTFS, FAT, exFAT, ext, HFS+, APFS 등)을 찾지 못했습니다."
+    "message": "파티션 테이블이나 지원하는 파일시스템(NTFS, FAT, exFAT, ext, HFS+, APFS 등)을 찾지 못했습니다."
   },
   "DISK_LIST_FAILED": {
     "title": "폴더를 읽을 수 없음",
@@ -163,7 +163,7 @@
   },
   "DISK_FILE_TRUNCATED": {
     "title": "파일의 일부가 이미지에 없음",
-    "message": "이미지가 잘려 있어 이 파일의 일부는 내용이 없습니다. 없는 부분은 0으로 보입니다."
+    "message": "이미지가 잘려 있어 이 파일의 일부는 내용이 없습니다. 누락된 부분은 0으로 표시됩니다."
   },
   "DISK_READ_FAILED": {
     "title": "파일을 읽을 수 없음",
@@ -171,11 +171,11 @@
   },
   "DISK_FILE_TOO_LARGE": {
     "title": "파일이 너무 큼",
-    "message": "압축된 파일이나 E01 이미지 안의 파일은 1GB까지만 열거나 내려받을 수 있습니다."
+    "message": "압축된 파일이나 E01 이미지 안의 파일은 1GB까지만 열거나 다운로드할 수 있습니다."
   },
   "DISK_EWF_SEGMENTS": {
     "title": "E01 파일이 더 필요함",
-    "message": "나뉜 E01 이미지의 나머지 파일(E02, E03…)이 필요합니다. 탐색기에서 '나머지 파일 추가'를 눌러 함께 선택하세요."
+    "message": "분할된 E01 이미지의 나머지 파일(E02, E03…)이 필요합니다. 탐색기에서 '나머지 파일 추가'를 눌러 함께 선택하세요."
   },
   "BOOKMARK_NOT_OPEN": {
     "title": "파일을 찾을 수 없음",
@@ -195,11 +195,11 @@
   },
   "BOOKMARK_READ_FAILED": {
     "title": "파일을 읽지 못함",
-    "message": "파일을 옮기거나 지웠다면 다시 열어주세요."
+    "message": "파일을 이동하거나 삭제했다면 다시 열어주세요."
   },
   "BOOKMARK_CHANGED": {
     "title": "내용이 다름",
-    "message": "이 위치의 바이트가 북마크할 때와 다릅니다.\n다른 파일이거나 그 뒤에 바뀐 파일입니다."
+    "message": "이 위치의 바이트가 북마크할 때와 다릅니다.\n다른 파일이거나 이후 변경된 파일입니다."
   },
   "DISK_EWF_TOO_LARGE": {
     "title": "E01 이미지가 너무 큼",
@@ -207,7 +207,7 @@
   },
   "DISK_FILE_ELSEWHERE": {
     "title": "내용이 이미지에 없음",
-    "message": "OneDrive 같은 온라인 저장소에만 있거나, 다른 곳에 저장됐거나, 내용의 자리를 알 수 없는 파일이라 열 수 없습니다."
+    "message": "OneDrive 같은 클라우드에만 있거나, 다른 곳에 저장됐거나, 저장 위치를 알 수 없는 파일이라 열 수 없습니다."
   },
   "DISK_EWF_MIXED": {
     "title": "E01 파일이 서로 맞지 않음",
@@ -215,10 +215,10 @@
   },
   "OPEN_TOO_MANY": {
     "title": "파일이 너무 많음",
-    "message": "한 번에 20개까지 엽니다. 앞의 20개만 열었습니다."
+    "message": "한 번에 20개까지 엽니다. 처음 20개만 열었습니다."
   },
   "CASE_NOT_RESUMED": {
     "title": "작업을 열 수 없음",
-    "message": "다른 탭에서 열려 있거나, 이미 지워졌거나, 보던 작업을 저장할 자리가 없습니다. 보던 작업을 먼저 파일로 저장해 보세요."
+    "message": "다른 탭에서 열려 있거나, 이미 삭제되었거나, 현재 작업을 저장할 공간이 없습니다. 현재 작업을 먼저 파일로 저장해 보세요."
   }
 }

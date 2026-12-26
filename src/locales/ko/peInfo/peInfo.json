@@ -13,7 +13,7 @@
     "description": "PE 파일의 가장 핵심적인 요약 정보입니다."
   },
   "magic": {
-    "name": "매직",
+    "name": "매직 넘버",
     "description": "PE 헤더의 형식을 구분하는 매직 값입니다. (예: PE32, PE32+)"
   },
   "language": {
@@ -105,7 +105,7 @@
     "description": "메모리 상에서 해당 섹션이 시작되는 상대 가상 주소(RVA)입니다."
   },
   "rawSize": {
-    "name": "실제 크기",
+    "name": "파일 내 크기",
     "description": "파일 상에서 해당 섹션의 데이터가 차지하는 물리적인 크기입니다."
   },
   "pointerToRawData": {
