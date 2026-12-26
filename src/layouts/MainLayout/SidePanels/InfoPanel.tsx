@@ -7,7 +7,10 @@ import ImageInfoCollapse from '@/components/InfoCollapse/ImageInfoCollapse/Image
 import PeInfoCollapse from '@/components/InfoCollapse/PeInfoCollapse/PeInfoCollapse';
 import DiskTree from '@/components/DiskTree/DiskTree';
 
-const InfoPanel: React.FC = () => {
+const InfoPanel: React.FC<{
+  /** 첫 화면: 보일 것이 없음 */
+  idle: boolean;
+}> = ({ idle }) => {
   const { config } = useConfig();
   const { activeData } = useTab();
   // 분석을 가운데에서 보고 있으면 여기에는 겹쳐 보이지 않음
@@ -22,7 +25,7 @@ const InfoPanel: React.FC = () => {
   return (
     <div>
       <DiskTree />
-      {v.fileInfo && activeData && <FileInfoCollapse />}
+      {v.fileInfo && !idle && <FileInfoCollapse />}
       {v.imageInfo && engines?.image && <ImageInfoCollapse />}
       {v.peInfo && !centered && engines?.pe && <PeInfoCollapse />}
     </div>

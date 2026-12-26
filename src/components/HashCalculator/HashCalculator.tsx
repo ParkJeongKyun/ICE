@@ -89,7 +89,9 @@ const HashCalculator: React.FC = () => {
                 onClick={() =>
                   calculating === hashType ? cancel() : calculate(hashType)
                 }
-                disabled={isHashProcessing && calculating !== hashType}
+                disabled={
+                  (isHashProcessing || !activeData) && calculating !== hashType
+                }
                 $isCalculating={calculating === hashType}
                 aria-label={
                   calculating === hashType

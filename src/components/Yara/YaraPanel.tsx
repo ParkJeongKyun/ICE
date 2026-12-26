@@ -22,14 +22,17 @@ const YaraPanel: React.FC = () => {
     <Collapse title={t('title')}>
       <YaraRules />
       {!rules.length && <Message>{t('about')}</Message>}
-      {ready && activeData && (
+      {ready && (
         <div style={{ marginTop: 6, textAlign: 'left' }}>
           {scan?.status === 'running' ? (
             <InlineButton onClick={() => cancelTab(activeKey)}>
               {t('cancel')}
             </InlineButton>
           ) : (
-            <InlineButton onClick={() => scanTab(activeKey, activeData.file)}>
+            <InlineButton
+              disabled={!activeData}
+              onClick={() => scanTab(activeKey, activeData.file)}
+            >
               {t('scanFile')}
             </InlineButton>
           )}

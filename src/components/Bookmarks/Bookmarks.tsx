@@ -114,9 +114,9 @@ const Bookmarks: React.FC = () => {
     <CollapseContent>
       <MemoPreview />
       <Buttons>
-        {activeData && (
-          <InlineButton onClick={() => add()}>{t('addFile')}</InlineButton>
-        )}
+        <InlineButton disabled={!activeData} onClick={() => add()}>
+          {t('addFile')}
+        </InlineButton>
         <AddRange />
         <LoadButton />
       </Buttons>

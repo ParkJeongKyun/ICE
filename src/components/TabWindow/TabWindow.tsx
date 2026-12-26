@@ -10,6 +10,7 @@ import {
   Tab,
   TabLabel,
   EmptyNote,
+  MoreBtn,
   TabContentContainer,
   TabWindowContainer,
   TabRow,
@@ -17,6 +18,7 @@ import {
 } from './TabWindow.styles';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { useRefs } from '@/contexts/RefContext/RefContext';
+import TabMenu, { type TabMenuPlace } from './TabMenu';
 import ViewSwitch from './ViewSwitch';
 import FileAnalysis from '@/components/FileAnalysis/FileAnalysis';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
@@ -46,6 +48,8 @@ const TabWindow: React.FC = () => {
     reorderTabs,
   } = useTab();
 
+  const [menu, setMenu] = useState<TabMenuPlace | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     index: number;
@@ -223,6 +227,10 @@ const TabWindow: React.FC = () => {
             aria-selected={tabKey === activeKey}
             $active={tabKey === activeKey}
             onClick={() => handleTabClick(tabKey)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu({ tab: tabKey, x: e.clientX, y: e.clientY });
+            }}
             onKeyDown={(e) => {
               // 안의 닫기 단추에서 누른 것은 빼고
               if (e.target !== e.currentTarget) return;
@@ -293,6 +301,29 @@ const TabWindow: React.FC = () => {
         >
           {tabContents}
         </TabsContainer>
+        {tabOrder.length > 1 && (
+          <MoreBtn
+            aria-label={t('tabMenu.title')}
+            title={t('tabMenu.title')}
+            aria-haspopup="menu"
+            aria-expanded={!!menu}
+            // 열린 메뉴의 초점을 뺏지 않게 (다시 누르면 닫힘)
+            onMouseDown={(e) => menu && e.preventDefault()}
+            onClick={(e) => {
+              const { left, bottom } = e.currentTarget.getBoundingClientRect();
+              setMenu(menu ? null : { tab: activeKey, x: left, y: bottom });
+            }}
+          >
+            <svg width={13} height={13} viewBox="0 0 16 16" aria-hidden>
+              <path
+                d="M3 8h.01M8 8h.01M13 8h.01"
+                stroke="currentColor"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+              />
+            </svg>
+          </MoreBtn>
+        )}
         {switchable && (
           <ViewSwitch
             view={view}
@@ -302,6 +333,7 @@ const TabWindow: React.FC = () => {
           />
         )}
       </TabRow>
+      {menu && <TabMenu place={menu} onClose={closeMenu} />}
       {/* 탐색기에서 고른 폴더의 파일 목록 (FTK처럼 목록 아래에 연 파일), 보이지 않을 때도 정렬·조건이 남게 스스로 가림 */}
       <DiskFileList />
       {/* 이미지 전체에서 찾기, 야라 (열면 파일 목록 자리에) */}

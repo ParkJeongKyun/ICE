@@ -7,7 +7,7 @@ import ko from '../../src/locales/ko/translation.json';
 import { buildPe } from '../fixtures/pe';
 import {
   FIXTURES,
-  confirmClose,
+  confirmRemove,
   openFile,
   presetConfig,
   selectedOffset,
@@ -87,18 +87,20 @@ test('이미지를 탐색기에서 닫으면 이미지와 꺼내 둔 파일의 �
     .getByRole('treeitem', { name: /disk\.img/ })
     .first()
     .hover();
-  await button(page, d.close).first().click();
+  await button(page, d.remove).first().click();
   // 취소하거나 Esc를 누르면 그대로
-  const ask = page.getByRole('dialog', { name: /disk\.img 이미지를 닫을까요/ });
+  const ask = page.getByRole('dialog', {
+    name: /disk\.img.+탐색기에서 제거할까요/,
+  });
   await expect(ask).toContainText('탭 2개');
   await ask.getByRole('button', { name: ko.common.cancel }).click();
   await expect(ask).toHaveCount(0);
-  await button(page, d.close).first().click();
+  await button(page, d.remove).first().click();
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
   await expect(pane).toContainText('PE32');
-  await button(page, d.close).first().click();
-  await confirmClose(page);
+  await button(page, d.remove).first().click();
+  await confirmRemove(page);
   await expect(pane).toHaveCount(0);
   await expect(button(page, d.files)).toHaveCount(0);
   const tabs = page

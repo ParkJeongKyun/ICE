@@ -7,7 +7,6 @@ import DataConverter from '@/components/DataConverter/DataConverter';
 import YaraPanel from '@/components/Yara/YaraPanel';
 import Bookmarks from '@/components/Bookmarks/Bookmarks';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
-import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import eventBus from '@/types/eventBus';
 import { ToolTab, ToolTabs } from './ToolsPanel.styles';
@@ -23,30 +22,29 @@ type Group = 'find' | 'convert' | 'notes';
  * (검색 결과를 누르고 그 바이트의 값을 보는 일이 이어지므로 검색과 데이터 검사는 한 탭에, 야라도 찾는 일이므로 함께)
  */
 const ToolsPanel: React.FC<{
-  /** 연 파일이 없음: 파일이 필요 없는 메모·북마크만 */
+  /** 첫 화면: 파일이 필요 없는 메모·북마크만 */
   notesOnly?: boolean;
 }> = ({ notesOnly }) => {
   const t = useTranslations('tools');
   const { config } = useConfig();
-  // 탐색기만 있고 연 탭이 없으면 파일이 있어야 하는 도구는 숨김 (디스크 이미지의 야라는 찾기 창에 따로 있음)
-  const hasFile = !useTab().isEmpty;
   const v = config.ui.panelVisibility.tools;
   const [picked, setPicked] = useState<Group>('find');
   const tabs = useRef<HTMLDivElement>(null);
 
+  // 연 탭이 없어도 자리는 그대로 두고, 파일이 있어야 하는 단추만 도구마다 끔 (탭을 닫을 때마다 화면이 바뀌지 않게)
   const groups: [Group, React.ReactNode[]][] = [
     [
       'find',
       [
-        hasFile && v.searcher && <Searcher />,
-        hasFile && v.yara && <YaraPanel />,
-        hasFile && v.dataInspector && <DataInspector />,
+        v.searcher && <Searcher />,
+        v.yara && <YaraPanel />,
+        v.dataInspector && <DataInspector />,
       ],
     ],
     [
       'convert',
       [
-        hasFile && v.hashCalculator && <HashCalculator />,
+        v.hashCalculator && <HashCalculator />,
         v.dataConverter && <DataConverter />,
       ],
     ],

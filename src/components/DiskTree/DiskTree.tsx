@@ -130,7 +130,6 @@ type ItemRow = Exclude<Row, { kind: 'hint' }>;
  */
 const DiskTree: React.FC = () => {
   const t = useTranslations('diskExplorer');
-  const tCommon = useTranslations('common');
   // 폴더마다 지금까지 펼쳐 보인 항목 수
   const [shown, setShown] = useState<Record<string, number>>({});
   // 접어 둔 이미지
@@ -635,8 +634,8 @@ const DiskTree: React.FC = () => {
               {table} · {formatBytes(size)}
             </Meta>
             <RowBtn
-              aria-label={t('close')}
-              title={t('close')}
+              aria-label={t('remove')}
+              title={t('remove')}
               tabIndex={btnTab}
               disabled={isProcessing}
               onClick={(e) => {
@@ -744,8 +743,8 @@ const DiskTree: React.FC = () => {
             <Name>{name}</Name>
             <Meta>{formatBytes(size)}</Meta>
             <RowBtn
-              aria-label={tCommon('close')}
-              title={tCommon('close')}
+              aria-label={t('remove')}
+              title={t('remove')}
               tabIndex={btnTab}
               disabled={isProcessing}
               onClick={(e) => {
@@ -846,22 +845,22 @@ const DiskTree: React.FC = () => {
         <ConfirmDialog
           {...('image' in closing
             ? {
-                title: t('closeImageAsk', { name: closing.image.file.name }),
-                text: t('closeImageText', {
+                title: t('removeAsk', { name: closing.image.file.name }),
+                text: t('removeText', {
                   count: tabsOf(closing.image.key).length,
                 }),
                 onConfirm: () => removeImage(closing.image.key),
               }
             : {
-                title: t('closeFileAsk', { name: closing.file.name }),
-                text: t('closeImageText', {
+                title: t('removeAsk', { name: closing.file.name }),
+                text: t('removeText', {
                   count: Object.values(tabData).filter(
                     (tab) => tab.file === closing.file
                   ).length,
                 }),
                 onConfirm: () => removeFile(closing.file),
               })}
-          action={tCommon('close')}
+          action={t('removeAction')}
           onClose={() => {
             setClosing(null);
             // 닫은 줄과 함께 초점이 사라지면 남은 줄로 (키보드로 이어서 쓸 수 있게)

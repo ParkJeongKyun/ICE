@@ -147,7 +147,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
           <Logo showText />
           <MenuBtnZone />
         </IceHeaderLeftSider>
-        <OffsetNavigator />
+        {!idle && <OffsetNavigator />}
         {isProcessing && (
           <>
             <IceHeaderProgressBar
@@ -180,7 +180,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
                 !config.ui.panelVisibility.tools.enabled || mobileTab === 'info'
               }
             >
-              <InfoPanel />
+              <InfoPanel idle={idle} />
             </IceLeftSider>
             <Separator
               {...leftSideSepProps}

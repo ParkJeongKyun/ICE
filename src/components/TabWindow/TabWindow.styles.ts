@@ -69,6 +69,66 @@ export const Switch = styled.div`
   }
 `;
 
+/** 탭 메뉴를 여는 단추 (탭이 둘 이상일 때) */
+export const MoreBtn = styled.button.attrs({ type: 'button' })`
+  ${buttonReset}
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  flex-shrink: 0;
+  padding: 0 7px;
+  color: var(--main-color-reverse);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--ice-main-color);
+    background-color: var(--main-hover-color);
+  }
+`;
+
+export const Menu = styled.div`
+  position: fixed;
+  z-index: 1001;
+  min-width: 140px;
+  padding: 5px;
+  border: 1px solid var(--main-line-color);
+  border-radius: 4px;
+  outline: none;
+  background-color: var(--main-bg-color);
+  box-shadow: 0 2px 8px var(--ice-shadow-heavy);
+  user-select: none;
+
+  button {
+    ${buttonReset}
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 4px 10px;
+    border-radius: 3px;
+    color: var(--main-color);
+    font-size: 0.75rem;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  button:hover:enabled,
+  button:focus {
+    outline: none;
+    color: var(--ice-main-color);
+    background: var(--main-hover-color);
+  }
+  button:disabled {
+    color: var(--main-disabled-color);
+    cursor: default;
+  }
+  @media (pointer: coarse) {
+    button {
+      padding: 9px 12px;
+    }
+  }
+`;
+
 export const TabsContainer = styled.div`
   display: flex;
   align-items: center;

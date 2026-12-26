@@ -20,7 +20,7 @@
   - Text search now covers UTF-8, UTF-16LE, CP949 and CP1252 at once, and hex search accepts wildcards (`4D ?? 5A`). Matches are listed with the surrounding content, and you can continue past the first 1,000.
 - **New layout**
   - Show the file list, the hex view, or both side by side in the center. Tools on the right are grouped into **Search**, **Convert** and **Notes** tabs.
-  - The **Explorer** lists every file you open. Closing a tab keeps the file there, so you can click it to open it again.
+  - The **Explorer** lists every file you open. Closing a tab keeps the file there, so you can click it to open it again. Right-click a tab to close the others or close all.
   - You can open several files at once, and choose local time or UTC in Settings.
 - **Maps no longer load by themselves** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
   - A photo's coordinates are sent to OpenStreetMap only after you click **Show Map**. To load maps automatically as before, turn it on in Settings.
@@ -62,7 +62,7 @@ ICE is not a certified forensic tool. Check important results with another tool;
   - 텍스트는 UTF-8, UTF-16LE, CP949, CP1252를 한꺼번에 찾고, Hex는 와일드카드(`4D ?? 5A`)를 쓸 수 있습니다. 결과가 앞뒤 내용과 함께 목록으로 나오고, 1,000개가 넘으면 이어서 찾을 수 있습니다.
 - **새 화면 구성**
   - 가운데에 파일 목록, 헥스 뷰어, 또는 둘을 나란히 볼 수 있습니다. 오른쪽 도구는 **검색**, **변환**, **메모** 탭으로 묶었습니다.
-  - **탐색기**에 연 파일이 모두 나옵니다. 탭을 닫아도 남아 있어서, 누르면 다시 열립니다.
+  - **탐색기**에 연 파일이 모두 나옵니다. 탭을 닫아도 남아 있어서, 누르면 다시 열립니다. 탭을 오른쪽 클릭하면 다른 탭이나 모든 탭을 한 번에 닫을 수 있습니다.
   - 파일을 여러 개 한꺼번에 열 수 있고, 설정에서 시간대를 현지 시각이나 UTC로 고를 수 있습니다.
 - **지도를 저절로 불러오지 않음** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
   - **지도 보기**를 눌러야 사진의 좌표가 OpenStreetMap으로 전송됩니다. 예전처럼 자동으로 보려면 설정에서 켜세요.

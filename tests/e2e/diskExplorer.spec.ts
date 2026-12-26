@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   EXIF_MAKE,
   FIXTURES,
-  confirmClose,
+  confirmRemove,
   openFile,
   presetConfig,
   selectedOffset,
@@ -96,10 +96,10 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(page.getByRole('tab', { name: /_LD\.TXT/ })).toBeVisible();
     await expect(page.getByText(`/_LD.TXT (${t.deleted})`)).toBeVisible();
 
-    // 탐색기에서 닫으면 이미지와 그 안에서 연 파일의 탭도 모두 닫힘, 다시 열면 처음처럼
+    // 탐색기에서 제거하면 이미지와 그 안에서 연 파일의 탭도 모두 닫힘, 다시 열면 처음처럼
     await page.getByRole('tab', { name: /disk\.img/ }).click();
-    await tree(page).getByRole('button', { name: t.close }).click();
-    await confirmClose(page);
+    await tree(page).getByRole('button', { name: t.remove }).click();
+    await confirmRemove(page);
     await expect(tree(page)).toHaveCount(0);
     await expect(fileTabs(page)).toHaveCount(0);
     await openFile(page, FIXTURES.disk);
@@ -361,9 +361,9 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(page.getByText(t.noMatch)).toHaveCount(0);
     await filter.fill('');
     await page.getByRole('tab', { name: /disk\.img/ }).click();
-    await photo.getByRole('button', { name: ko.common.close }).focus();
+    await photo.getByRole('button', { name: t.remove }).focus();
     await page.keyboard.press('Enter');
-    await confirmClose(page);
+    await confirmRemove(page);
     await expect(fileTabs(page)).toHaveCount(1);
     // 키보드로 닫아도 초점이 탐색기에 남음
     await expect(tree(page).locator(':focus')).toHaveCount(1);
@@ -414,11 +414,22 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(node(page, 'readme.txt')).toBeVisible({ timeout: 60_000 });
     await fileTabs(page).getByRole('button', { name: ko.common.close }).click();
     await expect(fileTabs(page)).toHaveCount(0);
-    // 폴더의 목록을 넓게, 파일이 있어야 하는 도구는 없이
+    // 폴더의 목록을 넓게, 도구는 그대로 두고 파일이 있어야 하는 단추만 끔 (VS Code처럼)
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(list).toBeVisible();
     await expect(page.getByTestId('hex-viewer')).toHaveCount(0);
-    await expect(page.getByText(ko.fileInfo.title)).toHaveCount(0);
+    const search = page.getByRole('textbox', { name: ko.searcher.searchLabel });
+    const run = page.locator(
+      `button[aria-label="${ko.searcher.searchTooltip}"]`
+    );
+    await expect(page.getByText(ko.fileInfo.title)).toBeVisible();
+    await expect(page.getByText(ko.dataInspector.noSelection)).toBeVisible();
+    await expect(
+      page.getByPlaceholder(ko.offsetNavigator.hexPlaceholder)
+    ).toBeDisabled();
+    await search.fill('ICE');
+    await search.press('Enter');
+    await expect(run).toBeDisabled();
 
     // 목록까지 닫으면 무엇을 할지 알림
     await page.getByRole('button', { name: t.closeList }).click();
@@ -427,6 +438,9 @@ test.describe('디스크 이미지 탐색기', () => {
     // 이미지 줄을 누르면 이미지의 탭이 다시 열리고, 보고 있을 때 누르면 접힘
     await node(page, 'disk.img').click();
     await expect(fileTabs(page)).toHaveCount(1);
+    // 미리 적은 검색어로 바로 찾을 수 있음
+    await expect(search).toHaveValue('ICE');
+    await expect(run).toBeEnabled();
     await expect(node(page, 'readme.txt')).toBeVisible();
     await node(page, 'disk.img').click();
     await expect(node(page, 'readme.txt')).toHaveCount(0);
@@ -439,8 +453,8 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(fileTabs(page)).toHaveCount(2);
 
     // 이미지까지 빼면 첫 화면
-    await tree(page).getByRole('button', { name: t.close }).click();
-    await confirmClose(page);
+    await tree(page).getByRole('button', { name: t.remove }).click();
+    await confirmRemove(page);
     await expect(tree(page)).toHaveCount(0);
     await expect(page.getByText(ko.home.openFile)).toBeVisible();
   });

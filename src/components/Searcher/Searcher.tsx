@@ -11,6 +11,7 @@ import SearchIcon from '@/components/common/Icons/SearchIcon';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
+import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import { usePatternInput, type PatternKind } from '@/hooks/usePatternInput';
 import type { SearchMatch } from '@/utils/byteSearch';
@@ -34,6 +35,7 @@ import { useSearch } from './useSearch';
 const Searcher: React.FC = () => {
   const t = useTranslations('searcher');
   const { config } = useConfig();
+  const { activeData } = useTab();
   const { isAnalysisProcessing } = useProcess();
   const jump = useJumpToOffset();
   const pattern = usePatternInput();
@@ -42,7 +44,8 @@ const Searcher: React.FC = () => {
   const show = useCallback((m: SearchMatch) => jump(m.index, m.length), [jump]);
   const { result, searching, search, select, clear, cancel } = useSearch(show);
 
-  const ready = !!patterns && !isAnalysisProcessing;
+  // 연 파일이 없어도 검색어는 미리 적을 수 있음
+  const ready = !!activeData && !!patterns && !isAnalysisProcessing;
 
   const run = () => {
     if (ready) void search({ query: input, id, patterns });

@@ -8,6 +8,13 @@
     "cancel": "취소",
     "openFiles": "열린 파일"
   },
+  "tabMenu": {
+    "title": "탭 메뉴",
+    "close": "닫기",
+    "closeOthers": "다른 탭 닫기",
+    "closeRight": "오른쪽 탭 닫기",
+    "closeAll": "모두 닫기"
+  },
   "description": "웹 기반 헥스 뷰어 및 이미지 메타데이터(EXIF) 분석 도구입니다.",
   "home": {
     "homepage": "홈페이지",
@@ -563,11 +570,11 @@
       "nameAccessed": "접근 ($FN)"
     },
     "mftId": "MFT·inode 번호",
-    "close": "닫기 (여기서 연 탭도 함께)",
+    "remove": "탐색기에서 제거",
+    "removeAction": "제거",
     "pickFile": "탐색기에서 폴더나 파일을 고르세요",
-    "closeImageAsk": "{name} 이미지를 닫을까요?",
-    "closeImageText": "{count, plural, =0 {탐색기에서 빠집니다.} other {관련된 탭 #개도 함께 닫힙니다.}} 메모와 북마크는 남습니다.",
-    "closeFileAsk": "{name} 파일을 닫을까요?",
+    "removeAsk": "‘{name}’ 항목을 탐색기에서 제거할까요?",
+    "removeText": "{count, plural, =0 {} other {관련된 탭 #개도 함께 닫힙니다. }}원본 파일과 메모·북마크는 그대로 남습니다.",
     "more": "더 보기 ({count}개 남음)",
     "deleted": "삭제됨",
     "filter": "이름으로 찾기 (읽은 폴더 안)",

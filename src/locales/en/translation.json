@@ -8,6 +8,13 @@
     "cancel": "Cancel",
     "openFiles": "Open files"
   },
+  "tabMenu": {
+    "title": "Tab menu",
+    "close": "Close",
+    "closeOthers": "Close Others",
+    "closeRight": "Close to the Right",
+    "closeAll": "Close All"
+  },
   "description": "A web-based hex viewer and image metadata (EXIF) analysis tool.",
   "home": {
     "homepage": "Home",
@@ -563,11 +570,11 @@
       "nameAccessed": "Accessed ($FN)"
     },
     "mftId": "MFT/inode Number",
-    "close": "Close (with tabs opened from it)",
+    "remove": "Remove from Explorer",
+    "removeAction": "Remove",
     "pickFile": "Choose a folder or file in the Explorer",
-    "closeImageAsk": "Close {name}?",
-    "closeImageText": "{count, plural, =0 {It is removed from the Explorer.} one {Its # related tab closes too.} other {Its # related tabs close too.}} Notes and bookmarks are kept.",
-    "closeFileAsk": "Close {name}?",
+    "removeAsk": "Remove {name} from the Explorer?",
+    "removeText": "{count, plural, =0 {} one {Its # related tab closes too. } other {Its # related tabs close too. }}The original file, notes and bookmarks are kept.",
     "more": "Show more ({count} left)",
     "deleted": "deleted",
     "filter": "Find by name (loaded folders)",
