@@ -18,12 +18,15 @@ import PeHeadersCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeHe
 import PeImportsExportsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeImportsExportsCollapse';
 import PeSectionsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeSectionsCollapse';
 import PeSecurityTlsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeSecurityTlsCollapse';
+import TextView from '@/components/TextView/TextView';
+import { useTab } from '@/contexts/TabDataContext/TabDataContext';
+import eventBus from '@/types/eventBus';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import { useResizableHeight } from '@/hooks/useResizableHeight';
 import type { PartId } from '@/utils/fileParts';
 import { Body } from './FileAnalysis.styles';
 
-const PARTS: Record<PartId, React.ReactNode> = {
+const PARTS: Record<Exclude<PartId, 'plain'>, React.ReactNode> = {
   summary: <PeBasicCollapse />,
   headers: <PeHeadersCollapse />,
   sections: <PeSectionsCollapse />,
@@ -54,6 +57,7 @@ const PARTS: Record<PartId, React.ReactNode> = {
 const FileAnalysis: React.FC = () => {
   const t = useTranslations('fileAnalysis');
   const { view, part, together } = useCenterView();
+  const { activeKey, activeData } = useTab();
   const { height, startResize } = useResizableHeight(
     'ice_analysis_height',
     120,
@@ -76,6 +80,7 @@ const FileAnalysis: React.FC = () => {
         key={part}
         ref={body}
         $fill={part === 'map'}
+        $text={part === 'plain'}
         // 헥스와 함께면 내용이 짧을 때 그만큼만 (남는 자리는 헥스가 씀), 지도는 정한 높이를 가득
         style={
           !together
@@ -85,7 +90,19 @@ const FileAnalysis: React.FC = () => {
               : { maxHeight: height }
         }
       >
-        <PlainCollapse>{PARTS[part]}</PlainCollapse>
+        {part === 'plain' ? (
+          activeData && (
+            <TextView
+              key={activeKey}
+              file={activeData.file}
+              detected={activeData.textEncoding}
+              limit={together ? height : undefined}
+              onHex={together ? undefined : () => eventBus.emit('showHex')}
+            />
+          )
+        ) : (
+          <PlainCollapse>{PARTS[part]}</PlainCollapse>
+        )}
       </Body>
       {together && (
         <ResizeHandle

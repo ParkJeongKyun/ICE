@@ -3,6 +3,7 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useRefs } from '@/contexts/RefContext/RefContext';
 import eventBus from '@/types/eventBus';
+import { detectText, SAMPLE_BYTES } from '@/utils/textDecode';
 import HexViewer from '@/components/HexViewer/HexViewer';
 import type { DiskSource, TabKey } from '@/types';
 import type { AnalysisResult } from '@/types/worker/analysis.worker.types';
@@ -19,6 +20,21 @@ const readable = (file: File) =>
 
 /** 이보다 오래 걸린 분석만 완료 알림을 띄움 */
 const SLOW_ANALYSIS_MS = 1000;
+
+/** 글로 보이는 파일의 인코딩 (분석할 형식이 있으면 글이 아님) */
+const textEncodingOf = async (file: File, data: AnalysisResult['data']) => {
+  if (data.peData || data.exifInfo || data.mimeType.startsWith('image/'))
+    return undefined;
+  try {
+    const sample = await file.slice(0, SAMPLE_BYTES).arrayBuffer();
+    return (
+      detectText(new Uint8Array(sample), file.size <= SAMPLE_BYTES) ?? undefined
+    );
+  } catch {
+    // 읽지 못하면 헥스 뷰어가 알림
+    return undefined;
+  }
+};
 
 /** 분석한 결과를 탭에 담을 모양으로 */
 const analyzed = (
@@ -75,6 +91,8 @@ export const useFileProcessor = () => {
         const result = known
           ? undefined
           : await analysisManager.execute('PROCESS_ANALYSIS', { file });
+        const textEncoding =
+          result && (await textEncodingOf(file, result.data));
 
         if (process.env.NODE_ENV === 'development') {
           console.log('[FileProcessor] Analysis result:', result);
@@ -89,7 +107,10 @@ export const useFileProcessor = () => {
               contents: <HexViewer ref={hexViewerRef} />,
             },
             file,
-            ...(known ?? analyzed(file, result!.data, source)),
+            ...(known ?? {
+              ...analyzed(file, result!.data, source),
+              textEncoding,
+            }),
             diskSource: source,
           },
         }));

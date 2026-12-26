@@ -78,9 +78,9 @@ test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스�
   await expect(button(page, f.tags)).toHaveCount(0);
 
   await openFile(page, {
-    name: 'a.txt',
+    name: 'a.bin',
     mimeType: '',
-    buffer: Buffer.from('ICE'),
+    buffer: Buffer.from([1, 2, 3, 4]),
   });
   await expect(page.getByTestId('hex-viewer')).toBeVisible();
   await expect(pane).toHaveCount(0);
@@ -92,7 +92,7 @@ test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스�
   await openFile(page, exe);
   await expect(button(page, f.summary)).toBeVisible({ timeout: 60_000 });
   expect(await top()).toBe(at);
-  for (const name of ['sample.jpg', 'sample.png', 'a.txt']) {
+  for (const name of ['sample.jpg', 'sample.png', 'a.bin']) {
     await page.getByRole('tab', { name }).click();
     await expect(page.getByRole('tab', { name, selected: true })).toBeVisible();
     expect(await top()).toBe(at);

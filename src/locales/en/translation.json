@@ -265,6 +265,7 @@
     "analysisEmpty": "Nothing found",
     "analysisFailed": "Could not be read: damaged or malformed",
     "analysisUnsupported": "Unsupported format",
+    "analysisText": "Viewable as text",
     "analysisLoading": "Skipped while the engine was loading",
     "analysisTooLarge": "Not analyzed: larger than 256 MB",
     "nameTimes": "$FILE_NAME times"
@@ -789,9 +790,19 @@
     "imports": "Imports",
     "signing": "Security",
     "resize": "Resize analysis",
+    "plain": "Text",
     "tags": "Exif Tags",
     "map": "Map",
     "structure": "Exif Structure",
     "text": "Text Chunks"
+  },
+  "textView": {
+    "label": "Text of the file",
+    "encoding": "Text encoding",
+    "detected": "auto",
+    "copy": "Copy",
+    "toHex": "Show in Hex",
+    "line": "Select this line",
+    "failed": "The file could not be read"
   }
 }

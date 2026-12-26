@@ -17,7 +17,7 @@ import {
 } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
-import { SEARCH_INPUT_ID } from '@/constants/ids';
+import { focusSearch } from '@/utils/focusSearch';
 import eventBus from '@/types/eventBus';
 import { useHexViewerCacheContext } from '@/contexts/HexViewerCacheContext/HexViewerCacheContext';
 
@@ -52,7 +52,6 @@ import { useHexViewerRender } from './hooks/useHexViewerRender';
 import { useHexViewerWorker } from './hooks/useHexViewerWorker';
 import { useHexViewerXScroll } from './hooks/useHexViewerXScroll';
 import { useHexViewerYScroll } from './hooks/useHexViewerYScroll';
-import { flushSync } from 'react-dom';
 import { useTranslations } from 'next-intl';
 
 export interface HexViewerRef {
@@ -714,14 +713,8 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
         onKeyDown={(e) => {
           handleKeyDown(e);
           // 헥스는 그림이라 브라우저의 찾기로는 찾을 수 없음 → 검색 칸으로
-          if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f') return;
-          const input = document.getElementById(SEARCH_INPUT_ID);
-          if (!(input instanceof HTMLInputElement)) return;
-          e.preventDefault();
-          // 가려진 칸에는 초점을 줄 수 없으므로 먼저 보이게
-          flushSync(() => eventBus.emit('showSearch'));
-          input.focus();
-          input.select();
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')
+            if (focusSearch()) e.preventDefault();
         }}
       >
         <CanvasArea style={{ minWidth: `${MIN_HEX_WIDTH}px` }}>

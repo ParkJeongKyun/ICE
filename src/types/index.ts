@@ -1,3 +1,4 @@
+import type { TextEncoding } from '@/utils/textDecode';
 import type { DiskEntry, DiskPartition } from './worker/analysis.worker.types';
 // EXIF 메타데이터 열 타입
 export interface ExifRow {
@@ -230,6 +231,8 @@ export interface TabData {
     peData?: PeInfo;
     engines?: AnalysisEngines;
     analysis?: AnalysisStatus;
+    /** 글로 보이는 파일이면 그 인코딩 */
+    textEncoding?: TextEncoding;
     diskSource?: DiskSource;
   };
 }

@@ -4,7 +4,13 @@ import type { DiskSource, TabData } from '@/types';
 type Tab = TabData[string];
 type Analysis = Pick<
   Tab,
-  'fileInfo' | 'exifInfo' | 'textChunkData' | 'peData' | 'engines' | 'analysis'
+  | 'fileInfo'
+  | 'exifInfo'
+  | 'textChunkData'
+  | 'peData'
+  | 'engines'
+  | 'analysis'
+  | 'textEncoding'
 >;
 
 /** 닫은 탭이 남긴 것: 분석 결과와 보던 자리 */
@@ -48,6 +54,7 @@ export class ClosedTabs {
             peData: tab.peData,
             engines: tab.engines,
             analysis,
+            textEncoding: tab.textEncoding,
           },
         }),
     };

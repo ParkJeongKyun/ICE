@@ -265,6 +265,7 @@
     "analysisEmpty": "찾은 정보 없음",
     "analysisFailed": "손상되었거나 형식에 맞지 않아 읽지 못함",
     "analysisUnsupported": "지원하지 않는 형식",
+    "analysisText": "텍스트로 볼 수 있음",
     "analysisLoading": "분석 엔진을 불러오는 중이라 건너뜀",
     "analysisTooLarge": "256MB보다 커서 분석하지 않음",
     "nameTimes": "이름 속성($FILE_NAME)의 시각"
@@ -789,9 +790,19 @@
     "imports": "임포트·익스포트",
     "signing": "보안·서명",
     "resize": "분석 높이 조절",
+    "plain": "텍스트",
     "tags": "Exif 태그",
     "map": "지도",
     "structure": "Exif 구조",
     "text": "텍스트 청크"
+  },
+  "textView": {
+    "label": "파일의 글",
+    "encoding": "글자 인코딩",
+    "detected": "자동",
+    "copy": "복사",
+    "toHex": "헥스에서 보기",
+    "line": "이 줄 고르기",
+    "failed": "파일을 읽지 못했습니다"
   }
 }

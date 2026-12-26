@@ -59,7 +59,9 @@ const FileInfoCollapse: React.FC = () => {
   const analysisKey = {
     done: found ? 'analysisDone' : 'analysisEmpty',
     failed: 'analysisFailed',
-    unsupported: 'analysisUnsupported',
+    unsupported: activeData?.textEncoding
+      ? 'analysisText'
+      : 'analysisUnsupported',
     tooLarge: 'analysisTooLarge',
     loading: 'analysisLoading',
   }[activeData?.analysis ?? 'done'];

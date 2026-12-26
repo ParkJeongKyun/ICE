@@ -281,8 +281,8 @@ test('휴대폰: 이미지에서 연 파일은 그 파일만, 목록을 펼쳐 �
   await expect(hex).toBeVisible();
   await expect(list).toBeHidden();
   expect((await hex.boundingBox())!.height).toBeGreaterThan(130);
-  // 고를 것이 없는 휴대폰에서는 헥스 줄도 자리를 차지하지 않음
-  await expect(button(page, v.hex)).toHaveCount(0);
+  // 글 파일은 헥스와 텍스트를 고름
+  await expect(button(page, ko.fileAnalysis.plain)).toBeVisible();
   await page
     .getByRole('button', { name: ko.centerView.diskOpen, exact: true })
     .click();

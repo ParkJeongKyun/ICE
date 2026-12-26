@@ -37,7 +37,7 @@ interface CenterViewValue {
   disk: { imageKey: string; panel: PanelView | 'files' } | null;
   /** 위 칸에 펼쳐 보이는 것 (files: 고른 폴더의 목록, search: 이미지 전체를 보는 창) */
   upper: 'files' | 'search' | null;
-  /** 지금 파일에서 볼 수 있는 분석의 부분들 (좁은 화면이면 아래 정보 칸에 보여 비어 있음) */
+  /** 지금 파일에서 볼 수 있는 것들: 글과 분석의 부분들 (좁은 화면이면 분석은 아래 정보 칸에) */
   parts: PartId[];
   /** 아래 칸(파일)에서 보는 것 */
   part: PartId | 'hex';
@@ -122,19 +122,34 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
     [panelKey, panel]
   );
 
-  const type = activeData?.peData ? 'pe' : 'image';
-  const parts = useMemo(
+  const isText = !!activeData?.textEncoding;
+  const type = activeData?.peData
+    ? 'pe'
+    : isText
+      ? 'text'
+      : activeData?.exifInfo || activeData?.textChunkData
+        ? 'image'
+        : 'other';
+  // 글로 보기는 어떤 파일이든, 좁은 화면에서도 여기에서 (분석은 아래 정보 칸에)
+  const analysis = useMemo(
     () => (narrow ? [] : partsOf(activeData)),
     [narrow, activeData]
   );
-  const wanted = seen[type] ?? (related ? 'hex' : parts[0]);
+  const parts = useMemo<PartId[]>(
+    () => (activeData ? ['plain', ...analysis] : []),
+    [activeData, analysis]
+  );
+  // 직접 연 파일은 글이면 글, 아니면 분석부터. 이미지에서 연 파일과 좁은 화면은 헥스부터
+  const wanted =
+    seen[type] ??
+    (related || narrow ? 'hex' : isText ? 'plain' : (analysis[0] ?? 'hex'));
   const part =
-    wanted === 'hex' || jumped === activeKey || !parts.length
+    wanted === 'hex' || jumped === activeKey
       ? 'hex'
-      : wanted && parts.includes(wanted)
+      : parts.includes(wanted)
         ? wanted
-        : parts[0];
-  const together = both[kind] ?? kind === 'file';
+        : (analysis[0] ?? 'hex');
+  const together = both[kind] ?? (kind === 'file' && !narrow);
 
   // 폴더를 고르거나 찾기를 열었는데 헥스나 분석을 보고 있었으면 목록이 보이게
   const opened = useRef({ selected, searching, activeKey });
