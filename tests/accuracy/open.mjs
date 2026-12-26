@@ -1,5 +1,5 @@
 /** 디스크 엔진을 화면 없이 띄우고, 파일 경로로 이미지를 엶 */
-import { fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { fstatSync, openSync, readSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename } from 'node:path';
 import { load } from './load.mjs';
@@ -10,11 +10,11 @@ export const code = await load([
     (m) => `@/workers/disk/${m}`
   ),
 ]);
-const wasm = new URL(`../../public${code.WASM_MANIFEST.disk}`, import.meta.url)
-  .pathname;
+const inPublic = (path) =>
+  new URL(`../../public${path}`, import.meta.url).pathname;
 const engine = await code.Engine.load(
-  createRequire(import.meta.url)(wasm.replace(/wasm$/, 'js')),
-  { wasmBinary: readFileSync(wasm) }
+  createRequire(import.meta.url)(inPublic(code.DISK_RUNTIME_PATH)),
+  { locateFile: () => inPublic(code.WASM_MANIFEST.disk) }
 );
 
 let id = 0;

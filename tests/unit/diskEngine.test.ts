@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { vi, beforeAll, describe, expect, it } from 'vitest';
-import { WASM_MANIFEST } from '@/constants/wasm';
+import { DISK_RUNTIME_PATH, WASM_MANIFEST } from '@/constants/wasm';
 import { mismatched } from '@/workers/disk/content';
 import { Engine, type DiskSource } from '@/workers/disk/engine';
 import { EWF_MISSING } from '@/workers/disk/ewf';
@@ -78,8 +78,8 @@ let disks: DiskSessions;
 beforeAll(async () => {
   const wasm = join(root, 'public', WASM_MANIFEST.disk);
   engine = await Engine.load(
-    createRequire(import.meta.url)(wasm.replace(/wasm$/, 'js')),
-    { wasmBinary: readFileSync(wasm) }
+    createRequire(import.meta.url)(join(root, 'public', DISK_RUNTIME_PATH)),
+    { locateFile: () => wasm }
   );
   disks = new DiskSessions(engine);
 });

@@ -35,7 +35,6 @@ export interface EngineModule {
 
 export type EngineFactory = (options: {
   readImage(image: number, offset: number, target: Uint8Array): number;
-  wasmBinary?: ArrayBuffer | Uint8Array;
   locateFile?(name: string): string;
   instantiateWasm?: unknown;
 }) => Promise<EngineModule>;

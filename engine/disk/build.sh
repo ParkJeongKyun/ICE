@@ -4,7 +4,7 @@
 # 준비물: curl, python3, git (emscripten은 처음 한 번 .build에 받음)
 set -euo pipefail
 cd "$(dirname "$0")"
-here=$PWD cache=${ICE_ENGINE_BUILD:-$PWD/.build} out=$PWD/../../public/wasm
+here=$PWD cache=${ICE_ENGINE_BUILD:-$PWD/.build} out=$PWD/../../public
 name=${1:?출력 이름이 필요함}
 
 EMSDK=7.0.5
@@ -96,6 +96,7 @@ em++ -std=c++17 "${common[@]}" -I"$tsk" -I"$tsk/tsk" -I"$ewf/include" -I"$ewf/co
     printf '\n\n==================== %s ====================\n\n' "${f#"$build"/}"
     cat "$f"
   done
-} >"$out/../licenses/disk-engine.txt"
-cp "$build/$name.js" "$build/$name.wasm" "$out/"
-ls -l "$out/$name".*
+} >"$out/licenses/disk-engine.txt"
+cp "$build/$name.js" "$out/js/"
+cp "$build/$name.wasm" "$out/wasm/"
+ls -l "$out/js/$name.js" "$out/wasm/$name.wasm"

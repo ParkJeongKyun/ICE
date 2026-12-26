@@ -26,6 +26,7 @@ import {
 import { parseExifDataInWorker } from '@/workers/utils/exifParser';
 import {
   DISK_WORKER_NAME,
+  DISK_RUNTIME_PATH,
   GO_RUNTIME_PATH,
   WASM_MANIFEST,
 } from '@/constants/wasm';
@@ -414,9 +415,9 @@ class AnalysisWorker {
   /** 디스크 엔진 (The Sleuth Kit + libewf, engine/disk) */
   private async loadDiskEngine(path: string): Promise<Engine> {
     try {
-      self.importScripts(path.replace(/wasm$/, 'js'));
+      self.importScripts(DISK_RUNTIME_PATH);
     } catch (error) {
-      // 배포로 파일이 바뀐 것과 연결이 끊긴 것을 구별하게, 같은 자리의 wasm을 받아 봄
+      // 배포로 파일이 바뀐 것과 연결이 끊긴 것을 구별하게, wasm을 받아 봄
       await fetchWasmWithCache(path);
       throw error;
     }

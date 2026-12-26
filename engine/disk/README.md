@@ -25,8 +25,8 @@
 cd engine/disk && ./build.sh ice_tsk_<날짜>   # 처음에는 emscripten까지 받아 몇 분
 ```
 
-- 소스는 버전과 SHA-256을 고정해 받습니다. `public/wasm`에 `.js`와 `.wasm`이, `public/licenses`에 라이선스 파일이 생깁니다.
-- 배포한 엔진을 고치면 이름의 날짜를 바꾸고 `src/constants/wasm.ts`도 바꿉니다. (브라우저가 옛 파일을 쓰지 않게)
+- 소스는 버전과 SHA-256을 고정해 받습니다. `public/js`에 `.js`가, `public/wasm`에 `.wasm`이, `public/licenses`에 라이선스 파일이 생깁니다.
+- 배포한 엔진을 고치면 이름의 날짜를 바꾸고 `src/constants/wasm.ts`의 두 경로도 바꿉니다. (브라우저가 옛 파일을 쓰지 않게)
 - 스레드를 쓰지 않습니다. GitHub Pages에서는 SharedArrayBuffer를 쓸 수 없습니다.
 
 ## 라이브러리를 올릴 때

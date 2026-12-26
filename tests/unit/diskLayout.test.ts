@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { vi, beforeAll, expect, it } from 'vitest';
-import { WASM_MANIFEST } from '@/constants/wasm';
+import { DISK_RUNTIME_PATH, WASM_MANIFEST } from '@/constants/wasm';
 import { Engine } from '@/workers/disk/engine';
 import { crc32 } from '@/workers/disk/layout';
 import { DiskSessions } from '@/workers/disk/sessions';
@@ -18,8 +18,8 @@ beforeAll(async () => {
   const wasm = join(root, 'public', WASM_MANIFEST.disk);
   disks = new DiskSessions(
     await Engine.load(
-      createRequire(import.meta.url)(wasm.replace(/wasm$/, 'js')),
-      { wasmBinary: readFileSync(wasm) }
+      createRequire(import.meta.url)(join(root, 'public', DISK_RUNTIME_PATH)),
+      { locateFile: () => wasm }
     )
   );
 });
