@@ -109,11 +109,13 @@ export const useHexViewerRender = ({
       headerHeight / 2
     );
 
-    // HEX 헤더 (00 01 02 ... 0F)
+    // 줄 안의 위치: 오프셋에 더하면 그 바이트의 위치가 되도록 같은 진법으로
+    // (2진수는 칸에 들어가지 않아 16진수로)
+    const radix = numberBase === 'binary' ? 16 : getRadix(numberBase);
     for (let i = 0; i < bytesPerRow; i++) {
       const x = HEX_START_X + i * hexByteWidth + hexByteWidth / 2;
       ctx.fillText(
-        i.toString(16).padStart(2, '0').toUpperCase(),
+        i.toString(radix).padStart(2, '0').toUpperCase(),
         x,
         headerHeight / 2
       );
@@ -128,6 +130,7 @@ export const useHexViewerRender = ({
     headerCanvasRef,
     colorsRef,
     suffix,
+    numberBase,
     offsetWidth,
     bytesPerRow,
     hexByteWidth,

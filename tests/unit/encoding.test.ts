@@ -29,6 +29,35 @@ describe('byteToChar', () => {
     expect(byteToChar(0x80, 'mac')).toBe('Ä'); // Mac Roman
   });
 
+  it('표 전체가 표준과 같음 (Python 코덱에서 뽑은 값)', () => {
+    // Python: bytes([b]).decode('cp1252' | 'cp437' | 'mac_roman' | 'cp037'), 글자가 아닌 것은 점
+    for (const [encoding, from, table] of [
+      [
+        'ansi',
+        0x80,
+        '€.‚ƒ„…†‡ˆ‰Š‹Œ.Ž..‘’“”•–—˜™š›œ.žŸ\u00a0¡¢£¤¥¦§¨©ª«¬\u00ad®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ',
+      ],
+      [
+        'oem',
+        0x80,
+        'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0',
+      ],
+      [
+        'mac',
+        0x80,
+        'ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø¿¡¬√ƒ≈∆«»…\u00a0ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ\uf8ffÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ',
+      ],
+      [
+        'ebcdic',
+        0x40,
+        ' .âäàáãåçñ¢.<(+|&éêëèíîïìß!$*);¬-/ÂÄÀÁÃÅÇÑ¦,%_>?øÉÊËÈÍÎÏÌ`:#@\'="Øabcdefghi«»ðýþ±°jklmnopqrªºæ¸Æ¤µ~stuvwxyz¡¿ÐÝÞ®^£¥·©§¶¼½¾[]¯¨´×{ABCDEFGHI.ôöòóõ}JKLMNOPQR¹ûüùúÿ\\÷STUVWXYZ²ÔÖÒÓÕ0123456789³ÛÜÙÚ.',
+      ],
+    ] as const) {
+      const bytes = Array.from({ length: 256 - from }, (_, i) => from + i);
+      expect(bytes.map((b) => byteToChar(b, encoding)).join('')).toBe(table);
+    }
+  });
+
   it('EBCDIC은 ASCII와 다른 위치에 글자가 있음', () => {
     expect(byteToChar(0xc1, 'ebcdic')).toBe('A');
     expect(byteToChar(0xf0, 'ebcdic')).toBe('0');

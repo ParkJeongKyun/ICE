@@ -6,7 +6,13 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { getOffsetPrefix } from '@/utils/formatters';
-import { cleanDigits, nextBase, parseOffsetInput } from '@/utils/offsetUtils';
+import {
+  cleanDigits,
+  inBase,
+  nextBase,
+  parseOffsetInput,
+  type OffsetText,
+} from '@/utils/offsetUtils';
 import { NavigatorContainer, NavigatorInput } from './OffsetNavigator.styles';
 import SearchIcon from '@/components/common/Icons/SearchIcon';
 import IconButton from '@/components/common/Btn/IconButton';
@@ -16,11 +22,17 @@ const OffsetNavigator: React.FC = () => {
   const { config, updateConfig } = useConfig();
   const jump = useJumpToOffset();
   const { isEmpty } = useTab();
-  const [inputValue, setInputValue] = useState('');
+  // 진법은 설정이나 선택 편집 창에서도 바뀌므로, 적은 값을 지금 진법으로 옮겨 보임
+  const [typed, setTyped] = useState<OffsetText>({
+    text: '',
+    base: 'hexadecimal',
+  });
+  const inputValue = inBase(typed, config.ui.numberBase);
 
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      setInputValue(cleanDigits(e.target.value, config.ui.numberBase));
+      const base = config.ui.numberBase;
+      setTyped({ text: cleanDigits(e.target.value, base), base });
     },
     [config.ui.numberBase]
   );
@@ -31,10 +43,7 @@ const OffsetNavigator: React.FC = () => {
 
   const handleRadixChange = useCallback(() => {
     updateConfig({ ui: { numberBase: nextBase(config.ui.numberBase) } });
-    setInputValue('');
   }, [config.ui.numberBase, updateConfig]);
-
-  if (isEmpty) return null;
 
   const radixLabel = getOffsetPrefix(config.ui.numberBase);
   const placeholder =
@@ -55,6 +64,7 @@ const OffsetNavigator: React.FC = () => {
         {radixLabel}
       </IconButton>
       <NavigatorInput
+        disabled={isEmpty}
         value={inputValue}
         onChange={handleInputChange}
         onKeyDown={(e) => e.key === 'Enter' && navigate()}
@@ -62,7 +72,7 @@ const OffsetNavigator: React.FC = () => {
       />
       <IconButton
         label={t('offsetNavigator.navigateTooltip')}
-        disabled={!inputValue}
+        disabled={isEmpty || !inputValue}
         onClick={navigate}
       >
         <SearchIcon width={16} height={16} />

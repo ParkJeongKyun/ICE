@@ -31,3 +31,17 @@ export const cleanDigits = (text: string, base: NumberBase) => {
 /** 입력한 오프셋 (숫자가 없으면 NaN) */
 export const parseOffsetInput = (input: string, base: NumberBase) =>
   parseInt(cleanDigits(input, base), getRadix(base));
+
+const LITERAL = { hexadecimal: '0x', decimal: '', octal: '0o', binary: '0b' };
+/** 칸에 적은 숫자와 그 진법 (진법을 바꾸면 글자가 아니라 값이 남아야 하므로 함께 둠) */
+export interface OffsetText {
+  text: string;
+  base: NumberBase;
+}
+/** 적은 값을 이 진법으로 (같은 진법이면 적은 글자 그대로) */
+export const inBase = ({ text, base }: OffsetText, to: NumberBase) =>
+  !text || base === to
+    ? text
+    : BigInt(LITERAL[base] + text)
+        .toString(getRadix(to))
+        .toUpperCase();

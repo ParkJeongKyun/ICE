@@ -1,10 +1,16 @@
 'use client';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSelection, useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
-import { getRadix, getOffsetPrefix } from '@/utils/formatters';
-import { cleanDigits, nextBase } from '@/utils/offsetUtils';
+import { getOffsetPrefix } from '@/utils/formatters';
+import {
+  cleanDigits,
+  inBase,
+  nextBase,
+  parseOffsetInput,
+  type OffsetText,
+} from '@/utils/offsetUtils';
 import { useEscape } from '@/hooks/useEscape';
 import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
@@ -28,6 +34,11 @@ import {
   SelectionRadixButton,
 } from './SelectionEditorModal.styles';
 
+const decimal = (value: number): OffsetText => ({
+  text: String(value),
+  base: 'decimal',
+});
+
 interface SelectionEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -44,27 +55,26 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
   const jump = useJumpToOffset();
 
   const fileSize = activeData?.file?.size || 0;
-  const radix = getRadix(config.ui.numberBase);
   const radixLabel = getOffsetPrefix(config.ui.numberBase);
 
   const [mode, setMode] = useState<'range' | 'length'>('length');
-  const [start, setStart] = useState('0');
-  const [end, setEnd] = useState('0');
-  const [length, setLength] = useState('1');
+  const [fields, setFields] = useState<
+    Record<'start' | 'end' | 'length', OffsetText>
+  >({ start: decimal(0), end: decimal(0), length: decimal(1) });
 
   const { numberBase } = config.ui;
-  const clean = (text: string) => cleanDigits(text, numberBase);
+  // 진법을 바꿔도 적은 값은 그대로 (글자만 새 진법으로)
+  const input = (key: keyof typeof fields) => ({
+    type: 'text',
+    value: inBase(fields[key], numberBase),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const text = cleanDigits(e.target.value, numberBase);
+      setFields((prev) => ({ ...prev, [key]: { text, base: numberBase } }));
+    },
+  });
+  const valueOf = ({ text, base }: OffsetText) => parseOffsetInput(text, base);
   const toggleRadix = () =>
     updateConfig({ ui: { numberBase: nextBase(numberBase) } });
-
-  const toRadixString = useCallback(
-    (value: number) => value.toString(radix).toUpperCase(),
-    [radix]
-  );
-  const parseByRadix = useCallback(
-    (value: string) => parseInt(value, radix),
-    [radix]
-  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,31 +84,27 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
     const minSelection = Math.min(currentStart, currentEnd);
     const maxSelection = Math.max(currentStart, currentEnd);
 
-    setStart(toRadixString(minSelection));
-    setEnd(toRadixString(maxSelection));
-    setLength(toRadixString(Math.max(1, maxSelection - minSelection + 1)));
-  }, [
-    isOpen,
-    activeSelectionState.start,
-    activeSelectionState.end,
-    radix,
-    toRadixString,
-  ]);
+    setFields({
+      start: decimal(minSelection),
+      end: decimal(maxSelection),
+      length: decimal(Math.max(1, maxSelection - minSelection + 1)),
+    });
+  }, [isOpen, activeSelectionState.start, activeSelectionState.end]);
 
   useEscape(isOpen, onClose);
 
   if (!isOpen) return null;
 
   const handleApply = () => {
-    const parsedStart = parseByRadix(start);
+    const parsedStart = valueOf(fields.start);
     if (Number.isNaN(parsedStart) || parsedStart < 0) return;
 
     let parsedEnd = parsedStart;
     if (mode === 'range') {
-      parsedEnd = parseByRadix(end);
+      parsedEnd = valueOf(fields.end);
       if (Number.isNaN(parsedEnd) || parsedEnd < 0) return;
     } else {
-      const parsedLength = parseByRadix(length);
+      const parsedLength = valueOf(fields.length);
       if (Number.isNaN(parsedLength) || parsedLength < 1) return;
       parsedEnd = parsedStart + parsedLength - 1;
     }
@@ -110,17 +116,11 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
       [resultStart, resultEnd] = [resultEnd, resultStart];
     }
 
-    let clampedStart = resultStart;
-    let clampedEnd = resultEnd;
-
-    if (fileSize > 0) {
-      clampedStart = Math.max(0, Math.min(clampedStart, fileSize - 1));
-      clampedEnd = Math.max(0, Math.min(clampedEnd, fileSize - 1));
-    }
-
+    // 끝은 파일 끝까지만, 시작이 파일 밖이면 jump가 알림 (다른 자리를 고르지 않고 고쳐 적게 창을 남김)
     // (목록만 보고 있었으면 헥스 뷰어도 보이게)
-    jump(clampedStart, clampedEnd - clampedStart + 1);
-    onClose();
+    resultEnd = Math.min(resultEnd, fileSize - 1);
+    jump(resultStart, resultEnd - resultStart + 1);
+    if (resultStart < fileSize) onClose();
   };
   return (
     <SelectionModalOverlay onClick={onClose}>
@@ -176,11 +176,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                 <SelectionRadixButton onClick={toggleRadix}>
                   {radixLabel}
                 </SelectionRadixButton>
-                <SelectionModalInput
-                  type="text"
-                  value={start}
-                  onChange={(e) => setStart(clean(e.target.value))}
-                />
+                <SelectionModalInput {...input('start')} />
               </SelectionRowInput>
             </SelectionRow>
 
@@ -193,11 +189,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                   <SelectionRadixButton onClick={toggleRadix}>
                     {radixLabel}
                   </SelectionRadixButton>
-                  <SelectionModalInput
-                    type="text"
-                    value={end}
-                    onChange={(e) => setEnd(clean(e.target.value))}
-                  />
+                  <SelectionModalInput {...input('end')} />
                 </SelectionRowInput>
               </SelectionRow>
             ) : (
@@ -209,11 +201,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                   <SelectionRadixButton onClick={toggleRadix}>
                     {radixLabel}
                   </SelectionRadixButton>
-                  <SelectionModalInput
-                    type="text"
-                    value={length}
-                    onChange={(e) => setLength(clean(e.target.value))}
-                  />
+                  <SelectionModalInput {...input('length')} />
                 </SelectionRowInput>
               </SelectionRow>
             )}

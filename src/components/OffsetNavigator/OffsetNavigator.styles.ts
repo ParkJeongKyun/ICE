@@ -25,8 +25,11 @@ export const NavigatorInput = styled.input`
   box-sizing: border-box;
   font-size: 0.75rem;
   // min-height: 25px;
+  &:disabled {
+    opacity: 0.5;
+  }
   &:focus,
-  &:hover {
+  &:hover:enabled {
     outline: none;
     background-color: var(--main-hover-color-primary);
   }
