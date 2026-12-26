@@ -80,6 +80,8 @@ Claude Code를 다시 시작한 뒤 "www.ice-forensic.com 열고 사진.jpg 올�
 
 사이트 개발에 도움을 준 사이트 및 라이브러리입니다. 감사합니다!
 
+라이선스 전문: [화면](/licenses/web.txt), [파일 형식·사진·PE 엔진](/licenses/go-engines.txt), 디스크 이미지 엔진과 야라는 아래 목록에 있습니다.
+
 - [SVG REPO - 무료 아이콘](https://www.svgrepo.com/)
 - [Pixabay - 무료 사진](https://pixabay.com/)
 - [React Bits - 인터렉티브 웹 UI](https://github.com/DavidHDev/react-bits)
@@ -94,6 +96,7 @@ Claude Code를 다시 시작한 뒤 "www.ice-forensic.com 열고 사진.jpg 올�
 - [h2non/filetype - 파일 타입 감지 라이브러리 (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
+- [saferwall/pe - 실행 파일(PE) 분석 라이브러리 (Go)](https://github.com/saferwall/pe)
 - [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/) - 디스크 이미지 엔진 ([라이선스](/licenses/disk-engine.txt))
 - [YARA-X - 야라 규칙 엔진](https://github.com/VirusTotal/yara-x) ([라이선스](/licenses/yara-x.txt))
 - [Leaflet - JavaScript 지도 라이브러리](https://leafletjs.com/)

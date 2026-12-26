@@ -102,4 +102,4 @@ WebMCP를 지원하는 브라우저에서만 동작하고, 화면 이동(`ice_sh
 
 ## License
 
-[MIT](LICENSE). `public/js/wasm_exec.js` is from the Go project (BSD-3-Clause, its own notice kept in the file). The YARA engine is [YARA-X](https://github.com/VirusTotal/yara-x) by VirusTotal ([BSD-3-Clause](public/licenses/yara-x.txt)). The disk engine uses The Sleuth Kit, libewf, wimlib and zlib ([licenses](public/licenses/disk-engine.txt)).
+[MIT](LICENSE). `public/js/wasm_exec.js` is from the Go project (BSD-3-Clause, its own notice kept in the file). The file type, photo and PE engines are Go programs built with [these modules](public/licenses/go-engines.txt), and the web page includes [these npm packages](public/licenses/web.txt) (`npm run licenses` updates the list). The YARA engine is [YARA-X](https://github.com/VirusTotal/yara-x) by VirusTotal ([BSD-3-Clause](public/licenses/yara-x.txt)). The disk engine uses The Sleuth Kit, libewf, wimlib and zlib ([licenses](public/licenses/disk-engine.txt)).

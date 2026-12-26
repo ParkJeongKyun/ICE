@@ -80,6 +80,8 @@ You can check the release notes at the "Release Notes" link above. (Notes up to 
 
 Sites and libraries that helped with site development. Thank you!
 
+Full license texts: [web page](/licenses/web.txt) and [file type, photo and PE engines](/licenses/go-engines.txt). Those of the disk image engine and YARA are linked in the list below.
+
 - [SVG REPO - Free Icons](https://www.svgrepo.com/)
 - [Pixabay - Free Photos](https://pixabay.com/)
 - [React Bits - Interactive Web UI](https://github.com/DavidHDev/react-bits)
@@ -94,6 +96,7 @@ Sites and libraries that helped with site development. Thank you!
 - [h2non/filetype - File Type Detection Library (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
+- [saferwall/pe - Executable (PE) Analysis Library (Go)](https://github.com/saferwall/pe)
 - [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/) - Disk image engine ([licenses](/licenses/disk-engine.txt))
 - [YARA-X - YARA rule engine](https://github.com/VirusTotal/yara-x) ([license](/licenses/yara-x.txt))
 - [Leaflet - JavaScript Map Library](https://leafletjs.com/)
