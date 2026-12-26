@@ -8,7 +8,7 @@ export const PlainIconButton = styled.button.attrs({ type: 'button' })`
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: 2px;
+  padding: calc(2px + var(--touch-row) / 2);
   border: none;
   border-radius: 2px;
   background: none;

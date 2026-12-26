@@ -139,7 +139,9 @@
       "info": "Info",
       "tools": "Tools"
     },
-    "resizePanel": "Resize the info/tools panel"
+    "resizePanel": "Resize the info/tools panel",
+    "fold": "Collapse the info/tools panel",
+    "unfold": "Expand the info/tools panel"
   },
   "selectionEditor": {
     "title": "Selection",
@@ -261,7 +263,7 @@
     "analysisDone": "Done",
     "analysisEmpty": "Nothing found",
     "analysisFailed": "Could not be parsed (may be damaged)",
-    "analysisUnsupported": "Not an analyzed type (images, EXE/DLL)",
+    "analysisUnsupported": "None (content is not a picture, EXE or DLL)",
     "analysisLoading": "Skipped while the engine was loading",
     "analysisTooLarge": "Not analyzed: larger than 256 MB",
     "nameTimes": "$FILE_NAME times"
@@ -392,23 +394,23 @@
   "diskExplorer": {
     "overwritten": "overwritten",
     "truncated": "incomplete",
-    "truncatedHint": "The image is cut off, so part of the content is missing. The missing part was filled with zeros, so hashes and results differ from the original file",
-    "overwrittenHint": "Overwritten: another file now uses this space, so the content shown may not be the original",
+    "truncatedHint": "Incomplete: the image is cut off, so part of this file is missing. The missing part was filled with zeros, so hashes and results differ from the original file.",
+    "overwrittenHint": "Overwritten: another file now uses all or part of the space this file was in. The content shown may not be the original.",
     "assumed": "position assumed",
-    "assumedHint": "Its position data was lost, so it was read as one contiguous run from the assumed position. If it was fragmented or stored elsewhere, the content may be wrong",
+    "assumedHint": "Position assumed: part of the record of where this file was stored is gone, so its position was estimated from what remains. The content shown may differ from the original file.",
     "doubt": "content uncertain",
     "doubtHints": {
-      "shared": "Another deleted file also used the same space, so the content shown may belong to that file",
-      "unknown": "The record of used space could not be read, so ICE cannot tell whether another file now uses this space",
-      "cloud": "Only part of this file was downloaded from online storage such as OneDrive. The parts that were not downloaded are shown as zeros",
-      "unproven": "This file is from before a format. Its content could not be confirmed to match the name and may belong to another file. Open it to check"
+      "shared": "Content uncertain: the space of this file overlaps that of another deleted file. The content shown may belong to that file.",
+      "unknown": "Content uncertain: the record of which space is in use could not be read, so ICE cannot tell whether another file has reused this space.",
+      "cloud": "Content uncertain: only part of this file was downloaded from online storage such as OneDrive. The parts that were not downloaded are shown as zeros.",
+      "unproven": "Content uncertain: this file is from before a format, and its content could not be confirmed to match the name. It may belong to another file, so open it to check."
     },
     "elsewhere": "no content",
     "elsewhereHints": {
-      "cloud": "The content is not in this image. The file was kept only online (such as OneDrive) and not downloaded",
-      "dedup": "The content is not stored here. Windows Server data deduplication keeps it elsewhere",
-      "wim": "The content is not stored here. It is inside an installation image (WIM) file",
-      "place": "The name remains, but where the content was is unknown. Its record was erased or damaged, or another file has reused it"
+      "cloud": "The content is not in this image. The file was kept only online (such as OneDrive) and not downloaded.",
+      "dedup": "The content is not stored here. Windows Server data deduplication keeps it elsewhere.",
+      "wim": "The content is not stored here. It is inside an installation image (WIM) file.",
+      "place": "The name remains, but where the content was is unknown. Its record was erased or damaged, or another file has reused it."
     },
     "alsoFs": "Traces of another filesystem ({name}) are in the same place. If the volume was reformatted, the files shown may be the old ones",
     "partitionNotes": {

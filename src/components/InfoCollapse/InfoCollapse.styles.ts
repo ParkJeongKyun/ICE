@@ -108,6 +108,15 @@ export const VerifyResult = styled.span<{ $bad?: boolean }>`
     $bad ? 'var(--ice-main-color-warning)' : 'var(--ice-main-color)'};
 `;
 
+/** 이유가 여럿이면 한 줄에 하나씩 */
+export const Reason = styled(VerifyResult)`
+  display: block;
+
+  & + & {
+    margin-top: 6px;
+  }
+`;
+
 export const NoDataMessage = styled.div`
   color: var(--main-color);
   opacity: 0.6;

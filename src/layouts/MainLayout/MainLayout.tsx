@@ -19,6 +19,7 @@ import {
   IceHeaderLeftSider,
   IceMobileTabBar,
   IceMobileTabButton,
+  IceMobileFoldButton,
   IceMobilePanelGrip,
 } from './MainLayout.styles';
 import MenuBtnZone from '@/components/MenuBtnZone/MenuBtnZone';
@@ -103,6 +104,12 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
   const { config, updateConfig } = useConfig();
   const { isProcessing } = useProcess();
   const [mobileTab, setMobileTab] = useState<'info' | 'tools'>('info');
+  // 휴대폰: 아래 패널을 접어 목록이나 헥스를 화면 가득
+  const [mobileFolded, setMobileFolded] = useState(false);
+  const openMobileTab = (tab: 'info' | 'tools') => {
+    setMobileTab(tab);
+    setMobileFolded(false);
+  };
   // 휴대폰: 아래 패널 높이 (가운데 영역에서의 비율, 손잡이로 바꿈)
   const layoutRef = useRef<HTMLElement>(null);
   const mobilePanel = useMobilePanelShare();
@@ -143,6 +150,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
   useEffect(() => {
     const show = () => {
       setMobileTab('tools');
+      setMobileFolded(false);
       if (rightSidePosition < MIN_SIDER_WIDTH)
         setRightSide(siderWidth(window.innerWidth));
     };
@@ -179,7 +187,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
             style={{ width: `${leftSidePosition}px` }}
             $isCollapsed={leftSidePosition < MIN_SIDER_WIDTH}
             $isEmpty={idle}
-            $mobileActive={mobileTab === 'info'}
+            $mobileActive={!mobileFolded && mobileTab === 'info'}
           >
             <InfoPanel idle={idle} />
           </IceLeftSider>
@@ -203,13 +211,13 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
             style={{ width: `${rightSidePosition}px` }}
             $isCollapsed={rightSidePosition < MIN_SIDER_WIDTH}
             $isEmpty={idle}
-            $mobileActive={idle || mobileTab === 'tools'}
+            $mobileActive={idle || (!mobileFolded && mobileTab === 'tools')}
           >
             <ToolsPanel notesOnly={idle} />
           </ToolsSider>
         </>
 
-        {!idle && (
+        {!idle && !mobileFolded && (
           <IceMobilePanelGrip
             role="separator"
             aria-orientation="horizontal"
@@ -224,19 +232,45 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
         )}
 
         {!idle && (
-          <IceMobileTabBar>
+          <IceMobileTabBar $folded={mobileFolded}>
             <IceMobileTabButton
-              $active={mobileTab === 'info'}
-              onClick={() => setMobileTab('info')}
+              $active={!mobileFolded && mobileTab === 'info'}
+              onClick={() => openMobileTab('info')}
             >
               {t('mobile.tabs.info')}
             </IceMobileTabButton>
             <IceMobileTabButton
-              $active={mobileTab === 'tools'}
-              onClick={() => setMobileTab('tools')}
+              $active={!mobileFolded && mobileTab === 'tools'}
+              onClick={() => openMobileTab('tools')}
             >
               {t('mobile.tabs.tools')}
             </IceMobileTabButton>
+            <IceMobileFoldButton
+              type="button"
+              aria-label={t(mobileFolded ? 'mobile.unfold' : 'mobile.fold')}
+              aria-expanded={!mobileFolded}
+              onClick={() => setMobileFolded(!mobileFolded)}
+            >
+              <svg
+                width={14}
+                height={14}
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path
+                  d={
+                    mobileFolded
+                      ? 'M3.5 10.5 8 6l4.5 4.5'
+                      : 'M3.5 5.5 8 10l4.5-4.5'
+                  }
+                />
+              </svg>
+            </IceMobileFoldButton>
           </IceMobileTabBar>
         )}
       </IceLayout>

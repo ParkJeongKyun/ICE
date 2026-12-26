@@ -1,5 +1,10 @@
+import { COARSE, TOUCH_BAR, TOUCH_ROW } from '@/constants/touch';
+
 export const CRITICAL_CSS = `
   :root {
+    --touch-row: 0px;
+    --touch-bar: 0px;
+
     --main-bg-color: #f9fafb;
     --main-bg-color-primary: #00B0F0;
     --main-bg-color-reverse: #111827;
@@ -106,5 +111,16 @@ export const CRITICAL_CSS = `
 
   ::-webkit-scrollbar {
     display: none;
+  }
+
+  @media ${COARSE} {
+    :root {
+      --touch-row: ${TOUCH_ROW}px;
+      --touch-bar: ${TOUCH_BAR}px;
+    }
+    /* 16px보다 작으면 아이폰이 누를 때 화면을 확대함 */
+    input, textarea, select {
+      font-size: 16px !important;
+    }
   }
 `;

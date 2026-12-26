@@ -8,7 +8,7 @@ export const CollapseHeader = styled.button.attrs({ type: 'button' })`
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 26px;
+  height: calc(26px + var(--touch-bar));
   padding: 0px 15px 0px 15px;
   width: 100%;
   cursor: pointer;

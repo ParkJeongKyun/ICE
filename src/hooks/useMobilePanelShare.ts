@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { trackDrag } from '@/utils/trackDrag';
 
 const STORAGE_KEY = 'ice_mobile_panel_share';
-// 지금까지의 고정 높이 (가운데 영역의 65%)
-const DEFAULT_SHARE = 0.65;
+// 위쪽 목록·헥스도 몇 줄은 보이게 절반씩
+const DEFAULT_SHARE = 0.5;
 // 헥스 뷰어와 패널 어느 쪽도 너무 작아지지 않게
 const MIN_SHARE = 0.2;
 const MAX_SHARE = 0.85;
@@ -13,7 +13,7 @@ const clamp = (v: number) => Math.min(MAX_SHARE, Math.max(MIN_SHARE, v));
 
 const save = (v: number) => {
   try {
-    localStorage.setItem(STORAGE_KEY, v.toFixed(3));
+    localStorage.setItem(STORAGE_KEY, v.toFixed(5));
   } catch {
     // 저장 못 해도 이번에는 그대로 씀
   }

@@ -56,7 +56,7 @@ export const SearchInput = styled.input`
 `;
 
 export const CaseButton = styled(PlainIconButton)`
-  padding: 2px 5px;
+  padding: calc(2px + var(--touch-row) / 2) 5px;
 
   &[aria-pressed='true'] {
     opacity: 1;
@@ -112,7 +112,7 @@ export const Rows = styled.ul`
   li {
     /* 결과가 수천 개여도 보이는 줄만 그림 */
     content-visibility: auto;
-    contain-intrinsic-size: auto 22px;
+    contain-intrinsic-size: auto calc(22px + var(--touch-row));
   }
 `;
 
@@ -121,7 +121,7 @@ export const Row = styled.button.attrs({ type: 'button' })`
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 22px;
+  height: calc(22px + var(--touch-row));
   padding: 0 6px;
   border: none;
   background: none;

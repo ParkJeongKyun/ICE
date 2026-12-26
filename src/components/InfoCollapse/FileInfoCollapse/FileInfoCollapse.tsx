@@ -12,6 +12,7 @@ import {
   ContentDiv,
   NameTimes,
   NoDataMessage,
+  Reason,
   VerifyResult,
 } from '../InfoCollapse.styles';
 import { getBytes } from '@/utils/formatters';
@@ -116,12 +117,14 @@ const FileInfoCollapse: React.FC = () => {
               </CellHeaderDiv>
               <CellBodyDiv>{fileInfo.extension || '-'}</CellBodyDiv>
             </ContentDiv>
-            {activeData?.analysis && (
-              <ContentDiv>
-                <CellHeaderDiv>{t('fileInfo.analysis')}</CellHeaderDiv>
-                <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
-              </ContentDiv>
-            )}
+            {/* 탐색기에 연 디스크 이미지는 안을 보여 주므로 '분석하지 않음'이 맞지 않음 */}
+            {activeData?.analysis &&
+              !(explorerImage && activeData.analysis === 'unsupported') && (
+                <ContentDiv>
+                  <CellHeaderDiv>{t('fileInfo.analysis')}</CellHeaderDiv>
+                  <CellBodyDiv>{t(`fileInfo.${analysisKey}`)}</CellBodyDiv>
+                </ContentDiv>
+              )}
             {source && (
               <>
                 <ContentDiv>
@@ -135,7 +138,11 @@ const FileInfoCollapse: React.FC = () => {
                   <ContentDiv>
                     <CellHeaderDiv>{t('diskExplorer.recovery')}</CellHeaderDiv>
                     <CellBodyDiv>
-                      <VerifyResult $bad>{recovery.join(' ')}</VerifyResult>
+                      {recovery.map((text) => (
+                        <Reason key={text} $bad>
+                          {text}
+                        </Reason>
+                      ))}
                     </CellBodyDiv>
                   </ContentDiv>
                 )}

@@ -607,15 +607,16 @@ test.describe('디스크 이미지 탐색기', () => {
       list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
     ).toBeVisible();
 
-    // 보던 목록이 다른 이미지의 것이면 접힌 줄에서 이 이미지의 목록을 펼침
+    // 탭을 옮기면 목록도 그 이미지의 보던 폴더로 (다른 이미지의 폴더를 고르고 있었어도)
     await page.getByRole('tab', { name: /disk\.img/ }).click();
     await node(page, 'Test Volume · NTFS').click();
+    await expect(
+      list.getByRole('row', { name: 'just_a_file.txt', exact: true })
+    ).toBeVisible();
     await page.getByRole('tab', { name: /ntfs\.E01/ }).click();
     await page.getByRole('tab', { name: /disk\.img/ }).click();
-    await expect(list).toHaveCount(0);
-    await page.getByRole('button', { name: ko.centerView.diskOpen }).click();
     await expect(
-      list.getByRole('row', { name: 'readme.txt', exact: true })
+      list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
     ).toBeVisible();
 
     // 탐색기 칸을 접으면 탭을 바꿔도 접힌 그대로
@@ -882,4 +883,36 @@ test('손상된 E01의 무결성 검증: 불일치와 함께 손상된 곳이 �
     .getByRole('button', { name: ko.diskExplorer.verifyRun })
     .click({ timeout: 60_000 });
   await expect(page.getByText(ko.diskExplorer.verifyDamaged)).toBeVisible();
+});
+
+test('이미지 두 개: 다른 이미지의 탭이나 파일로 가면 목록도 그 이미지의 보던 폴더로, 접은 칸은 접은 그대로', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.disk);
+  await node(page, 'DCIM').click({ timeout: 60_000 });
+  await openFile(page, FIXTURES.ewf);
+  const list = page.getByRole('grid', { name: t.fileList });
+  const row = (name: string) => list.getByRole('row', { name, exact: true });
+  // 방금 연 이미지의 목록
+  await expect(row('just_a_file.txt')).toBeVisible({ timeout: 60_000 });
+  await row('just_a_file.txt').dblclick();
+  await expect(
+    page.getByRole('tab', { name: 'just_a_file.txt', selected: true })
+  ).toBeVisible();
+  // 파일을 보다가 트리에서 다른 이미지를 누르면 바로 그 이미지의 보던 폴더
+  await node(page, 'disk.img').click();
+  await expect(row('IMG_0001.JPG')).toBeVisible();
+  // 탭으로 돌아가도 그 파일이 든 이미지의 목록
+  await page.getByRole('tab', { name: 'just_a_file.txt' }).click();
+  await expect(row('just_a_file.txt')).toBeVisible();
+  // 디스크 칸을 접었으면 이미지를 오가도 접힌 그대로
+  await page
+    .getByRole('button', { name: ko.centerView.diskFold, exact: true })
+    .click();
+  await page.getByRole('tab', { name: 'disk.img' }).click();
+  await expect(row('IMG_0001.JPG')).toBeVisible();
+  await page.getByRole('tab', { name: 'just_a_file.txt' }).click();
+  await expect(list).toBeHidden();
+  await expect(page.getByTestId('hex-viewer')).toBeVisible();
 });

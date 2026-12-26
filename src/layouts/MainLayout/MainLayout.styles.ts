@@ -41,7 +41,7 @@ export const IceHeader = styled.div<{
   justify-content: space-between;
   gap: 8px;
   padding: 2px 8px;
-  height: 26px;
+  height: calc(26px + var(--touch-bar));
   background-color: var(--main-bg-color);
   color: var(--main-color);
   border-bottom: 1.5px solid var(--main-line-color);
@@ -124,7 +124,7 @@ export const IceFooter = styled.div`
   display: flex;
   align-items: stretch;
   gap: 8px;
-  height: 24px;
+  height: calc(24px + var(--touch-bar));
   padding: 0px 0px 0px 8px;
   background-color: var(--main-bg-color);
   border-top: 1px solid var(--main-line-color);
@@ -199,6 +199,13 @@ export const IceCopyRight = styled.div`
   font-weight: 500;
   font-size: 0.65rem;
   white-space: nowrap;
+
+  /* 좁으면 단추 자리가 먼저 (저작권 표시는 첫 화면과 정보 페이지에도 있음) */
+  @media (max-width: 640px) {
+    && {
+      display: none;
+    }
+  }
 `;
 
 // 중간 컨텐츠 레이아웃 (PC: 가로 3단, 모바일: 세로 단일)
@@ -282,7 +289,7 @@ export const IceLeftSider = styled.div<{
     width: 100% !important;
     order: 3;
     /* 높이는 손잡이로 바꾼 비율 (IceLayout의 --mobile-panel-height) */
-    height: var(--mobile-panel-height, 65%);
+    height: var(--mobile-panel-height, 50%);
     flex-shrink: 0;
     overflow: auto;
     border-top: 1px solid var(--main-line-color);
@@ -325,7 +332,7 @@ export const IceRightSider = styled.div<{
     width: 100% !important;
     order: 3;
     /* 높이는 손잡이로 바꾼 비율 (IceLayout의 --mobile-panel-height) */
-    height: var(--mobile-panel-height, 65%);
+    height: var(--mobile-panel-height, 50%);
     flex-shrink: 0;
     overflow: auto;
     border-top: 1px solid var(--main-line-color);
@@ -369,7 +376,7 @@ export const IceMobilePanelGrip = styled.div`
 `;
 
 // 모바일 탭 바 (PC에서는 숨김, 모바일에서만 표시)
-export const IceMobileTabBar = styled.div`
+export const IceMobileTabBar = styled.div<{ $folded: boolean }>`
   display: none;
 
   @media (max-width: ${BREAKPOINTS.mobile}) {
@@ -377,10 +384,12 @@ export const IceMobileTabBar = styled.div`
     order: 2;
     gap: 0;
     padding: 0;
-    height: 25px;
+    height: calc(25px + var(--touch-bar));
     flex-shrink: 0;
     background-color: var(--main-bg-color);
-    /* 위쪽 선은 바로 위 높이 손잡이가 그음 */
+    /* 위쪽 선은 바로 위 높이 손잡이가 그음 (접으면 손잡이가 없음) */
+    ${(props) =>
+      props.$folded && 'border-top: 1px solid var(--main-line-color);'}
     align-items: stretch;
     justify-content: stretch;
   }
@@ -429,6 +438,12 @@ export const IceMobileTabButton = styled.button<{ $active?: boolean }>`
     pointer-events: none;
     z-index: 2;
   }
+`;
+
+/** 아래 패널을 접고 펼치는 단추 */
+export const IceMobileFoldButton = styled(IceMobileTabButton)`
+  flex: 0 0 44px;
+  padding: 0;
 `;
 
 export const IceFooterRight = styled.div`

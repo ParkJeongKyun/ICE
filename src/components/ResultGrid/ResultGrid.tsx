@@ -12,6 +12,8 @@ import {
   RowBtn,
   ROW_HEIGHT,
 } from '@/components/DiskFileList/DiskFileList.styles';
+import { TOUCH_BAR, TOUCH_ROW } from '@/constants/touch';
+import { useCoarse } from '@/hooks/useCoarse';
 import { useResizableHeight } from '@/hooks/useResizableHeight';
 import { useVirtualRows } from '@/hooks/useVirtualRows';
 
@@ -31,14 +33,22 @@ export interface GridColumn {
 }
 
 /** 표의 줄 상태: 보이는 줄, 고른 줄 (resetKey가 바뀌면 맨 위로) */
-export const useGridRows = (count: number, resetKey: string, visible = true) =>
-  useVirtualRows({
+export const useGridRows = (
+  count: number,
+  resetKey: string,
+  visible = true
+) => {
+  const coarse = useCoarse();
+  const rowHeight = ROW_HEIGHT + (coarse ? TOUCH_ROW : 0);
+  const rows = useVirtualRows({
     count,
-    rowHeight: ROW_HEIGHT,
-    headHeight: HEAD_HEIGHT,
+    rowHeight,
+    headHeight: HEAD_HEIGHT + (coarse ? TOUCH_BAR : 0),
     resetKey,
     visible,
   });
+  return { ...rows, rowHeight };
+};
 
 /** 파일 목록과 찾기 창들의 표: 보이는 줄만 그리고, 키보드로 옮겨 다니고, 아래 끝을 끌어 높이를 바꿈 */
 const ResultGrid: React.FC<{
@@ -66,7 +76,7 @@ const ResultGrid: React.FC<{
 }> = ({
   id,
   label,
-  rows: { gridRef, cursor, first, last, moveByKey, onScroll },
+  rows: { gridRef, cursor, first, last, rowHeight, moveByKey, onScroll },
   count,
   columns,
   layout,
@@ -82,7 +92,7 @@ const ResultGrid: React.FC<{
   const t = useTranslations('diskExplorer');
   const { height, startResize } = useResizableHeight(
     key,
-    ROW_HEIGHT * 4,
+    rowHeight * 4,
     initial
   );
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -138,11 +148,11 @@ const ResultGrid: React.FC<{
         ) : (
           <div
             role="presentation"
-            style={{ height: count * ROW_HEIGHT, position: 'relative' }}
+            style={{ height: count * rowHeight, position: 'relative' }}
           >
             <div
               role="rowgroup"
-              style={{ transform: `translateY(${first * ROW_HEIGHT}px)` }}
+              style={{ transform: `translateY(${first * rowHeight}px)` }}
             >
               {Array.from({ length: last - first }, (_, n) =>
                 renderRow(first + n)

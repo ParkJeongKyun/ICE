@@ -52,7 +52,7 @@ test('실행 파일: 부분을 골라 보고, 위치를 누르면 헥스로, 헥
   await expect(pane).toContainText('.text');
 });
 
-test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스트만 있는 PNG는 그 부분만, 분석할 것이 없으면 고르는 줄도 없음', async ({
+test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스트만 있는 PNG는 그 부분만, 분석할 것이 없으면 헥스만', async ({
   page,
 }) => {
   await page.goto('/ko');
@@ -79,7 +79,19 @@ test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스�
   });
   await expect(page.getByTestId('hex-viewer')).toBeVisible();
   await expect(pane).toHaveCount(0);
-  await expect(button(page, v.hex)).toHaveCount(0);
+  await expect(button(page, v.hex)).toHaveAttribute('aria-pressed', 'true');
+
+  // 헥스 줄은 어떤 파일이든 같은 자리에 (넘겨 볼 때 화면이 오르내리지 않게)
+  const top = async () => (await button(page, v.hex).boundingBox())!.y;
+  const at = await top();
+  await openFile(page, exe);
+  await expect(button(page, f.summary)).toBeVisible({ timeout: 60_000 });
+  expect(await top()).toBe(at);
+  for (const name of ['sample.jpg', 'sample.png', 'a.txt']) {
+    await page.getByRole('tab', { name }).click();
+    await expect(page.getByRole('tab', { name, selected: true })).toBeVisible();
+    expect(await top()).toBe(at);
+  }
 });
 
 test('이미지에서 연 파일: 목록은 그대로, 아래에서 헥스와 분석을 오가고 보던 부분을 기억', async ({

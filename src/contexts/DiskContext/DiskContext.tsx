@@ -86,9 +86,11 @@ export interface DiskPlace {
   path: string;
 }
 
-/** 파일 목록 창에 보이는 폴더 (auto: 사용자가 누르지 않고 이미지를 열면서 고름) */
+/** 파일 목록 창에 보이는 폴더 (auto: 사용자가 누르지 않고 저절로 고름) */
 export interface SelectedPlace extends DiskPlace {
   auto?: boolean;
+  /** 탭을 따라 그 이미지의 목록으로 바뀜 (접어 둔 디스크 칸은 접은 그대로) */
+  follow?: boolean;
 }
 
 export const placeKey = (p: DiskPlace) =>
@@ -229,12 +231,14 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   // 디스크 작업은 전용 워커에서 (분석·검색을 막지 않고, 진행 중 표시로 화면을 잠그지 않음)
   const { getDiskManager, createHashManager } = useWorker();
   const { processFile } = useFileProcessor();
-  const { tabData, setActiveKey, closeTabs } = useTab();
+  const { tabData, activeKey, activeData, setActiveKey, closeTabs } = useTab();
   const [images, setImages] = useState<DiskImage[]>([]);
   const [folders, setFolders] = useState<Record<string, DiskEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [revealed, setRevealed] = useState<DiskPlace | null>(null);
   const [selected, setSelected] = useState<SelectedPlace | null>(null);
+  // 이미지마다 마지막으로 보던 폴더 (다른 이미지를 보고 돌아왔을 때)
+  const lastPlace = useRef(new Map<string, DiskPlace>());
   // 파일을 읽는 중인 수 (여러 개를 동시에 열거나 내려받을 수 있음)
   const [reading, setReading] = useState(0);
   const busy = reading > 0;
@@ -290,6 +294,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         (prev) => new Set([...prev].filter((k) => !k.startsWith(prefix)))
       );
       setSelected((prev) => (prev?.imageKey === key ? null : prev));
+      lastPlace.current.delete(key);
       cancelVerify(key);
       onForget.current(key);
     },
@@ -458,6 +463,9 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       const [imageKey, partition] = key.split('|');
       const root = { imageKey, partition: Number(partition), path: '/' };
       onLostFound(imageKey, root.partition);
+      const last = lastPlace.current.get(imageKey);
+      if (last && placeKey(last).startsWith(`${placeKey(root)}$OrphanFiles`))
+        lastPlace.current.delete(imageKey);
       setSelected((prev) =>
         prev && placeKey(prev).startsWith(`${placeKey(root)}$OrphanFiles`)
           ? root
@@ -945,6 +953,36 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       ),
     [images]
   );
+
+  // 다른 이미지의 탭으로 가면 목록도 그 이미지의 것으로 (보던 폴더, 처음이면 첫 파티션)
+  // 탭을 바꿀 때 한 번만: 그 뒤에 사용자가 다른 이미지의 폴더를 고르면 그대로 둠
+  const following = useRef({ activeKey, selected, done: true });
+  useEffect(() => {
+    if (selected) {
+      const { imageKey, partition, path } = selected;
+      lastPlace.current.set(imageKey, { imageKey, partition, path });
+    }
+    const now = following.current;
+    if (now.activeKey !== activeKey)
+      following.current = { activeKey, selected, done: false };
+    else if (now.selected !== selected) now.done = true;
+    if (following.current.done) return;
+    const image = imageFor(activeData);
+    const root = image?.info?.partitions.find((p) => p.fs);
+    // 아직 여는 중이면 열린 뒤에
+    if (!image || !root) return;
+    following.current.done = true;
+    if (selected?.imageKey === image.key) return;
+    setSelected({
+      ...(lastPlace.current.get(image.key) ?? {
+        imageKey: image.key,
+        partition: root.index,
+        path: '/',
+      }),
+      auto: true,
+      follow: true,
+    });
+  }, [activeKey, activeData, selected, imageFor]);
 
   const openFile = useCallback(
     (place: DiskPlace, entry: DiskEntry): Promise<TabKey | null> => {

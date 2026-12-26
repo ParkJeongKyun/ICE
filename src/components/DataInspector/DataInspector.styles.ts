@@ -39,7 +39,7 @@ export const EndianButton = styled.button.attrs({ type: 'button' })<{
   justify-content: center;
   font-size: 0.7rem;
   font-weight: 600;
-  padding: 3px 0px;
+  padding: calc(3px + var(--touch-row) / 3) 0px;
   color: var(--main-color);
   opacity: ${(props) => (props.$active ? 1 : 0.4)};
   cursor: pointer;

@@ -5,6 +5,10 @@ export const Buttons = styled.div`
   flex-wrap: wrap;
   gap: 5px;
   font-size: 0.75rem;
+
+  button {
+    min-height: calc(22px + var(--touch-row));
+  }
 `;
 
 export const List = styled.ul`
@@ -50,7 +54,7 @@ export const ItemLink = styled.button.attrs({ type: 'button' })`
 
 export const IconButton = styled.button.attrs({ type: 'button' })`
   display: flex;
-  padding: 2px;
+  padding: calc(2px + var(--touch-row) / 2);
   border: none;
   background: none;
   color: var(--main-color);

@@ -33,7 +33,7 @@ const menuItemStyle = css`
   align-items: center;
   justify-content: center;
 
-  padding: 5px;
+  padding: calc(5px + var(--touch-row) / 2) 5px;
   border-radius: 4px;
 
   font-size: 0.75rem;

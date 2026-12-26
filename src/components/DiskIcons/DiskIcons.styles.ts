@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { COARSE } from '@/constants/touch';
 import { ICON_COLOR } from './DiskIcons';
 
 /** 탐색기 트리와 파일 목록이 함께 쓰는 모양 */
@@ -28,6 +29,11 @@ export const RowBtn = styled.button`
   &:disabled {
     color: var(--main-color-reverse);
     cursor: not-allowed;
+  }
+  /* 손가락: 그림은 그대로, 누르는 자리만 줄 높이만큼 */
+  @media ${COARSE} {
+    align-self: stretch;
+    min-width: 36px;
   }
 `;
 
@@ -61,7 +67,7 @@ export const ResizeHandle = styled.div`
 
   /* 손가락: 5px는 잡기 어려워 손잡이 줄을 따로 두고 가운데에 잡는 막대를 보임
      (위 줄을 덮지 않게 겹치지 않고 자리를 차지함) */
-  @media (pointer: coarse) {
+  @media ${COARSE} {
     display: flex;
     align-items: center;
     justify-content: center;

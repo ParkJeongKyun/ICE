@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { COARSE } from '@/constants/touch';
 import { buttonReset } from '@/components/common/Btn/buttonReset';
 
 // 스타일드 컴포넌트
@@ -86,7 +87,7 @@ export const Menu = styled.div`
     color: var(--main-disabled-color);
     cursor: default;
   }
-  @media (pointer: coarse) {
+  @media ${COARSE} {
     button {
       padding: 9px 12px;
     }
@@ -123,7 +124,7 @@ export const Tab = styled.div<{ $active: boolean }>`
   align-items: center;
   font-size: 0.7rem;
   font-weight: 700;
-  height: 25px;
+  height: calc(25px + var(--touch-bar));
   padding: 0px 5px 0px 15px;
   border-right: 1px solid var(--main-line-color);
   cursor: pointer;
@@ -175,6 +176,9 @@ export const CloseBtn = styled.button.attrs({ type: 'button' })<{
   margin-left: 5px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-width: calc(15px + var(--touch-row));
   cursor: ${(props) => (props.$disabled ? 'not-allowed' : 'pointer')};
   opacity: ${(props) => (props.$disabled ? 0.5 : 1)};
   svg {

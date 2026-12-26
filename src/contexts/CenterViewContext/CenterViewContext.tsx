@@ -137,6 +137,7 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
       // (저절로 고른 폴더는 그 이미지를 보고 있을 때만)
       (selected &&
         selected !== before.selected &&
+        !selected.follow &&
         (selected.auto
           ? !narrow && related?.key === selected.imageKey
           : true)) ||

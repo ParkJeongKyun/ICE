@@ -6,6 +6,7 @@ export {
   RowBtn,
 } from '@/components/DiskIcons/DiskIcons.styles';
 
+/** 줄 높이 (손가락으로 쓰는 기기에서는 --touch-row만큼 더) */
 export const ROW_HEIGHT = 22;
 /** 열 머리 줄 높이 (아래 선 포함), 왼쪽 탐색기의 찾기 칸 줄과 같게 해 선이 맞음 */
 export const HEAD_HEIGHT = 27;
@@ -15,9 +16,9 @@ export type Columns = readonly [wide: string, narrow: string, tiny: string];
 
 /** 이름 · 크기 · 수정 · 만든 · 접근 · 번호 · (단추), 아주 좁으면 이름 · 크기만 */
 const FILE_COLUMNS: Columns = [
-  'minmax(160px, 3fr) 76px 176px 176px 176px 64px 24px',
-  'minmax(120px, 1fr) 70px 176px 24px',
-  'minmax(100px, 1fr) 64px 24px',
+  'minmax(160px, 3fr) 76px 176px 176px 176px 64px calc(24px + var(--touch-row))',
+  'minmax(120px, 1fr) 70px 176px calc(24px + var(--touch-row))',
+  'minmax(100px, 1fr) 64px calc(24px + var(--touch-row))',
 ];
 
 export const ListContainer = styled.section`
@@ -44,7 +45,7 @@ export const ListHeader = styled.div`
   /* 왼쪽 탐색기의 찾기 칸 줄과 같은 높이 (아래 선이 맞음, 탭 줄은 제목 줄과) */
   box-sizing: border-box;
   flex-shrink: 0;
-  height: 27px;
+  height: calc(27px + var(--touch-bar));
   padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color);
   font-size: 0.74rem;
@@ -53,7 +54,7 @@ export const ListHeader = styled.div`
 
 /** 지금 폴더의 경로 줄 */
 export const PathRow = styled(ListHeader)`
-  height: 26px;
+  height: calc(26px + var(--touch-bar));
 `;
 
 export const Crumbs = styled.nav`
@@ -92,8 +93,9 @@ export const HeaderBtn = styled.button`
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
+  /* 좁은 화면에서 옆의 메뉴가 잘리지 않게 폭은 조금만 */
+  width: calc(22px + var(--touch-row) / 2);
+  height: calc(22px + var(--touch-row));
   border: none;
   border-radius: 3px;
   background: none;
@@ -119,7 +121,7 @@ export const Grid = styled.div`
   outline: none;
   /* 정해 둔 높이보다 자리가 모자라면 줄어듦 (가상 스크롤은 실제 높이를 다시 잼) */
   flex: 0 1 auto;
-  min-height: ${ROW_HEIGHT * 2}px;
+  min-height: calc((${ROW_HEIGHT}px + var(--touch-row)) * 2);
 
   &:focus-visible {
     box-shadow: inset 0 0 0 1px var(--ice-main-color);
@@ -152,7 +154,7 @@ export const HeadRow = styled.div<{ $columns?: Columns }>`
   top: 0;
   z-index: 1;
   box-sizing: border-box;
-  height: ${HEAD_HEIGHT}px;
+  height: calc(${HEAD_HEIGHT}px + var(--touch-bar));
   background: var(--main-bg-color);
   border-bottom: 1px solid var(--main-line-color);
 `;
@@ -187,7 +189,7 @@ export const Row = styled.div<{
   $deleted?: boolean;
 }>`
   ${columns}
-  height: ${ROW_HEIGHT}px;
+  height: calc(${ROW_HEIGHT}px + var(--touch-row));
   cursor: pointer;
   white-space: nowrap;
   color: ${({ $active }) =>

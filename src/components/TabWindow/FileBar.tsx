@@ -18,10 +18,11 @@ const FileBar: React.FC = () => {
   const t = useTranslations('centerView');
   const tPart = useTranslations('fileAnalysis');
   const { activeData } = useTab();
-  const { view, disk, parts, part, setPart, together, setTogether } =
+  const { view, disk, parts, part, setPart, together, setTogether, narrow } =
     useCenterView();
-  // 고를 것도 접을 것도 없으면 줄도 없음 (글 파일 등, 디스크 칸을 펼치는 단추는 그 칸의 줄에 있음)
-  if (!activeData || (!parts.length && (!disk || view === 'hex'))) return null;
+  // 어떤 파일이든 늘 있음: 파일을 넘길 때 줄이 생겼다 없어져 화면이 오르내리지 않게
+  // (휴대폰은 분석이 정보 칸에 있어 고를 것이 없고 자리도 좁아, 접을 디스크 칸과 함께 볼 때만)
+  if (!activeData || (narrow && view === 'hex')) return null;
   const open = view !== 'list';
   return (
     <ListHeader

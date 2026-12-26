@@ -199,11 +199,11 @@ const DiskTree: React.FC = () => {
 
   // 이미지를 새로 추가하면 그 줄을 맨 위로 (아래 안내·단추까지 보이게)
   const imageCount = useRef(images.length);
-  const pendingBlock = useRef<ScrollLogicalPosition>('nearest');
+  const toTop = useRef(false);
   useEffect(() => {
     if (images.length > imageCount.current) {
       pending.current = images[images.length - 1].key;
-      pendingBlock.current = 'start';
+      toTop.current = true;
     }
     imageCount.current = images.length;
   }, [images]);
@@ -243,8 +243,13 @@ const DiskTree: React.FC = () => {
       return;
     }
     pending.current = null;
-    row.scrollIntoView({ block: pendingBlock.current });
-    pendingBlock.current = 'nearest';
+    // 맨 위로 맞추는 것은 트리 안에서만 (휴대폰에서 바깥 칸까지 밀려 제목 줄이 가려지지 않게)
+    const tree = treeRef.current;
+    if (tree && toTop.current)
+      tree.scrollTop +=
+        row.getBoundingClientRect().top - tree.getBoundingClientRect().top;
+    row.scrollIntoView({ block: 'nearest' });
+    toTop.current = false;
   });
 
   const focusRow = useCallback((key: string) => {

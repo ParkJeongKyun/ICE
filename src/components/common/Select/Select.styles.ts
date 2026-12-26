@@ -48,7 +48,7 @@ export const SelectDropdown = styled.div`
 `;
 
 export const SelectOption = styled.div<{ $isSelected: boolean }>`
-  padding: 3px 3px;
+  padding: calc(3px + var(--touch-row) / 2) 3px;
   font-size: 0.7rem;
   text-align: left;
   border-radius: 3px;

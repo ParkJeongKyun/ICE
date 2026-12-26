@@ -7,7 +7,7 @@ export const ToolTabs = styled.div`
   z-index: 2;
   display: flex;
   box-sizing: border-box;
-  height: 26px;
+  height: calc(26px + var(--touch-bar));
   border-bottom: 1px solid var(--main-line-color);
   background-color: var(--main-bg-color);
 `;

@@ -37,7 +37,7 @@ export const ModalHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 26px;
+  height: calc(26px + var(--touch-bar));
   padding: 2px 8px;
   border-bottom: 1px solid var(--main-line-color);
 `;
@@ -55,7 +55,7 @@ export const CloseBtn = styled.button.attrs({ type: 'button' })`
   border: none;
   cursor: pointer;
   color: var(--main-color);
-  padding: 4px;
+  padding: calc(4px + var(--touch-row) / 2);
   transition: all 0.2s;
   display: flex;
   align-items: center;

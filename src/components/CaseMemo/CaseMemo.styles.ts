@@ -7,7 +7,7 @@ export const SHEET = '(max-width: 640px)';
 
 export const MemoButton = styled(Btn)<{ $open: boolean }>`
   gap: 4px;
-  height: 23px;
+  height: calc(23px + var(--touch-bar));
   font: inherit;
   color: ${({ $open }) =>
     $open ? 'var(--ice-main-color)' : 'var(--main-color)'};

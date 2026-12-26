@@ -5,8 +5,9 @@ export const SettingsButton = styled.button`
   background: none;
   border: none;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 2px calc(4px + var(--touch-row) / 3);
   height: 100%;
+  min-height: calc(19px + var(--touch-row));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,7 +45,7 @@ export const SettingsHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 26px;
+  height: calc(26px + var(--touch-bar));
   padding: 2px 8px;
   border-bottom: 1px solid var(--main-line-color);
 `;
@@ -129,6 +130,13 @@ export const ToggleTrack = styled.button.attrs({ type: 'button' })<{
   transition: background 0.2s ease;
   flex-shrink: 0;
 
+  /* 손가락: 그림은 그대로, 누르는 자리만 넓게 */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--touch-row) / -1.5) 0;
+  }
+
   &:hover {
     filter: brightness(1.1);
   }
@@ -162,7 +170,7 @@ export const LangFlagBtn = styled.button<{ $active: boolean }>`
     ${({ $active }) =>
       $active ? 'var(--ice-main-color)' : 'var(--main-line-color)'};
   border-radius: 4px;
-  padding: 3px 7px;
+  padding: calc(3px + var(--touch-row) / 2) 7px;
   font-size: 0.78rem;
   color: ${({ $active }) =>
     $active ? 'var(--ice-main-color)' : 'var(--main-color)'};
@@ -194,7 +202,7 @@ export const ReportLink = styled.a`
   display: flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 6px;
+  padding: calc(2px + var(--touch-row) / 2) 6px;
   border-radius: 3px;
   transition: background 0.15s;
 
@@ -212,7 +220,7 @@ export const SponsorLink = styled.a`
   display: flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 6px;
+  padding: calc(2px + var(--touch-row) / 2) 6px;
   border-radius: 3px;
   transition: background 0.15s;
 
@@ -245,7 +253,7 @@ export const StyledSelect = styled.select`
   font-size: 0.75rem;
   cursor: pointer;
   outline: none;
-  padding: 4px 6px;
+  padding: calc(4px + var(--touch-row) / 4) 6px;
 `;
 
 export const ResetButton = styled.button`

@@ -15,7 +15,7 @@ export const Toolbar = styled.div`
   gap: 4px;
   /* 파일 목록의 열 머리 줄과 같은 높이 (27px, 아래 선이 맞음) */
   box-sizing: border-box;
-  height: 27px;
+  height: calc(27px + var(--touch-bar));
   padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color, rgba(128, 128, 128, 0.2));
 `;
@@ -23,7 +23,7 @@ export const Toolbar = styled.div`
 export const FilterInput = styled.input`
   flex: 1;
   min-width: 0;
-  height: 22px;
+  height: calc(22px + var(--touch-bar));
   padding: 0 6px;
   border: 1px solid rgba(128, 128, 128, 0.35);
   border-radius: 3px;
@@ -45,8 +45,8 @@ export const ToolBtn = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: calc(22px + var(--touch-row));
+  height: calc(22px + var(--touch-row));
   border: none;
   border-radius: 3px;
   background: none;
@@ -77,7 +77,7 @@ export const TreeRow = styled.div<{
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: calc(22px + var(--touch-row));
   padding: 0 6px 0 4px;
   cursor: ${({ $busy }) => ($busy ? 'progress' : 'pointer')};
   white-space: nowrap;
@@ -178,7 +178,7 @@ export const HintBtn = styled.button`
   border: 1px solid var(--ice-main-color);
   border-radius: 3px;
   background: none;
-  padding: 1px 6px;
+  padding: calc(1px + var(--touch-row) / 3) 6px;
   font-size: 0.68rem;
   font-style: normal;
   color: var(--ice-main-color);
