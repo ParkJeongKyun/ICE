@@ -24,7 +24,10 @@ const inside = ({ partition, entry }: DiskQueryRow): DiskQuery => ({
   under: { partition, path: entry.path },
 });
 
-/** 디스크 이미지 안의 파일들을 MD5·SHA-256 목록과 함께 ZIP으로 내보냄 */
+/**
+ * 디스크 이미지 안의 파일들을 MD5·SHA-256 목록과 함께 ZIP으로 내보냄
+ * (비동기 생성기에서 yield*는 쓰지 않음: Next 15의 개발 모드가 잘못 바꿔 줄을 하나도 받지 못함)
+ */
 export function useExportFiles(imageKey?: string) {
   const t = useTranslations('diskExplorer');
   const { images, query, startExport } = useDisk();
@@ -41,7 +44,7 @@ export function useExportFiles(imageKey?: string) {
         for (let at = 0, page = first; ; ) {
           // 그사이 색인을 다시 만들었으면 줄의 번호가 달라져 다른 파일이 섞이거나 빠질 수 있음
           if (page?.version !== version) throw new Error('DISK_SCAN_FAILED');
-          yield* page.rows;
+          for (const row of page.rows) yield row;
           at += page.rows.length;
           if (at >= page.total || !page.rows.length) return;
           page = await query(imageKey!, q, at, QUERY_PAGE);
@@ -82,7 +85,7 @@ export function useExportFiles(imageKey?: string) {
           ),
           incomplete: partial,
           rows: (async function* () {
-            yield* files;
+            for (const row of files) yield row;
           })(),
         },
       ];
@@ -96,7 +99,7 @@ export function useExportFiles(imageKey?: string) {
         bytes: sources.reduce((n, s) => n + s.bytes, 0),
         incomplete: sources.some((s) => s.incomplete),
         rows: (async function* () {
-          for (const s of sources) yield* s.rows;
+          for (const s of sources) for await (const row of s.rows) yield row;
         })(),
       };
     },

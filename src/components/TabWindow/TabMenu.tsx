@@ -23,18 +23,17 @@ const TabMenu: React.FC<{
   const { tabOrder } = useTab();
   const { isProcessing } = useProcess();
   const ref = useRef<HTMLDivElement>(null);
+  // 메뉴를 열기 전에 초점이 있던 곳
+  const before = useRef<HTMLElement | null>(null);
 
-  // 화면 밖으로 나가지 않게 놓고, 키보드로 고를 수 있게 초점을 옮김 (닫으면 원래 자리로)
+  // 화면 밖으로 나가지 않게 놓고, 키보드로 고를 수 있게 초점을 옮김
   useLayoutEffect(() => {
     const menu = ref.current!;
-    const before = document.activeElement as HTMLElement | null;
+    before.current ??= document.activeElement as HTMLElement | null;
     const { width, height } = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - width - 4))}px`;
     menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - height - 4))}px`;
     menu.focus();
-    return () => {
-      if (menu.contains(document.activeElement)) before?.focus();
-    };
   }, [x, y]);
 
   const items: [label: string, keys: TabKey[]][] = [
@@ -49,6 +48,8 @@ const TabMenu: React.FC<{
       e.preventDefault();
       e.stopPropagation();
       onClose();
+      // 뗄 때(effect 정리) 되돌리면 개발 모드에서는 뜨자마자 초점을 잃어 닫힘
+      before.current?.focus();
       return;
     }
     const buttons = [

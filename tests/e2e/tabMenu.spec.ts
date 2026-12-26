@@ -49,6 +49,21 @@ test('탭 메뉴로 여러 탭을 닫고, 닫은 파일은 탐색기에 남음',
   const listed = page.getByRole('treeitem', { name: /sample\.png/ });
   await listed.click();
   await expect(tabs).toHaveCount(2);
+  // 메모창이 탭 옆에 떠 있어도 메뉴가 가리지 않음
+  await page.locator('#case-memo-button').click();
+  const memo = page.getByRole('dialog', { name: ko.bookmarks.memo });
+  const box = (await memo.boundingBox())!;
+  await page.mouse.move(box.x + 80, box.y + 16);
+  await page.mouse.down();
+  await page.mouse.move(420, 70, { steps: 4 });
+  await page.mouse.up();
+  await tabs.nth(0).click({ button: 'right' });
+  await item(t.close).click({ trial: true });
+  await item(t.closeAll).click({ trial: true });
+  await page.keyboard.press('Escape');
+  await page.locator('#case-memo-button').click();
+  await expect(memo).toBeHidden();
+
   // 키보드로 닫아도 초점이 보고 있는 탭에 남음
   await openFile(page, FIXTURES.disk);
   await expect(tabs).toHaveCount(3);

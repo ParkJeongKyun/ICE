@@ -403,8 +403,9 @@ const SearchPanel: React.FC<{
         // 빠진 것이 있으면 파일 이름에도 남김
         `${image.file.name}-${view}${incomplete ? '-incomplete' : ''}.csv`
       );
-    } catch {
+    } catch (error) {
       // 읽다가 실패하면 저장하지 않음 (이유는 창에 나옴)
+      console.error('[DiskSearch] CSV not saved:', error);
     } finally {
       setSaving(false);
     }

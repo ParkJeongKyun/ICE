@@ -89,7 +89,8 @@ export const MoreBtn = styled.button.attrs({ type: 'button' })`
 
 export const Menu = styled.div`
   position: fixed;
-  z-index: 1001;
+  /* 떠 있는 메모창(1050)보다 위에 */
+  z-index: 1060;
   min-width: 140px;
   padding: 5px;
   border: 1px solid var(--main-line-color);
