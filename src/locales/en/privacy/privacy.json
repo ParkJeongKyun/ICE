@@ -92,7 +92,7 @@
       "list": [
         {
           "bold": "Local Storage:",
-          "text": " Used to keep your preferences (e.g., dark mode, language, analysis options) and screen layout (e.g., the height of the explorer and file list panels). This data is stored locally on your device and is not transmitted to our servers."
+          "text": " Used to keep your preferences (e.g., dark mode, language, time zone) and screen layout (e.g., the height of the explorer and file list panels). This data is stored locally on your device and is not transmitted to our servers."
         },
         {
           "bold": "Notes and bookmarks (Local Storage):",
