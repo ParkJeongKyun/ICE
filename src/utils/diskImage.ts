@@ -149,6 +149,11 @@ export type DiskVerification =
       damaged?: boolean;
     };
 
+/** 취득할 때의 해시가 E01에 적혀 있는지 (없으면 비교할 것이 없음) */
+export const hasStoredHash = (
+  info: Record<string, string> | null | undefined
+) => !!(info?.MD5 || info?.SHA1);
+
 /** 기록된 해시가 하나라도 다르면 불일치, 기록된 것이 없으면 noHash */
 export function compareEwfHashes(
   info: Record<string, string> | null | undefined,

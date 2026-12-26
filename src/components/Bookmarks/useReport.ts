@@ -9,6 +9,7 @@ import {
   entryDate,
   entryState,
   ewfDetails,
+  hasStoredHash,
   TIME_KEYS,
 } from '@/utils/diskImage';
 import {
@@ -144,11 +145,14 @@ export function useReport() {
                     ),
                     [
                       tDisk('verify'),
-                      image.info?.format !== 'ewf'
-                        ? t('noStoredHash')
-                        : check && check.status !== 'running'
-                          ? verificationText(check)
-                          : t('notVerified'),
+                      check && check.status !== 'running'
+                        ? verificationText(check)
+                        : // 하지 않은 것인지, 할 수 없는 것인지 구별
+                          t(
+                            image.info && !hasStoredHash(image.info.info)
+                              ? 'noStoredHash'
+                              : 'notVerified'
+                          ),
                     ],
                     [tDisk('md5Now'), checked?.md5],
                     [tDisk('sha1Now'), checked?.sha1],

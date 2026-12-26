@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
+import { hasStoredHash } from '@/utils/diskImage';
 import { useVerificationText } from '@/hooks/useVerificationText';
 import {
   CellBodyDiv,
@@ -23,8 +24,9 @@ const EwfVerify: React.FC<{ imageKey: string }> = ({ imageKey }) => {
   const text = useVerificationText();
   const state = verifications[imageKey];
   // 기록된 해시가 없으면 오래 읽기 전에 알림 (해시를 따로 적어 두었으면 계산만 해서 견줌)
-  const recorded = images.find((i) => i.key === imageKey)?.info?.info;
-  const comparable = !!(recorded?.MD5 || recorded?.SHA1);
+  const comparable = hasStoredHash(
+    images.find((i) => i.key === imageKey)?.info?.info
+  );
   const again = (
     <InlineButton onClick={() => verify(imageKey)}>
       {!comparable

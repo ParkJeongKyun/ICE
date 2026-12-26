@@ -1,4 +1,10 @@
-import { existsSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
@@ -150,4 +156,26 @@ export async function checkPhotoAnalysis(page: Page) {
   ).toContainText(EXIF_MAKE);
   await button(ko.centerView.hex).click();
   await expect(page.getByTestId('hex-viewer')).toBeVisible();
+}
+
+/** E01 섹션의 검사값 */
+export function adler32(b: Buffer) {
+  let low = 1;
+  let high = 0;
+  for (const v of b) {
+    low = (low + v) % 65521;
+    high = (high + low) % 65521;
+  }
+  return high * 65536 + low;
+}
+
+/** 취득할 때의 해시가 적혀 있지 않은 E01: hash 섹션을 빼고 끝(done) 섹션을 그 자리로 */
+export function ewfWithoutHash() {
+  const bytes = readFileSync(FIXTURES.ewf);
+  const hash = bytes.lastIndexOf(Buffer.from('hash\0\0\0\0\0\0\0\0'));
+  const done = Buffer.from(bytes.subarray(-76));
+  done.writeBigUInt64LE(BigInt(hash), 16);
+  done.writeUInt32LE(adler32(done.subarray(0, 72)), 72);
+  const buffer = Buffer.concat([bytes.subarray(0, hash), done]);
+  return { name: 'nohash.E01', mimeType: '', buffer };
 }

@@ -2,10 +2,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  adler32,
   checkPhotoAnalysis,
   EXIF_MAKE,
   FIXTURES,
   confirmRemove,
+  ewfWithoutHash,
   openFile,
   presetConfig,
   selectedOffset,
@@ -25,16 +27,6 @@ const fileTabs = (page: Page) =>
       name: new RegExp(`${ko.common.openFiles}|${en.common.openFiles}`),
     })
     .getByRole('tab');
-
-function adler32(b: Buffer) {
-  let low = 1;
-  let high = 0;
-  for (const v of b) {
-    low = (low + v) % 65521;
-    high = (high + low) % 65521;
-  }
-  return high * 65536 + low;
-}
 
 test.describe('디스크 이미지 탐색기', () => {
   test('디스크 이미지를 열면 탐색기에 자동으로 들어가고, 안의 사진을 탭으로 열어 분석', async ({
@@ -888,15 +880,8 @@ test('손상된 E01의 무결성 검증: 불일치와 함께 손상된 곳이 �
 test('해시가 기록되지 않은 E01: 오래 읽기 전에 비교할 수 없다고 알리고, 계산만 할 수 있음', async ({
   page,
 }) => {
-  // hash 섹션을 빼고 끝(done) 섹션을 그 자리로
-  const bytes = readFileSync(FIXTURES.ewf);
-  const hash = bytes.lastIndexOf(Buffer.from('hash\0\0\0\0\0\0\0\0'));
-  const done = Buffer.from(bytes.subarray(-76));
-  done.writeBigUInt64LE(BigInt(hash), 16);
-  done.writeUInt32LE(adler32(done.subarray(0, 72)), 72);
-  const buffer = Buffer.concat([bytes.subarray(0, hash), done]);
   await page.goto('/ko');
-  await openFile(page, { name: 'nohash.E01', mimeType: '', buffer });
+  await openFile(page, ewfWithoutHash());
   await expect(page.getByText(t.verifyNoHash)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: t.verifyRun })).toHaveCount(0);
   await page.getByRole('button', { name: t.verifyHashOnly }).click();

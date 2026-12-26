@@ -8,6 +8,7 @@ import {
   confirmRemove,
   FIXTURES,
   closeTriggersLeavePrompt,
+  ewfWithoutHash,
   openFile,
   presetConfig,
   selectedOffset,
@@ -290,4 +291,31 @@ test.describe('사건 메모창', () => {
     expect(box.height).toBeLessThan(844 / 2);
     await expect(button(page, t.save)).toBeInViewport();
   });
+});
+
+test('보고서의 무결성 검증: 할 수 있는데 하지 않은 것과 비교할 해시가 없는 것을 구별', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  const verifyRow = async () => {
+    const html = await exported(page, t.exportHtml);
+    return [...html.matchAll(/<tr>.*?<\/tr>/gs)]
+      .map(([row]) => row.replace(/<[^>]+>/g, ' ').trim())
+      .filter((row) => row.startsWith(ko.diskExplorer.verify));
+  };
+  await openFile(page, FIXTURES.ewf);
+  await expect(node(page, '$Extend')).toBeVisible({ timeout: 60_000 });
+  await notesTab(page).click();
+  await button(page, t.addFile).click();
+  expect(await verifyRow()).toEqual([
+    expect.stringMatching(new RegExp(`${t.notVerified}$`)),
+  ]);
+  await openFile(page, ewfWithoutHash());
+  await expect(page.getByText(ko.diskExplorer.verifyNoHash)).toBeVisible({
+    timeout: 60_000,
+  });
+  const rows = await verifyRow();
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).not.toContain(t.noStoredHash);
+  expect(rows[1]).toContain(t.noStoredHash);
 });
