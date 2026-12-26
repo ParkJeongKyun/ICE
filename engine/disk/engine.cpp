@@ -1,0 +1,652 @@
+// 디스크 엔진: The Sleuth Kit(파일시스템, 파티션), libewf(E01), wimlib(윈도우 압축)를 브라우저에 연결
+// 해석은 모두 이 라이브러리들이 하고, 여기서는 값을 JSON으로 꺼내 주기만 함 (화면을 위한 규칙은 src/workers/disk)
+//
+// 이미지 파일은 JS가 필요한 만큼 읽어 줌 (E01은 libewf가 파일로 열므로 emscripten의 파일시스템에 연결)
+#include <tsk/libtsk.h>
+#include <tsk/fs/tsk_fs_i.h>
+#include <tsk/fs/tsk_fatfs.h>
+#include <tsk/fs/tsk_ntfs.h>
+#include <libewf.h>
+#include <emscripten.h>
+#include <algorithm>
+#include <map>
+#include <set>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+// 읽지 못하면 -1 (파일이 바뀌었거나 USB를 뺌)
+EM_JS(int, js_read, (int image, double off, uint8_t *buf, int len), {
+  return Module.readImage(image, off, HEAPU8.subarray(buf, buf + len));
+});
+
+// FAT의 시각에는 시간대가 없음: 두 라이브러리가 브라우저의 시간대로 바꾸지 않고 적힌 그대로 두게
+extern "C" time_t timegm(struct tm *);
+extern "C" time_t mktime(struct tm *t) { return timegm(t); }
+extern "C" struct tm *localtime_r(const time_t *t, struct tm *out) { return gmtime_r(t, out); }
+extern "C" struct tm *localtime(const time_t *t) { return gmtime(t); }
+
+// wimlib에서 압축을 푸는 부분만 씀 (include/wimlib/decompressor_ops.h, 메모리 함수는 wimlib의 util.c 대신)
+extern "C" {
+struct decompressor_ops {
+  int (*create_decompressor)(size_t max_block_size, void **state);
+  int (*decompress)(const void *in, size_t in_size, void *out, size_t out_size, void *state);
+  void (*free_decompressor)(void *state);
+};
+extern const struct decompressor_ops lzx_decompressor_ops, xpress_decompressor_ops;
+void *wimlib_malloc(size_t size) { return malloc(size); }
+void wimlib_free_memory(void *p) { free(p); }
+void *wimlib_aligned_malloc(size_t size, size_t alignment) { return aligned_alloc(alignment, (size + alignment - 1) / alignment * alignment); }
+void wimlib_aligned_free(void *p) { free(p); }
+}
+
+namespace {
+
+struct Image {
+  TSK_IMG_INFO tsk{}; // 맨 앞에 (읽기 함수가 TSK_IMG_INFO*로 받음)
+  int id = 0;
+  int64_t size = 0;
+  libewf_handle_t *ewf = nullptr;
+  bool fault = false;                       // 이미지를 읽지 못함
+  bool past = false;                        // 이미지 끝을 넘어 읽으려 함 (잘린 이미지)
+  bool corrupt = false;                     // E01의 손상된 조각을 읽음 (0으로 채워짐)
+  std::map<int64_t, TSK_FS_INFO *> volumes; // 시작 자리 → 파일시스템
+  std::map<TSK_FS_INFO *, std::set<TSK_INUM_T>> named; // 폴더에서 이름을 본 지워진 파일의 번호
+  double marks = 0;                         // 손상되거나 이미지 밖인 곳을 읽은 횟수 (어느 폴더가 일부만 읽혔는지)
+  std::set<int64_t> corruptPages;           // 손상된 조각 (libewf는 처음 읽을 때만 알려 주므로 기억함)
+  int64_t page = 64 << 10;                  // 한 번에 읽어 두는 크기 (E01은 압축 조각의 크기)
+  // 읽어 둔 조각들: 폴더와 MFT는 가까운 자리를 잘게 여러 번 읽음
+  struct Page {
+    std::vector<char> data;
+    uint64_t used = 0;
+  };
+  std::unordered_map<int64_t, Page> pages;
+  uint64_t clock = 0;
+};
+
+constexpr size_t kPages = 1024;
+bool sourceFault = false; // JS가 이미지 파일을 읽지 못함
+
+std::map<int, std::unique_ptr<Image>> images;
+std::string reply;
+
+const char *answer(std::string s) {
+  reply = std::move(s);
+  return reply.c_str();
+}
+
+// 따옴표와 제어 문자, UTF-8이 아닌 바이트를 고쳐 JSON 문자열로
+std::string quote(const char *s) {
+  std::string out = "\"";
+  char hex[8];
+  for (auto p = reinterpret_cast<const unsigned char *>(s ? s : ""); *p;) {
+    if (*p == '"' || *p == '\\') {
+      out += '\\';
+      out += static_cast<char>(*p++);
+    } else if (*p < 0x20) {
+      snprintf(hex, sizeof hex, "\\u%04x", *p++);
+      out += hex;
+    } else {
+      int n = *p < 0x80 ? 1 : *p >= 0xC2 && *p < 0xE0 ? 2 : *p >= 0xE0 && *p < 0xF0 ? 3 : *p >= 0xF0 && *p < 0xF5 ? 4 : 0;
+      for (int i = 1; i < n; i++)
+        if ((p[i] & 0xC0) != 0x80) n = 0;
+      if (n) out.append(reinterpret_cast<const char *>(p), n);
+      else out += "\\ufffd";
+      p += n ? n : 1;
+    }
+  }
+  return out + '"';
+}
+
+std::string num(int64_t n) { return std::to_string(n); }
+
+const char *failure() {
+  const char *why = tsk_error_get();
+  std::string text = std::string("{\"error\":") + quote(why ? why : "unknown error") + "}";
+  tsk_error_reset();
+  return answer(text);
+}
+
+const char *refuse(const char *why) { return answer(std::string("{\"error\":") + quote(why) + "}"); }
+
+enum class Got { ok, corrupt, fault };
+
+// off부터 len만큼 (이미지 안), 손상된 자리는 0
+Got fetch(Image *img, int64_t off, char *buf, size_t len) {
+  if (!img->ewf) return js_read(img->id, static_cast<double>(off), reinterpret_cast<uint8_t *>(buf), static_cast<int>(len)) == static_cast<int>(len) ? Got::ok : Got::fault;
+  libewf_error_t *error = nullptr;
+  uint32_t before = 0, after = 0;
+  sourceFault = false;
+  libewf_handle_get_number_of_checksum_errors(img->ewf, &before, nullptr);
+  int64_t n = libewf_handle_read_random(img->ewf, buf, len, off, &error);
+  libewf_handle_get_number_of_checksum_errors(img->ewf, &after, nullptr);
+  if (error) libewf_error_free(&error);
+  // 파일을 읽지 못한 것(USB를 뺌)을 손상으로 보지 않게: libewf는 둘을 구별하지 않음
+  if (sourceFault) return Got::fault;
+  if (n < static_cast<int64_t>(len)) memset(buf + std::max<int64_t>(n, 0), 0, len - std::max<int64_t>(n, 0));
+  return n < static_cast<int64_t>(len) || after != before ? Got::corrupt : Got::ok;
+}
+
+// 조각 하나 (기억해 둔 것이 있으면 그것), 읽지 못하면 null
+Image::Page *load(Image *img, int64_t index) {
+  auto &page = img->pages[index];
+  page.used = ++img->clock;
+  if (!page.data.empty()) return &page;
+  page.data.resize(std::min(img->page, img->size - index * img->page));
+  auto got = fetch(img, index * img->page, page.data.data(), page.data.size());
+  if (got == Got::fault) {
+    img->pages.erase(index);
+    return nullptr;
+  }
+  if (got == Got::corrupt) img->corruptPages.insert(index);
+  if (img->pages.size() > kPages) // 오래 쓰지 않은 것을 버림
+    for (auto it = img->pages.begin(); it != img->pages.end();)
+      it = it->second.used + kPages / 2 < img->clock && &it->second != &page ? img->pages.erase(it) : std::next(it);
+  return &page;
+}
+
+void markCorrupt(Image *img, int64_t index) {
+  if (!img->corruptPages.count(index)) return;
+  img->corrupt = true;
+  img->marks++;
+}
+
+// 이미지 끝을 넘는 자리와 손상된 자리는 0으로 채우고 표시함, 읽지 못하면 -1
+int64_t readAt(Image *img, int64_t off, char *buf, size_t size) {
+  if (off < 0) return -1;
+  auto len = static_cast<int64_t>(size);
+  for (int64_t done = 0; done < len;) {
+    int64_t at = off + done;
+    if (at >= img->size) {
+      memset(buf + done, 0, len - done);
+      img->past = true;
+      img->marks++;
+      break;
+    }
+    int64_t index = at / img->page, from = at % img->page;
+    int64_t whole = std::min(img->page, img->size - at);
+    if (from == 0 && len - done >= whole && len > img->page) {
+      // 디스크 전체를 읽는 해시·내용 찾기는 기억하지 않고 바로
+      auto got = fetch(img, at, buf + done, whole);
+      if (got == Got::fault) {
+        img->fault = true;
+        return -1;
+      }
+      if (got == Got::corrupt) img->corruptPages.insert(index);
+      markCorrupt(img, index);
+      done += whole;
+      continue;
+    }
+    auto page = load(img, index);
+    if (!page) {
+      img->fault = true;
+      return -1;
+    }
+    markCorrupt(img, index);
+    int64_t n = std::min<int64_t>(len - done, page->data.size() - from);
+    memcpy(buf + done, page->data.data() + from, n);
+    done += n;
+  }
+  return len;
+}
+
+ssize_t tskRead(TSK_IMG_INFO *img, TSK_OFF_T off, char *buf, size_t len) { return readAt(reinterpret_cast<Image *>(img), off, buf, len); }
+void tskClose(TSK_IMG_INFO *) {}
+void tskStat(TSK_IMG_INFO *, FILE *) {}
+
+Image *find(int id) {
+  auto it = images.find(id);
+  return it == images.end() ? nullptr : it->second.get();
+}
+
+TSK_FS_INFO *volume(Image *img, double start) {
+  auto it = img->volumes.find(static_cast<int64_t>(start));
+  return it == img->volumes.end() ? nullptr : it->second;
+}
+
+struct FileCloser {
+  void operator()(TSK_FS_FILE *f) const { tsk_fs_file_close(f); }
+};
+using File = std::unique_ptr<TSK_FS_FILE, FileCloser>;
+struct DirCloser {
+  void operator()(TSK_FS_DIR *d) const { tsk_fs_dir_close(d); }
+};
+using Dir = std::unique_ptr<TSK_FS_DIR, DirCloser>;
+
+// 유닉스 밀리초 (모르면 0)
+int64_t millis(time_t s, uint32_t nano) { return s ? static_cast<int64_t>(s) * 1000 + nano / 1000000 : 0; }
+
+bool isData(const TSK_FS_INFO *fs, const TSK_FS_ATTR *a) {
+  if (TSK_FS_TYPE_ISNTFS(fs->ftype)) return a->type == TSK_FS_ATTR_TYPE_NTFS_DATA;
+  return a->type == TSK_FS_ATTR_TYPE_DEFAULT || a->type == TSK_FS_ATTR_TYPE_HFS_DATA;
+}
+
+// 속성 하나 [이름, 번호, 크기, 기록된 크기, 특성, 조각들[시작 블록, 블록 수, 특성], 압축 단위]
+std::string attrJson(TSK_FS_INFO *fs, const TSK_FS_ATTR *a, bool runs) {
+  std::string out = "[" + (a->name && *a->name ? quote(a->name) : std::string("\"\"")) + "," + num(a->type) + "," + num(a->id) + "," +
+                    num(a->size) + "," + num(a->flags & TSK_FS_ATTR_NONRES ? a->nrd.initsize : a->size) + "," + num(a->flags) + "," +
+                    num(a->flags & TSK_FS_ATTR_NONRES ? a->nrd.compsize : 0) + "," +
+                    num(a->flags & TSK_FS_ATTR_NONRES ? a->nrd.skiplen : 0) + ",[";
+  if (runs && a->flags & TSK_FS_ATTR_NONRES) {
+    bool first = true;
+    for (auto r = a->nrd.run; r; r = r->next) {
+      if (!r->len) continue;
+      out += (first ? "[" : ",[") + num(r->addr) + "," + num(r->len) + "," + num(r->flags) + "]";
+      first = false;
+    }
+  }
+  return out + "]]";
+}
+
+// 1601년부터의 100나노초 넷 → 유닉스 밀리초 (0이면 모름)
+// TSK는 1970년 전의 시각을 '모름'으로 바꾸지만, 그런 값은 시각을 조작한 흔적일 수 있어 적힌 그대로 줌
+std::string filetimes(const uint8_t *b) {
+  std::string out;
+  for (int i = 0; i < 4; i++) {
+    uint64_t t = 0;
+    for (int k = 8; k--;) t = t << 8 | b[8 * i + k];
+    out += (i ? "," : "") + num(t ? static_cast<int64_t>(t / 10000) - 11644473600000LL : 0);
+  }
+  return out;
+}
+
+// NTFS: 이름마다의 $FILE_NAME [상위 폴더 번호, 이름의 종류, 이름, 시각 넷] (TSK는 하나의 시각만 주므로 속성을 직접)
+std::string linksJson(TSK_FS_FILE *f) {
+  std::string out = "[";
+  int count = tsk_fs_file_attr_getsize(f);
+  for (int i = 0; i < count; i++) {
+    auto a = tsk_fs_file_attr_get_idx(f, i);
+    if (!a || a->type != TSK_FS_ATTR_TYPE_NTFS_FNAME || !(a->flags & TSK_FS_ATTR_RES) || a->size < 66) continue;
+    const uint8_t *b = a->rd.buf;
+    auto le = [&](int at, int n) {
+      uint64_t v = 0;
+      for (int k = n; k--;) v = v << 8 | b[at + k];
+      return v;
+    };
+    int length = b[64];
+    if (66 + 2 * length > a->size) continue;
+    out += (out.size() > 1 ? ",[" : "[") + num(le(0, 6)) + "," + num(b[65]) + ",\"";
+    char hex[8];
+    for (int k = 0; k < length; k++) {
+      snprintf(hex, sizeof hex, "\\u%04x", static_cast<unsigned>(le(66 + 2 * k, 2)));
+      out += hex;
+    }
+    out += '"';
+    out += "," + filetimes(b + 8) + "]";
+  }
+  return out + "]";
+}
+
+int64_t le32(const uint8_t *b) { return b[0] | b[1] << 8 | b[2] << 16 | static_cast<int64_t>(b[3]) << 24; }
+
+// 파일의 메타데이터 (이름은 따로)
+std::string metaJson(TSK_FS_INFO *fs, TSK_FS_FILE *f, bool runs) {
+  auto m = f->meta;
+  if (!m) return "null";
+  bool ntfs = TSK_FS_TYPE_ISNTFS(fs->ftype);
+  std::string out = "{\"type\":" + num(m->type) + ",\"flags\":" + num(m->flags) + ",\"size\":" + num(m->size) + ",\"seq\":" + num(m->seq) +
+                    ",\"times\":[" + num(millis(m->crtime, m->crtime_nano)) + "," + num(millis(m->mtime, m->mtime_nano)) + "," +
+                    num(millis(m->ctime, m->ctime_nano)) + "," + num(millis(m->atime, m->atime_nano)) + "]";
+  if (fs->ftype == TSK_FS_TYPE_EXFAT && m->addr >= fs->first_inum && m->type != TSK_FS_META_TYPE_VIRT && m->type != TSK_FS_META_TYPE_VIRT_DIR) {
+    // TSK는 시각마다의 UTC와의 차이를 보지 않음: 파일 항목(0x85, 지웠으면 0x05)의 22~24번째 바이트
+    auto fat = reinterpret_cast<FATFS_INFO *>(fs);
+    uint8_t e[64];
+    TSK_OFF_T at = static_cast<TSK_OFF_T>(FATFS_INODE_2_SECT(fat, m->addr)) * fat->ssize + FATFS_INODE_2_OFF(fat, m->addr);
+    if (tsk_fs_read(fs, at, reinterpret_cast<char *>(e), 64) >= 32 && (e[0] & 0x7F) == 5)
+      // 뒤의 것은 조각나지 않아 자리를 정확히 아는지 (NoFatChain)
+      out += ",\"zones\":[" + num(e[22]) + "," + num(e[23]) + "," + num(e[24]) + "],\"whole\":" + ((e[32] & 0x7F) == 0x40 && e[33] & 2 ? "true" : "false") + ",\"first\":" + num(le32(e + 52)) +
+             ",\"valid\":" + num(static_cast<int64_t>(le32(e + 40)) + (static_cast<int64_t>(le32(e + 44)) << 32));
+  }
+  if (ntfs)
+    for (int i = 0, n = tsk_fs_file_attr_getsize(f); i < n; i++) {
+      auto a = tsk_fs_file_attr_get_idx(f, i);
+      if (!a || a->type != TSK_FS_ATTR_TYPE_NTFS_SI || !(a->flags & TSK_FS_ATTR_RES) || a->size < 32) continue;
+      out += ",\"written\":[" + filetimes(a->rd.buf) + "]"; // 만든, 수정, 바뀐, 접근
+      break;
+    }
+  if (ntfs) out += ",\"links\":" + linksJson(f);
+  out += ",\"attrs\":[";
+  bool first = true, index = false;
+  tsk_error_reset();
+  int count = tsk_fs_file_attr_getsize(f);
+  bool broken = tsk_error_get_errno() != 0; // 속성을 다 읽지 못함 (확장 레코드가 망가짐)
+  for (int i = 0; i < count; i++) {
+    auto a = tsk_fs_file_attr_get_idx(f, i);
+    index = index || a && a->type == TSK_FS_ATTR_TYPE_NTFS_IDXROOT;
+    // 내용과, 내용이 다른 곳에 있음을 알리는 것(reparse)만
+    if (!a || !(isData(fs, a) || ntfs && a->type == TSK_FS_ATTR_TYPE_NTFS_REPARSE)) continue;
+    out += (first ? "" : ",") + attrJson(fs, a, runs);
+    first = false;
+  }
+  tsk_error_reset();
+  return out + "]" + (broken ? ",\"broken\":true" : "") + (index ? ",\"index\":true" : "") + "}";
+}
+
+void addName(std::string &out, TSK_FS_INFO *fs, TSK_FS_FILE *f) {
+  if (out.back() != '[') out += ",";
+  out += "{\"name\":" + quote(f->name && f->name->name ? f->name->name : f->meta && f->meta->name2 ? f->meta->name2->name : "") +
+         ",\"addr\":" + num(f->name ? f->name->meta_addr : f->meta ? f->meta->addr : 0) + ",\"seq\":" + num(f->name ? f->name->meta_seq : 0) +
+         ",\"type\":" + num(f->name ? f->name->type : 0) + ",\"flags\":" + num(f->name ? f->name->flags : 0) +
+         ",\"meta\":" + metaJson(fs, f, true) + "}";
+}
+
+// 이 블록을 쓰는지 적힌 자리 (이미지 안), 모르면 -1
+int64_t allocationAt(TSK_FS_INFO *fs, TSK_DADDR_T block) {
+  if (TSK_FS_TYPE_ISNTFS(fs->ftype)) {
+    auto ntfs = reinterpret_cast<NTFS_INFO *>(fs);
+    TSK_DADDR_T byte = block / 8, at = byte / fs->block_size;
+    for (auto run = ntfs->bmap; run; run = run->next) {
+      if (at < run->len) return fs->offset + static_cast<int64_t>((run->addr + at) * fs->block_size + byte % fs->block_size);
+      at -= run->len;
+    }
+    return -1;
+  }
+  if (!TSK_FS_TYPE_ISFAT(fs->ftype)) return -1;
+  auto fat = reinterpret_cast<FATFS_INFO *>(fs);
+  if (block < fat->firstclustsect) return fs->offset; // 부트 섹터, FAT 표, 고정 루트 폴더
+  int64_t cluster = FATFS_SECT_2_CLUST(fat, block);
+  if (fs->ftype == TSK_FS_TYPE_EXFAT)
+    return fs->offset + static_cast<int64_t>(fat->EXFATFS_INFO.first_sector_of_alloc_bitmap * fat->ssize) + (cluster - 2) / 8;
+  int64_t entry = fs->ftype == TSK_FS_TYPE_FAT12 ? cluster * 3 / 2 : fs->ftype == TSK_FS_TYPE_FAT16 ? cluster * 2 : cluster * 4;
+  return fs->offset + static_cast<int64_t>(fat->firstfatsect * fat->ssize) + entry;
+}
+
+// 이 자리가 이미지에 온전히 있는지
+bool intact(Image *img, int64_t off) {
+  if (off < 0 || off >= img->size) return false;
+  if (!img->ewf) return true;
+  int64_t index = off / img->page;
+  if (img->corruptPages.count(index)) return false;
+  return img->pages.count(index) || load(img, index) && !img->corruptPages.count(index);
+}
+
+} // namespace
+
+extern "C" {
+
+// TSK의 img_io.c 대신: 자체 기억 장치를 두면 읽기 문제가 있었던 곳을 나중에 온전한 것처럼 돌려줌
+ssize_t tsk_img_read(TSK_IMG_INFO *img, TSK_OFF_T off, char *buf, size_t len) {
+  auto n = readAt(reinterpret_cast<Image *>(img), off, buf, len);
+  if (n < 0) {
+    tsk_error_reset();
+    tsk_error_set_errno(TSK_ERR_IMG_READ);
+  }
+  return n;
+}
+
+// JS가 E01의 파일을 읽지 못했음을 알림 (libewf가 읽는 도중에 불림)
+EMSCRIPTEN_KEEPALIVE int ice_fault() {
+  sourceFault = true;
+  return 0;
+}
+
+// 이미지를 엶: size가 0보다 크면 날 이미지, 아니면 paths(줄마다 하나)의 E01
+EMSCRIPTEN_KEEPALIVE const char *ice_open(int id, double size, const char *paths) {
+  auto img = std::make_unique<Image>();
+  img->id = id;
+  std::string info = "{";
+  if (size > 0) {
+    img->size = static_cast<int64_t>(size);
+  } else {
+    std::vector<std::string> names;
+    for (const char *p = paths; *p;) {
+      const char *end = strchr(p, '\n');
+      names.emplace_back(p, end ? end - p : strlen(p));
+      p = end ? end + 1 : p + strlen(p);
+    }
+    std::vector<char *> list;
+    for (auto &n : names) list.push_back(n.data());
+    libewf_error_t *error = nullptr;
+    size64_t media = 0;
+    size32_t chunk = 0;
+    sourceFault = false;
+    if (libewf_handle_initialize(&img->ewf, &error) != 1 ||
+        libewf_handle_open(img->ewf, list.data(), static_cast<int>(list.size()), LIBEWF_OPEN_READ, &error) != 1 ||
+        libewf_handle_get_media_size(img->ewf, &media, &error) != 1) {
+      char text[1024] = "";
+      if (error) {
+        libewf_error_backtrace_sprint(error, text, sizeof text);
+        libewf_error_free(&error);
+      }
+      if (img->ewf) libewf_handle_free(&img->ewf, nullptr);
+      if (sourceFault) return refuse("image could not be read");
+      return refuse((std::string("ewf: ") + text).c_str());
+    }
+    img->size = static_cast<int64_t>(media);
+    if (libewf_handle_get_chunk_size(img->ewf, &chunk, nullptr) == 1 && chunk >= 512 && chunk <= 16 << 20) img->page = chunk;
+    auto add = [&](const char *key, const std::string &value) {
+      if (!value.empty()) info += (info.size() > 1 ? "," : "") + quote(key) + ":" + quote(value.c_str());
+    };
+    for (auto key : {"case_number", "evidence_number", "examiner_name", "description", "acquiry_date", "acquiry_software_version", "acquiry_operating_system", "model", "serial_number", "notes"}) {
+      size_t n = 0;
+      auto k = reinterpret_cast<const uint8_t *>(key);
+      if (libewf_handle_get_utf8_header_value_size(img->ewf, k, strlen(key), &n, nullptr) != 1 || n == 0) continue;
+      std::string value(n, '\0');
+      if (libewf_handle_get_utf8_header_value(img->ewf, k, strlen(key), reinterpret_cast<uint8_t *>(value.data()), n, nullptr) == 1)
+        add(key, value.c_str());
+    }
+    auto hash = [&](const char *key, const uint8_t *d, int n) {
+      std::string hex;
+      char two[3];
+      for (int i = 0; i < n; i++) {
+        snprintf(two, sizeof two, "%02x", d[i]);
+        hex += two;
+      }
+      add(key, hex);
+    };
+    uint8_t md5[16], sha1[20];
+    if (libewf_handle_get_md5_hash(img->ewf, md5, sizeof md5, nullptr) == 1) hash("MD5", md5, 16);
+    if (libewf_handle_get_sha1_hash(img->ewf, sha1, sizeof sha1, nullptr) == 1) hash("SHA1", sha1, 20);
+  }
+  // 잘린 이미지에서 TSK는 끝을 넘는 블록을 만나면 볼륨 전체를 포기함: 끝이 없는 것으로 알려 주고 없는 곳은 0으로 (표시는 readAt이)
+  if (!tsk_img_open_external(&img->tsk, int64_t{1} << 60, 512, tskRead, tskClose, tskStat)) return failure();
+  bool ewf = img->ewf != nullptr;
+  auto total = img->size;
+  images[id] = std::move(img);
+  return answer("{\"size\":" + num(total) + ",\"ewf\":" + (ewf ? "true" : "false") + ",\"info\":" + info + "}}");
+}
+
+// 파티션 표 (섹터 크기와 종류를 정해서)
+EMSCRIPTEN_KEEPALIVE const char *ice_partitions(int id, int sector, int gpt) {
+  auto img = find(id);
+  if (!img) return refuse("disk image is not open");
+  img->tsk.sector_size = sector;
+  auto vs = tsk_vs_open(&img->tsk, 0, gpt ? TSK_VS_TYPE_GPT : TSK_VS_TYPE_DOS);
+  img->tsk.sector_size = 512;
+  if (!vs) return failure();
+  std::string out = "{\"table\":" + quote(tsk_vs_type_toname(vs->vstype)) + ",\"backup\":" + (vs->is_backup ? "true" : "false") + ",\"parts\":[";
+  for (TSK_PNUM_T i = 0; i < vs->part_count; i++) {
+    auto p = tsk_vs_part_get(vs, i);
+    if (!p) continue;
+    out += (i ? ",{" : "{") + std::string("\"start\":") + num(p->start * vs->block_size) + ",\"size\":" + num(p->len * vs->block_size) +
+           ",\"flags\":" + num(p->flags) + ",\"table\":" + num(p->table_num) + ",\"slot\":" + num(p->slot_num) + ",\"desc\":" + quote(p->desc) + "}";
+  }
+  tsk_vs_close(vs);
+  return answer(out + "]}");
+}
+
+// 이 자리의 파일시스템을 엶
+EMSCRIPTEN_KEEPALIVE const char *ice_volume(int id, double start) {
+  auto img = find(id);
+  if (!img) return refuse("disk image is not open");
+  auto fs = volume(img, start);
+  if (!fs) {
+    // 다시 포맷해 다른 파일시스템의 흔적이 남았으면 자동 판별은 고르지 못하고 열지 않음: 부트 섹터가 있는 것부터
+    for (auto type : {TSK_FS_TYPE_DETECT, TSK_FS_TYPE_NTFS_DETECT, TSK_FS_TYPE_FAT_DETECT}) {
+      tsk_error_reset();
+      fs = tsk_fs_open_img(&img->tsk, static_cast<TSK_OFF_T>(start), type);
+      if (fs || tsk_error_get_errno() != TSK_ERR_FS_MULTTYPE && type == TSK_FS_TYPE_DETECT) break;
+    }
+    if (!fs) return failure();
+    img->volumes[static_cast<int64_t>(start)] = fs;
+  }
+  return answer("{\"fs\":" + quote(tsk_fs_type_toname(fs->ftype)) + ",\"root\":" + num(fs->root_inum) + ",\"first\":" + num(fs->first_inum) +
+                ",\"last\":" + num(fs->last_inum) + ",\"block\":" + num(fs->block_size) + ",\"cluster\":" +
+                num(TSK_FS_TYPE_ISFAT(fs->ftype) ? static_cast<int64_t>(reinterpret_cast<FATFS_INFO *>(fs)->csize) * fs->block_size : fs->block_size) + ",\"blocks\":" + num(fs->block_count) +
+                ",\"lastBlock\":" + num(fs->last_block) + ",\"lastInImage\":" + num(std::min<int64_t>(fs->last_block, std::max<int64_t>(img->size - fs->offset, 0) / fs->block_size - 1)) + ",\"start\":" +
+                num(TSK_FS_TYPE_ISFAT(fs->ftype) ? static_cast<int64_t>(reinterpret_cast<FATFS_INFO *>(fs)->firstclustsect) * fs->block_size : 0) +
+                ",\"entries\":" + num(TSK_FS_TYPE_ISFAT(fs->ftype) ? static_cast<int64_t>(reinterpret_cast<FATFS_INFO *>(fs)->firstdatasect) * fs->block_size : 0) + "}");
+}
+
+// 폴더 하나의 항목들
+EMSCRIPTEN_KEEPALIVE const char *ice_dir(int id, double start, double inode) {
+  auto img = find(id);
+  auto fs = img ? volume(img, start) : nullptr;
+  if (!fs) return refuse("disk image is not open");
+  Dir dir(tsk_fs_dir_open_meta(fs, static_cast<TSK_INUM_T>(inode)));
+  if (!dir) return failure();
+  std::string out = "{\"entries\":[";
+  size_t n = tsk_fs_dir_getsize(dir.get());
+  for (size_t i = 0; i < n; i++) {
+    auto name = const_cast<TSK_FS_NAME *>(tsk_fs_dir_get_name(dir.get(), i));
+    File f(name ? tsk_fs_file_alloc(fs) : nullptr);
+    if (!f) continue;
+    // tsk_fs_dir_get은 순번이 다르면 메타데이터를 버림: 지우면 순번이 하나 늘어나므로 지워진 파일을 모두 잃음
+    // (fls가 쓰는 tsk_fs_dir_walk처럼 그대로 읽고, 순번이 맞는지는 부르는 쪽에서 봄)
+    f->name = name;
+    if (name->meta_addr || name->flags & TSK_FS_NAME_FLAG_ALLOC) {
+      if (fs->file_add_meta(fs, f.get(), name->meta_addr)) tsk_error_reset();
+      else if (f->meta && f->meta->flags & TSK_FS_META_FLAG_UNALLOC) img->named[fs].insert(f->meta->addr);
+    }
+    addName(out, fs, f.get());
+    f->name = nullptr; // 이름은 dir의 것
+  }
+  // 있으면 쓰는 속성을 찾아보고 없다고 남긴 것은 덜 읽은 것이 아님
+  auto why = tsk_error_get_errno();
+  bool partial = why != 0 && why != TSK_ERR_FS_ATTR_NOTFOUND;
+  tsk_error_reset();
+  return answer(out + "],\"partial\":" + (partial ? "true" : "false") + "}");
+}
+
+// 모든 폴더를 ice_dir로 읽은 뒤에: 어느 폴더에도 이름이 없는 파일(고아)을 찾을 때 엔진이 모든 폴더를 다시 훑지 않게
+// (엔진도 똑같이 폴더에서 본 지워진 파일의 번호를 모아 뺌)
+EMSCRIPTEN_KEEPALIVE int ice_walked(int id, double start) {
+  auto img = find(id);
+  auto fs = img ? volume(img, start) : nullptr;
+  if (!fs || fs->list_inum_named) return 0;
+  for (auto inode : img->named[fs]) // 작은 번호부터 (목록의 맨 앞에 붙어 빠름)
+    if (tsk_list_add(&fs->list_inum_named, inode)) return 0;
+  return 1;
+}
+
+// 번호로 찾은 파일의 메타데이터
+EMSCRIPTEN_KEEPALIVE const char *ice_meta(int id, double start, double inode) {
+  auto img = find(id);
+  auto fs = img ? volume(img, start) : nullptr;
+  if (!fs) return refuse("disk image is not open");
+  File f(tsk_fs_file_open_meta(fs, nullptr, static_cast<TSK_INUM_T>(inode)));
+  if (!f) return failure();
+  return answer(metaJson(fs, f.get(), true));
+}
+
+// 메타데이터들을 from부터 to까지에서 찾음: live면 살아 있는 것, 아니면 지워진 것 (FAT은 빈 자리를 훑음)
+EMSCRIPTEN_KEEPALIVE const char *ice_metas(int id, double start, double from, double to, int live) {
+  auto img = find(id);
+  auto fs = img ? volume(img, start) : nullptr;
+  if (!fs) return refuse("disk image is not open");
+  struct Found {
+    TSK_FS_INFO *fs;
+    std::string out;
+  } found{fs, "{\"entries\":["};
+  auto each = [](TSK_FS_FILE *f, void *ptr) {
+    auto to = static_cast<Found *>(ptr);
+    addName(to->out, to->fs, f);
+    return TSK_WALK_CONT;
+  };
+  if (tsk_fs_meta_walk(fs, static_cast<TSK_INUM_T>(from), static_cast<TSK_INUM_T>(to),
+                       static_cast<TSK_FS_META_FLAG_ENUM>((live ? TSK_FS_META_FLAG_ALLOC : TSK_FS_META_FLAG_UNALLOC) | TSK_FS_META_FLAG_USED), each, &found))
+    return failure();
+  return answer(found.out + "]}");
+}
+
+// 파일 내용의 일부 (type과 attr은 속성의 종류와 번호), 읽은 크기나 -1
+EMSCRIPTEN_KEEPALIVE int ice_read(int id, double start, double inode, int type, int attr, double off, uint8_t *buf, int len) {
+  static File open;
+  if (len < 0) { // 닫음
+    open.reset();
+    return 0;
+  }
+  auto img = find(id);
+  auto fs = img ? volume(img, start) : nullptr;
+  if (!fs) return -1;
+  static int openId;
+  static double openStart, openInode;
+  if (!open || openId != id || openStart != start || openInode != inode) {
+    open.reset(tsk_fs_file_open_meta(fs, nullptr, static_cast<TSK_INUM_T>(inode)));
+    openId = id, openStart = start, openInode = inode;
+  }
+  if (!open) return -1;
+  auto n = tsk_fs_file_read_type(open.get(), static_cast<TSK_FS_ATTR_TYPE_ENUM>(type), static_cast<uint16_t>(attr), static_cast<TSK_OFF_T>(off),
+                                 reinterpret_cast<char *>(buf), len, TSK_FS_FILE_READ_FLAG_NONE);
+  if (n < 0) tsk_error_reset();
+  return static_cast<int>(n);
+}
+
+// 윈도우의 WOF 압축 조각 하나를 풂 (lzx면 LZX, 아니면 XPRESS 허프만), 성공하면 1
+EMSCRIPTEN_KEEPALIVE int ice_unpack(int lzx, const uint8_t *in, int inSize, uint8_t *out, int outSize, int chunk) {
+  auto &ops = lzx ? lzx_decompressor_ops : xpress_decompressor_ops;
+  static void *state[2];
+  static int size[2];
+  if (state[lzx] && size[lzx] != chunk) {
+    ops.free_decompressor(state[lzx]);
+    state[lzx] = nullptr;
+  }
+  if (!state[lzx] && ops.create_decompressor(chunk, &state[lzx])) return 0;
+  size[lzx] = chunk;
+  return ops.decompress(in, inSize, out, outSize, state[lzx]) == 0;
+}
+
+// 디스크 전체에서 읽음, 읽은 크기나 -1
+EMSCRIPTEN_KEEPALIVE int ice_raw(int id, double off, uint8_t *buf, int len) {
+  auto img = find(id);
+  if (!img) return -1;
+  auto at = static_cast<int64_t>(off);
+  auto size = std::clamp<int64_t>(img->size - at, 0, len);
+  return size ? static_cast<int>(readAt(img, at, reinterpret_cast<char *>(buf), size)) : 0;
+}
+
+// first부터 count개의 블록 가운데 쓰는 것이 있는지 (1), 모두 비었는지 (0), 알 수 없는지 (-1)
+EMSCRIPTEN_KEEPALIVE int ice_used(int id, double start, double first, double count) {
+  auto img = find(id);
+  auto fs = img ? volume(img, start) : nullptr;
+  if (!fs) return -1;
+  for (auto b = static_cast<TSK_DADDR_T>(first), end = b + static_cast<TSK_DADDR_T>(count); b < end; b++) {
+    if (b > fs->last_block) return -1;
+    // 적힌 곳이 손상됐거나 이미지 밖이면 0(빈 자리)으로 읽히므로 모르는 것으로
+    if (auto at = allocationAt(fs, b); at < 0 || !intact(img, at)) return -1;
+    auto flags = fs->block_getflags(fs, b);
+    if (flags & TSK_FS_BLOCK_FLAG_ALLOC) return 1;
+    if (!(flags & TSK_FS_BLOCK_FLAG_UNALLOC)) return -1;
+  }
+  return 0;
+}
+
+// 마지막으로 물은 뒤 읽기에 문제가 있었는지: 1 읽지 못함, 2 이미지 끝을 넘음, 4 E01 손상
+EMSCRIPTEN_KEEPALIVE int ice_faults(int id) {
+  auto img = find(id);
+  if (!img) return 0;
+  int out = (img->fault ? 1 : 0) | (img->past ? 2 : 0) | (img->corrupt ? 4 : 0);
+  img->fault = img->past = img->corrupt = false;
+  return out;
+}
+
+// 손상되거나 이미지 밖인 곳을 읽은 횟수
+EMSCRIPTEN_KEEPALIVE double ice_marks(int id) {
+  auto img = find(id);
+  return img ? img->marks : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE void ice_close(int id) {
+  auto it = images.find(id);
+  if (it == images.end()) return;
+  ice_read(id, -1, 0, 0, 0, 0, nullptr, -1);
+  for (auto &v : it->second->volumes) tsk_fs_close(v.second);
+  if (it->second->ewf) {
+    libewf_handle_close(it->second->ewf, nullptr);
+    libewf_handle_free(&it->second->ewf, nullptr);
+  }
+  images.erase(it);
+}
+
+} // extern "C"

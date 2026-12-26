@@ -1,0 +1,34 @@
+# 디스크 엔진
+
+디스크 이미지의 해석은 오래 쓰인 공개 도구가 맡고, ICE는 화면에 필요한 규칙만 가집니다.
+
+| 하는 일                                     | 쓰는 것                                      |
+| ------------------------------------------- | -------------------------------------------- |
+| 파티션 표, FAT·exFAT·NTFS, 지워진 파일 찾기 | The Sleuth Kit 4.15.0                        |
+| E01 (나뉜 E01, 압축, 취득 정보)             | libewf 20140817                              |
+| Windows 시스템 파일 압축(WOF) 풀기          | wimlib 1.14.5 (XPRESS·LZX를 푸는 파일만)     |
+| 위의 것을 브라우저에 연결                   | `engine.cpp` (해석하지 않고 값을 꺼내 줌)    |
+| 덮어써짐·위치 추정·내용 불확실, 이름, 훑기  | `src/workers/disk` (TypeScript, 단위 테스트) |
+
+## 다시 만들기
+
+```sh
+cd engine/disk && ./build.sh ice_tsk_<날짜>   # 처음에는 emscripten까지 받아 몇 분
+```
+
+- 소스는 버전과 SHA-256을 고정해 받습니다. `public/wasm`에 `.js`와 `.wasm`이, `public/licenses`에 라이선스 파일이 생깁니다.
+- 배포한 엔진을 고치면 이름의 날짜를 바꾸고 `src/constants/wasm.ts`도 바꿉니다. (브라우저가 옛 파일을 쓰지 않게)
+- 스레드를 쓰지 않습니다. GitHub Pages에서는 SharedArrayBuffer를 쓸 수 없습니다.
+
+## 라이브러리를 올릴 때
+
+1. `build.sh`의 버전과 검사값을 바꿔 빌드합니다.
+2. `npx vitest run tests/unit/diskEngine.test.ts`와 `npx playwright test --project=e2e disk`를 돌립니다.
+3. `node tests/accuracy/disk.mjs --md5 <이미지>`의 결과를 앞 버전과 비교합니다.
+
+## 라이브러리가 하지 않아 ICE가 채우는 것
+
+- The Sleuth Kit은 WOF로 압축된 파일을 0으로 보여 줍니다. → `wof.ts`가 조각을 찾아 wimlib으로 풉니다.
+- The Sleuth Kit은 exFAT 시각의 시간대를 보지 않습니다. → `engine.cpp`가 값을 함께 주고 `volume.ts`가 맞춥니다.
+- libewf는 뒤쪽 조각이 빠진 E01도 그냥 엽니다. → `ewf.ts`가 먼저 확인합니다.
+- 다르게 포맷한 FAT·exFAT에서 되찾은 파일은 내용이 틀릴 수 있습니다. → `lost.ts`가 내용의 형식이 이름과 맞는 것만 표시 없이 둡니다.
