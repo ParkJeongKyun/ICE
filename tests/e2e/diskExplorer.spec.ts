@@ -885,6 +885,25 @@ test('손상된 E01의 무결성 검증: 불일치와 함께 손상된 곳이 �
   await expect(page.getByText(ko.diskExplorer.verifyDamaged)).toBeVisible();
 });
 
+test('해시가 기록되지 않은 E01: 오래 읽기 전에 비교할 수 없다고 알리고, 계산만 할 수 있음', async ({
+  page,
+}) => {
+  // hash 섹션을 빼고 끝(done) 섹션을 그 자리로
+  const bytes = readFileSync(FIXTURES.ewf);
+  const hash = bytes.lastIndexOf(Buffer.from('hash\0\0\0\0\0\0\0\0'));
+  const done = Buffer.from(bytes.subarray(-76));
+  done.writeBigUInt64LE(BigInt(hash), 16);
+  done.writeUInt32LE(adler32(done.subarray(0, 72)), 72);
+  const buffer = Buffer.concat([bytes.subarray(0, hash), done]);
+  await page.goto('/ko');
+  await openFile(page, { name: 'nohash.E01', mimeType: '', buffer });
+  await expect(page.getByText(t.verifyNoHash)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: t.verifyRun })).toHaveCount(0);
+  await page.getByRole('button', { name: t.verifyHashOnly }).click();
+  await expect(page.getByText(t.md5Now)).toBeVisible();
+  await expect(page.getByText(t.verifyNoHash)).toBeVisible();
+});
+
 test('이미지 두 개: 다른 이미지의 탭이나 파일로 가면 목록도 그 이미지의 보던 폴더로, 접은 칸은 접은 그대로', async ({
   page,
 }) => {
