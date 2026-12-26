@@ -55,6 +55,10 @@
       "a": "Yes. ICE runs the official YARA-X engine in your browser, so you can open .yar rule files and scan the open file or the files inside a disk image. A match means the rule's conditions are met. It is not proof of malware."
     },
     {
+      "q": "Which engines does ICE use, and can I trust the results?",
+      "a": "Disk images are read by The Sleuth Kit 4.15.0 and libewf, and YARA rules run on YARA-X 1.25.0, the official engine by VirusTotal. Results were checked against NIST and DFTT images with published answers, the independent forensic tool dissect and the Linux kernel. Content that may differ from the original is marked 'overwritten', 'position assumed' or 'content uncertain', and ICE tells you when something could not be read."
+    },
+    {
       "q": "Can I use the results in an investigation or in court?",
       "a": "ICE is not certified by any authority. Its results have been compared with published answers (such as NIST data sets) and other tools, but always confirm important results with a second tool. Test results and known limits are in the guide on the docs site, under Accuracy and Limits."
     },
@@ -608,12 +612,12 @@
     "diskOffset": "Disk offset",
     "fileOffset": "Offset in file",
     "encoding": "Encoding",
-    "use_free": "Free space (may be deleted content)",
+    "use_free": "Unallocated space (may be deleted content)",
     "use_used": "Outside files (folders, system area)",
     "use_unknown": "Unknown",
     "use_outside": "Outside partitions",
-    "ownerSlack": "Space left after the end of the file",
-    "ownerRecord": "In the file record (MFT)",
+    "ownerSlack": "File slack",
+    "ownerRecord": "In the MFT record",
     "ownerPacked": "Part of compressed content",
     "inFileContent": "Content of a compressed or fragmented file",
     "locating": "Checking",
@@ -624,7 +628,7 @@
     "files": "Files",
     "query": "Search term",
     "resultsOf": "Results below are for \"{query}\".",
-    "use_unsure": "In use (file not confirmed)",
+    "use_unsure": "Allocated (file not confirmed)",
     "contentRawOnly": "{names}: ICE cannot read files in these partitions, so only the raw bytes were searched.",
     "emptyRoot": "No files. Use Content above to search what is left on the disk.",
     "lostAbout": "This disk may have been formatted. You can check whether old folders remain in unallocated space.",

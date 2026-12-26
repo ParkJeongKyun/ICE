@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Markdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import styled from 'styled-components';
 
 export interface Props {
@@ -10,6 +11,12 @@ export interface Props {
 
 /** 페이지의 제목(h1)은 하나만 있도록, 글 안의 제목은 한 단계 아래로 (모양은 class로) */
 const components: Components = {
+  // 좁은 화면에서는 표만 옆으로 넘겨 봄
+  table: ({ node: _, ...props }) => (
+    <div className="table">
+      <table {...props} />
+    </div>
+  ),
   h1: ({ node: _, ...props }) => <h2 className="title" {...props} />,
   h2: ({ node: _, ...props }) => <h3 className="section" {...props} />,
   h3: ({ node: _, ...props }) => <h4 {...props} />,
@@ -28,7 +35,9 @@ const ICEMarkDown: React.FC<Props> = ({ defaultText }) => {
   return (
     <MarkdownContainer>
       <MarkDownDiv>
-        <Markdown components={components}>{defaultText}</Markdown>
+        <Markdown remarkPlugins={[remarkGfm]} components={components}>
+          {defaultText}
+        </Markdown>
       </MarkDownDiv>
     </MarkdownContainer>
   );
@@ -98,6 +107,29 @@ const MarkDownDiv = styled.div`
     padding-left: 20px;
     margin-left: 2px;
     margin-bottom: 5px;
+  }
+
+  /* 표 (정보의 엔진·검증 결과) */
+  .table {
+    margin: 8px 0;
+    overflow-x: auto;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 4px 8px;
+    border: 1px solid var(--main-line-color);
+    text-align: left;
+    word-break: keep-all;
+  }
+
+  th {
+    background-color: var(--main-hover-color);
+    font-weight: 600;
   }
 
   img {

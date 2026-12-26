@@ -67,6 +67,7 @@ export default function JsonLd({ locale }: JsonLdProps) {
     url: currentUrl,
     applicationCategory: 'SecurityApplication',
     operatingSystem: 'Any',
+    softwareVersion: process.env.NEXT_PUBLIC_APP_VERSION,
     browserRequirements: 'Requires JavaScript and WebAssembly',
     isAccessibleForFree: true,
     screenshot: `${SITE_URL}/images/sample/sample${isKo ? '' : '_en'}.webp`,

@@ -2,22 +2,43 @@
 
 # Introduction
 
-✨ This web app **works without installation**,
-and is a **static digital forensics web application**
-that **does not upload files or personal information to the server**.
+**A digital forensics tool that runs in your browser, with nothing to install.** Files are never uploaded.
 
----
+| Target | Features |
+| --- | --- |
+| Any file | Hex and text viewer, search, data inspector, hashes, YARA |
+| Disk images (dd, E01) | Filesystem browsing, deleted files, whole-image search, timeline, export |
+| Photos, PNG | EXIF, GPS, text chunks (AI prompts) |
+| Executables (EXE, DLL) | Headers, sections, imports and exports, signatures |
+| Findings | Notes, bookmarks, reports (HTML, CSV) |
 
-- It is a serverless static web app that runs on your browser. ❄️
-- Files are not saved or uploaded to the server when you open them.
-- It offers a hex viewer, EXIF and PE analysis, a disk image explorer and search (dd, E01), YARA rules, hashes, notes and reports.
-- It is not a certified tool. Confirm important results with a second tool. ([Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits))
-- We plan to keep updating, so please give us your support!
-- If you encounter any bugs, please contact [dbzoseh84@gmail.com](mailto:dbzoseh84@gmail.com) :)
+# Engines and Reliability
+
+Widely used open-source engines interpret the data. They run inside your browser and only read your files.
+
+| Function | Engine | Version |
+| --- | --- | --- |
+| Partitions, filesystems, deleted files | The Sleuth Kit (the engine behind Autopsy) | 4.15.0 |
+| E01 | libewf | 20140817 |
+| YARA | YARA-X (official, by VirusTotal) | 1.25.0 |
+| EXIF, PE | go-exif, saferwall/pe | 3.0.1, 1.6.5 |
+
+Results were checked against images with published answers and against other tools.
+
+| Reference | Size | Result |
+| --- | --- | --- |
+| NIST Hacking Case and DFTT answers | 6 images | Same (3 fragmented files deleted on FAT cannot be recovered) |
+| dissect (an independent forensic tool) | MD5 of 91,000 Windows files | Same except 212, where 7-Zip agrees with ICE |
+| Linux kernel | 100,000 ext4 items | Same |
+| Official YARA-X | 14 rules, 696 files | Same |
+
+- Content that may differ from the original is marked **overwritten**, **position assumed** or **content uncertain**.
+- ICE is not a certified tool. Confirm important results with a second tool.
+- All results and limits: [Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits)
 
 # [How to Use](https://docs.ice-forensic.com/en/ice/guide)
 
-Click the "How to Use" link above to see detailed instructions.
+The docs site has an illustrated guide.
 
 ## 👨‍💻 [Developer](/en/about)
 
@@ -29,23 +50,20 @@ Stay healthy and happy :)
 
 # 🤖 Connect an AI Agent (Experimental)
 
-In Chrome, ICE provides analysis tools so that AI agents can analyze the files you opened in ICE ([WebMCP](https://developer.chrome.com/docs/ai/webmcp)).
-
-- Open files and their real types, hex view, text/hex search, EXIF/PNG/PE results, string extraction, hashes, and showing a position in the hex viewer
-- Disk images (dd, E01): partitions and folder listings (including deleted files), E01 acquisition details, and opening files inside them as tabs for analysis
-- Whole-image search by name, extension mismatches, and a timeline
-- Everything except moving the view, adding to the explorer and opening files is read-only, and only the results the agent requests are passed to the agent you connected ([Privacy Policy](/en/privacy))
-
-**Using it with Claude Code**
+In Chrome 149 or later, AI agents can use ICE's analysis tools. ([WebMCP](https://developer.chrome.com/docs/ai/webmcp))
 
 ```bash
 claude mcp add -s user chrome-devtools -- npx chrome-devtools-mcp@latest --categoryExperimentalWebmcp
 ```
 
-Restart Claude Code, then ask something like "Open www.ice-forensic.com, upload photo.jpg and tell me where and with what camera it was taken".
+Restart Claude Code, then ask something like "Open www.ice-forensic.com, upload photo.jpg and tell me where and with what camera it was taken". The file must be inside the folder where you started Claude Code.
 
-- This is an experimental feature for Chrome 149 or later and may change or stop working.
-- Files the agent uploads must be inside the folder where you started Claude Code.
+| Tools | Contents |
+| --- | --- |
+| Files | Format, hex, search, strings, hashes, EXIF, PNG, PE |
+| Disk images | Folders (including deleted files), E01 acquisition details, search by name, timeline |
+
+No tool changes your files, and only the results the agent asks for are sent to it. ([Privacy Policy](/en/privacy))
 
 # Usage Example Screens
 
@@ -59,7 +77,7 @@ Restart Claude Code, then ask something like "Open www.ice-forensic.com, upload 
 
 ## 📝 [Release Notes](https://github.com/ParkJeongKyun/ICE/releases)
 
-You can check the release notes at the "Release Notes" link above. (Notes up to v2026.03.18 are in the [docs site](https://docs.ice-forensic.com/en/ice/release))
+Notes up to v2026.03.18 are on the [docs site](https://docs.ice-forensic.com/en/ice/release).
 
 ## 🛠️ Tech Stack
 
@@ -103,7 +121,7 @@ Full license texts: [web page](/licenses/web.txt) and [file type, photo and PE e
 - [Nominatim - Open Source Geocoding](https://nominatim.org/)
 - [react-resizable-layout - Resizable Layout Components for React](https://www.npmjs.com/package/react-resizable-layout)
 - [Floating UI - Tooltip and Popover Positioning Library](https://floating-ui.com/)
-- [React Markdown - Markdown Renderer](https://github.com/remarkjs/react-markdown)
+- [React Markdown](https://github.com/remarkjs/react-markdown), [remark-gfm](https://github.com/remarkjs/remark-gfm) - Markdown Renderer
 - [mitt - Lightweight Event Emitter](https://github.com/developit/mitt)
 - [Day.js - Date and Time Library](https://day.js.org/)
 - [Google Analytics - Web Analytics Service](https://analytics.google.com/analytics/web/)
@@ -111,10 +129,8 @@ Full license texts: [web page](/licenses/web.txt) and [file type, photo and PE e
 
 # [Privacy Policy](/en/privacy)
 
-You can check the privacy policy at the "Privacy Policy" link above.
-
 # Contact
 
-For inquiries, please contact the email below.
+Send bug reports and questions by email or to [GitHub Issues](https://github.com/ParkJeongKyun/ICE/issues).
 
 - [dbzoseh84@gmail.com](mailto:dbzoseh84@gmail.com)

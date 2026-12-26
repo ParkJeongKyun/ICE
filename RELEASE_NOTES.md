@@ -19,9 +19,11 @@
 - **Better search in files**
   - Text search now covers UTF-8, UTF-16LE, CP949 and CP1252 at once, and hex search accepts wildcards (`4D ?? 5A`). Matches are listed with the surrounding content, and you can continue past the first 1,000.
 - **New layout**
-  - Show the file list, the hex view, or both side by side in the center. Tools on the right are grouped into **Search**, **Convert** and **Notes** tabs.
+  - The file list of a disk image is on top, with the hex, text and analysis views of the open file below. Tools on the right are grouped into **Search**, **Convert** and **Notes** tabs.
   - The **Explorer** lists every file you open. Closing a tab keeps the file there, so you can click it to open it again. Right-click a tab to close the others or close all.
   - You can open several files at once, and choose local time or UTC in Settings.
+- **Text view**
+  - Read any file as text in UTF-8, UTF-16, CP949 or Windows-1252. Text you select is also selected in the hex view.
 - **Maps no longer load by themselves** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
   - A photo's coordinates are sent to OpenStreetMap only after you click **Show Map**. To load maps automatically as before, turn it on in Settings.
 - **More reliable photo and hex results**
@@ -43,16 +45,16 @@ ICE is not a certified forensic tool. Check important results with another tool;
 - **새 디스크 엔진과 더 많은 파일시스템** ([#26](https://github.com/ParkJeongKyun/ICE/issues/26))
   - 디스크 이미지를 오래 쓰인 공개 포렌식 도구로 읽습니다. 파티션과 파일시스템은 The Sleuth Kit, E01은 libewf를 쓰며, 모두 브라우저 안에서 돕니다.
   - exFAT, ext2·3·4(리눅스), HFS+와 APFS(Mac), UFS, CD(ISO 9660)를 지원합니다. XFS, Btrfs, Ex01은 아직 지원하지 않습니다.
-  - **E01 무결성 검증**: 디스크 전체의 해시를 다시 계산해 취득할 때 적은 값과 비교합니다(파일 정보 → 무결성 검증).
-  - **지워진 폴더 찾기**: 빠른 포맷한 FAT·exFAT 드라이브에서 폴더와 파일을 찾습니다.
-  - 지워진 파일의 내용이 틀릴 수 있으면(다른 파일이 덮어쓴 경우 등) 표시합니다. 이미지에서 읽지 못한 곳이 있으면 조용히 빼지 않고 오류나 안내로 알립니다.
+  - **E01 무결성 검증**: 디스크 전체의 해시를 다시 계산해 획득 시 기록된 값과 비교합니다(파일 정보 → 무결성 검증).
+  - **삭제된 폴더 검색**: 빠른 포맷한 FAT·exFAT 드라이브에서 폴더와 파일을 찾습니다.
+  - 삭제된 파일의 내용이 원본과 다를 수 있으면(다른 파일이 덮어쓴 경우 등) 표시합니다. 이미지에서 읽지 못한 곳이 있으면 조용히 빼지 않고 오류나 안내로 알립니다.
   - NTFS 파일의 시각 8가지를 모두 보여 주고, 암호화된 파일과 볼륨을 표시합니다.
-- **디스크 이미지 전체에서 찾기**
-  - 이름이나 경로로 찾고, 확장자와 내용이 다른 파일을 골라 볼 수 있습니다.
-  - 지워진 자리와 빈 곳까지 디스크 전체의 내용에서 찾고, 찾은 곳이 어느 파일인지 보여 줍니다.
+- **디스크 이미지 전체 검색**
+  - 이름이나 경로로 검색하고, 확장자와 내용이 다른 파일을 골라 볼 수 있습니다.
+  - 비할당 영역을 포함한 디스크 전체의 내용을 검색하고, 결과가 어느 파일의 것인지 보여 줍니다.
   - **타임라인**: 모든 파일의 시각을 순서대로 보고 기간을 좁힐 수 있습니다.
-  - 파일과 폴더를 여러 개 골라 MD5·SHA-256과 함께 ZIP 하나로 내보냅니다. 찾은 결과는 CSV로 저장할 수 있습니다.
-- **야라 규칙**
+  - 파일과 폴더를 여러 개 골라 MD5·SHA-256과 함께 ZIP 하나로 내보냅니다. 검색 결과는 CSV로 저장할 수 있습니다.
+- **YARA 규칙**
   - 열린 파일이나 디스크 이미지 안의 파일을 공식 YARA-X 엔진으로 검사합니다. 규칙 파일을 열거나 직접 입력할 수 있습니다. 일치는 규칙의 조건에 맞는다는 뜻이며, 악성코드라는 뜻은 아닙니다.
 - **메모·북마크와 보고서**
   - 떠 있는 창에 사건 메모를 적고, 파일이나 바이트 범위를 메모와 함께 북마크합니다.
@@ -61,14 +63,16 @@ ICE is not a certified forensic tool. Check important results with another tool;
 - **파일 안 검색 개선**
   - 텍스트는 UTF-8, UTF-16LE, CP949, CP1252를 한꺼번에 찾고, Hex는 와일드카드(`4D ?? 5A`)를 쓸 수 있습니다. 결과가 앞뒤 내용과 함께 목록으로 나오고, 1,000개가 넘으면 이어서 찾을 수 있습니다.
 - **새 화면 구성**
-  - 가운데에 파일 목록, 헥스 뷰어, 또는 둘을 나란히 볼 수 있습니다. 오른쪽 도구는 **검색**, **변환**, **메모** 탭으로 묶었습니다.
+  - 위에는 디스크 이미지의 파일 목록, 아래에는 연 파일의 헥스·텍스트·분석 결과가 표시됩니다. 오른쪽 도구는 **검색**, **변환**, **메모** 탭으로 묶었습니다.
   - **탐색기**에 연 파일이 모두 나옵니다. 탭을 닫아도 남아 있어서, 누르면 다시 열립니다. 탭을 오른쪽 클릭하면 다른 탭이나 모든 탭을 한 번에 닫을 수 있습니다.
   - 파일을 여러 개 한꺼번에 열 수 있고, 설정에서 시간대를 현지 시각이나 UTC로 고를 수 있습니다.
+- **텍스트 보기**
+  - 모든 파일을 UTF-8, UTF-16, CP949, Windows-1252 텍스트로 볼 수 있습니다. 선택한 텍스트는 헥스에서도 같은 바이트가 선택됩니다.
 - **지도를 저절로 불러오지 않음** ([#27](https://github.com/ParkJeongKyun/ICE/issues/27))
   - **지도 보기**를 눌러야 사진의 좌표가 OpenStreetMap으로 전송됩니다. 예전처럼 자동으로 보려면 설정에서 켜세요.
 - **사진 분석과 헥스 뷰어의 정확도 개선**
   - 말없이 빠지던 EXIF 태그(모르는 태그, 규격과 다른 종류로 적힌 태그)를 모두 보여 줍니다. 일부 휴대폰 사진의 GPS도 이제 나옵니다. WebP와 AVIF 사진의 EXIF도 읽습니다.
-  - GPS 값이 비었거나 잘못된 사진이 지도에서 엉뚱한 곳을 가리키지 않고, 손상된 EXIF는 "찾은 정보 없음"이 아니라 손상으로 알립니다.
+  - GPS 값이 비었거나 잘못된 사진이 지도에서 엉뚱한 곳을 가리키지 않고, 손상된 EXIF는 "발견된 정보 없음"이 아니라 손상으로 알립니다.
   - 심하게 망가진 사진 하나 때문에 그 뒤에 연 사진까지 분석하지 못하던 문제를 고쳤습니다.
   - 더는 읽을 수 없는 파일의 탭으로 바꾸면 앞 파일의 바이트가 남지 않고 빈칸으로 보입니다.
   - 1초 이르게 나올 수 있던 OLE 날짜, PE 인증서의 위치, 16진수 변환의 `0x` 입력을 고쳤습니다.
@@ -77,7 +81,7 @@ ICE is not a certified forensic tool. Check important results with another tool;
 - **AI 에이전트(WebMCP)**
   - 새 도구 `ice_disk_search`: 디스크 이미지에서 이름으로 찾거나 타임라인을 만듭니다.
 
-ICE는 공인된 인증을 받은 포렌식 도구가 아닙니다. 중요한 결과는 다른 도구로도 확인하세요. 무엇을 시험했고 무엇을 지원하지 않는지는 [정확도와 한계](https://docs.ice-forensic.com/ko/ice/guide/accuracy)에 있습니다.
+ICE는 공인된 인증을 받은 포렌식 도구가 아닙니다. 중요한 결과는 다른 도구로도 확인하세요. 무엇을 시험했고 무엇을 지원하지 않는지는 [엔진과 신뢰도](https://docs.ice-forensic.com/ko/ice/guide/accuracy)에 있습니다.
 
 </details>
 
