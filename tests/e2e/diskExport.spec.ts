@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURES, openFile } from './helpers';
+import { FIXTURES, openFile, choose } from './helpers';
 import ko from '../../src/locales/ko/translation.json';
 
 const t = ko.diskExplorer;
@@ -129,7 +129,7 @@ test.describe('여러 파일 내보내기', () => {
     const open = page.getByRole('button', { name: t.searchAll });
     await expect(open).toBeEnabled({ timeout: 60_000 });
     await open.click();
-    await search(page).getByLabel(t.kind).selectOption(t.kindMismatch);
+    await choose(search(page).getByLabel(t.kind), t.kindMismatch);
     const found = search(page).getByRole('row', {
       name: `IMG_0001.TXT (${t.mismatch})`,
     });

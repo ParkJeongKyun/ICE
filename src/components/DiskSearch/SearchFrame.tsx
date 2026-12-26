@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
+import Select from '@/components/common/Select/Select';
 import FoldButton from '@/components/TabWindow/FoldButton';
 import DiskPane from '@/components/DiskPane/DiskPane';
 import DiskNav from '@/components/DiskNav/DiskNav';
@@ -11,7 +12,7 @@ import {
   ListHeader,
 } from '@/components/DiskFileList/DiskFileList.styles';
 import { HintBtn } from '@/components/DiskTree/DiskTree.styles';
-import { Controls, Note, Select, Spacer } from './DiskSearch.styles';
+import { Controls, Note, Spacer } from './DiskSearch.styles';
 
 /** 이미지 전체를 보는 창들(찾기, 내용, 타임라인, 야라)의 머리와 틀 */
 const SearchFrame: React.FC<{
@@ -50,18 +51,13 @@ const SearchFrame: React.FC<{
       <Controls>
         {images.length > 1 && (
           <Select
-            aria-label={t('searchImage')}
+            label={t('searchImage')}
             value={imageKey}
-            onChange={(e) => openSearch(e.target.value)}
-          >
-            {images
+            options={images
               .filter((i) => i.info || i.key === imageKey)
-              .map((i) => (
-                <option key={i.key} value={i.key}>
-                  {i.file.name}
-                </option>
-              ))}
-          </Select>
+              .map((i) => ({ value: i.key, label: i.file.name }))}
+            onChange={openSearch}
+          />
         )}
         {controls}
       </Controls>

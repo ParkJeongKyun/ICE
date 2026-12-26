@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURES, confirmRemove, openFile } from './helpers';
+import { FIXTURES, confirmRemove, openFile, choose } from './helpers';
 import ko from '../../src/locales/ko/translation.json';
 
 const t = ko.diskExplorer;
@@ -55,7 +55,7 @@ test.describe('이미지 전체 찾기 · 타임라인', () => {
 
   test('지워진 항목만, CSV로 저장', async ({ page }) => {
     await openSearch(page, FIXTURES.disk);
-    await panel(page).getByLabel(t.kind).selectOption(t.kindDeleted);
+    await choose(panel(page).getByLabel(t.kind), t.kindDeleted);
     await expect(rows(page).first()).toHaveAttribute(
       'aria-label',
       new RegExp(t.deleted)

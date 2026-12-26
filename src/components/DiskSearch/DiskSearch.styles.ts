@@ -55,11 +55,6 @@ export const Field = styled.input`
   }
 `;
 
-export const Select = styled(Field).attrs({ as: 'select' })`
-  max-width: 160px;
-  background: var(--main-bg-color);
-`;
-
 /** 창 종류 (좁으면 옆으로 밀어 봄) */
 export const ViewTabs = styled.div`
   display: flex;

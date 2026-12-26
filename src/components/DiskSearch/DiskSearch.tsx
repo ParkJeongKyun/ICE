@@ -7,6 +7,7 @@ import ResultGrid, {
 } from '@/components/ResultGrid/ResultGrid';
 import { useOpenRow } from '@/hooks/useOpenRow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Select from '@/components/common/Select/Select';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
@@ -65,7 +66,6 @@ import {
   Mismatch,
   Note,
   SEARCH_COLUMNS,
-  Select,
   TIMELINE_COLUMNS,
 } from './DiskSearch.styles';
 
@@ -546,18 +546,11 @@ const SearchPanel: React.FC<{
             aria-label={t('searchName')}
           />
           <Select
-            aria-label={t('kind')}
+            label={t('kind')}
             value={kind}
-            onChange={(e) =>
-              change({ kind: e.target.value as DiskQuery['kind'] })
-            }
-          >
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {t(KIND_LABEL[k])}
-              </option>
-            ))}
-          </Select>
+            options={KINDS.map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
+            onChange={(k) => change({ kind: k })}
+          />
           {timeline && (
             <>
               {(['from', 'to'] as const).map((k) => (

@@ -7,6 +7,7 @@ import ResultGrid, {
 } from '@/components/ResultGrid/ResultGrid';
 import { useOpenRow } from '@/hooks/useOpenRow';
 import React, { useEffect, useRef } from 'react';
+import Select from '@/components/common/Select/Select';
 import { useTranslations } from 'next-intl';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { CaseButton } from '@/components/Searcher/Searcher.styles';
@@ -29,13 +30,7 @@ import { saveFile } from '@/utils/saveFile';
 import PeekBox from './PeekBox';
 import { useFollowRow } from '@/hooks/useVirtualRows';
 import SearchFrame from './SearchFrame';
-import {
-  CONTENT_COLUMNS,
-  ContentText,
-  Field,
-  Note,
-  Select,
-} from './DiskSearch.styles';
+import { CONTENT_COLUMNS, ContentText, Field, Note } from './DiskSearch.styles';
 
 /** 디스크 이미지 전체의 내용에서 찾기 (지워진 자리와 빈 곳까지) */
 const ContentPanel: React.FC<{
@@ -181,14 +176,15 @@ const ContentPanel: React.FC<{
       }
       controls={
         <>
-          <Select
-            aria-label={tSearch('typeLabel')}
+          <Select<PatternKind>
+            label={tSearch('typeLabel')}
             value={kind}
-            onChange={(e) => pattern.setKind(e.target.value as PatternKind)}
-          >
-            <option value="text">{tSearch('textOption')}</option>
-            <option value="hex">{tSearch('hexOption')}</option>
-          </Select>
+            options={[
+              { value: 'text', label: tSearch('textOption') },
+              { value: 'hex', label: tSearch('hexOption') },
+            ]}
+            onChange={pattern.setKind}
+          />
           <Field
             type="search"
             value={pattern.input}

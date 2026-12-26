@@ -32,11 +32,10 @@ import {
   ReportSection,
   ReportLink,
   SponsorLink,
-  SelectWrapper,
-  StyledSelect,
   SettingsGrid,
   ResetButton,
 } from './SettingsModal.styles';
+import Select from '@/components/common/Select/Select';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import {
   useFloating,
@@ -290,102 +289,69 @@ const SettingsModal: React.FC = () => {
 
                       <SettingsRow>
                         <SettingsLabel>{t('ui.bytesPerLine')}</SettingsLabel>
-                        <SelectWrapper>
-                          <StyledSelect
-                            value={config.ui.bytesPerLine}
-                            onChange={(e) =>
-                              handleUIChange(
-                                'bytesPerLine',
-                                parseInt(e.target.value)
-                              )
-                            }
-                          >
-                            <option value="8">8</option>
-                            <option value="16">16</option>
-                            <option value="32">32</option>
-                            <option value="64">64</option>
-                          </StyledSelect>
-                        </SelectWrapper>
+                        <Select
+                          label={t('ui.bytesPerLine')}
+                          value={String(config.ui.bytesPerLine)}
+                          options={['8', '16', '32', '64'].map((v) => ({
+                            value: v,
+                            label: v,
+                          }))}
+                          onChange={(v) =>
+                            handleUIChange('bytesPerLine', parseInt(v))
+                          }
+                        />
                       </SettingsRow>
                       <SettingsRow>
                         <SettingsLabel>{t('ui.numberBase')}</SettingsLabel>
-                        <SelectWrapper>
-                          <StyledSelect
-                            value={config.ui.numberBase}
-                            onChange={(e) =>
-                              handleUIChange('numberBase', e.target.value)
-                            }
-                          >
-                            <option value="binary">
-                              {t('ui.numberBaseOptions.binary')}
-                            </option>
-                            <option value="octal">
-                              {t('ui.numberBaseOptions.octal')}
-                            </option>
-                            <option value="decimal">
-                              {t('ui.numberBaseOptions.decimal')}
-                            </option>
-                            <option value="hexadecimal">
-                              {t('ui.numberBaseOptions.hexadecimal')}
-                            </option>
-                          </StyledSelect>
-                        </SelectWrapper>
+                        <Select
+                          label={t('ui.numberBase')}
+                          value={config.ui.numberBase}
+                          options={(
+                            [
+                              'binary',
+                              'octal',
+                              'decimal',
+                              'hexadecimal',
+                            ] as const
+                          ).map((v) => ({
+                            value: v,
+                            label: t(`ui.numberBaseOptions.${v}`),
+                          }))}
+                          onChange={(v) => handleUIChange('numberBase', v)}
+                        />
                       </SettingsRow>
                       <SettingsRow>
                         <SettingsLabel>{t('ui.encoding')}</SettingsLabel>
-                        <SelectWrapper>
-                          <StyledSelect
-                            value={config.ui.encoding}
-                            onChange={(e) =>
-                              handleUIChange('encoding', e.target.value)
-                            }
-                          >
-                            {encodingOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </StyledSelect>
-                        </SelectWrapper>
+                        <Select
+                          label={t('ui.encoding')}
+                          value={config.ui.encoding}
+                          options={encodingOptions}
+                          onChange={(v) => handleUIChange('encoding', v)}
+                        />
                       </SettingsRow>
                       <SettingsRow>
                         <SettingsLabel>{t('ui.dateFormat')}</SettingsLabel>
-                        <SelectWrapper>
-                          <StyledSelect
-                            value={config.ui.dateFormat}
-                            onChange={(e) =>
-                              handleUIChange('dateFormat', e.target.value)
-                            }
-                          >
-                            <option value="ISO">
-                              {t('ui.dateFormatOptions.ISO')}
-                            </option>
-                            <option value="US">
-                              {t('ui.dateFormatOptions.US')}
-                            </option>
-                            <option value="KO">
-                              {t('ui.dateFormatOptions.KO')}
-                            </option>
-                          </StyledSelect>
-                        </SelectWrapper>
+                        <Select
+                          label={t('ui.dateFormat')}
+                          value={config.ui.dateFormat}
+                          options={(['ISO', 'US', 'KO'] as const).map((v) => ({
+                            value: v,
+                            label: t(`ui.dateFormatOptions.${v}`),
+                          }))}
+                          onChange={(v) => handleUIChange('dateFormat', v)}
+                        />
                       </SettingsRow>
                       <SettingsRow>
                         <SettingsLabel>{t('ui.timeZone')}</SettingsLabel>
-                        <SelectWrapper>
-                          <StyledSelect
-                            value={config.ui.timeZone}
-                            onChange={(e) =>
-                              handleUIChange('timeZone', e.target.value)
-                            }
-                          >
-                            <option value="local">
-                              {t('ui.timeZoneOptions.local')}
-                            </option>
-                            <option value="utc">
-                              {t('ui.timeZoneOptions.utc')}
-                            </option>
-                          </StyledSelect>
-                        </SelectWrapper>
+                        <Select
+                          label={t('ui.timeZone')}
+                          value={config.ui.timeZone}
+                          options={(['local', 'utc'] as const).map((v) => ({
+                            value: v,
+                            label: t(`ui.timeZoneOptions.${v}`),
+                          }))}
+                          onChange={(v) => handleUIChange('timeZone', v)}
+                        />
                       </SettingsRow>
                     </SettingsSection>
                   </div>

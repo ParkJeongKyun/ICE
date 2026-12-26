@@ -230,32 +230,6 @@ export const SponsorLink = styled.a`
   }
 `;
 
-export const SelectWrapper = styled.div`
-  padding: 0;
-  border-radius: 3px;
-  border: 1px solid var(--main-line-color);
-  background: var(--main-bg-color);
-  cursor: pointer;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-
-  &:hover {
-    background-color: var(--main-hover-color);
-  }
-`;
-
-export const StyledSelect = styled.select`
-  width: 100%;
-  background: transparent;
-  border: none;
-  color: var(--main-color);
-  font-size: 0.75rem;
-  cursor: pointer;
-  outline: none;
-  padding: calc(4px + var(--touch-row) / 4) 6px;
-`;
-
 export const ResetButton = styled.button`
   width: 100%;
   padding: 6px 8px;

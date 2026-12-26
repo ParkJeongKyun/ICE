@@ -1,23 +1,6 @@
 import styled from 'styled-components';
 import { PlainIconButton } from '@/components/common/Btn/IconButton';
 
-export const SearchSelect = styled.select`
-  width: 100%;
-  outline: none;
-  color: var(--main-color);
-  border: none;
-  background-color: var(--main-bg-color);
-  font-size: 0.75rem;
-  min-height: 25px;
-  border-radius: 5px;
-  &:focus,
-  &:hover {
-    outline: none;
-    border: none;
-    background-color: var(--main-hover-color-primary);
-  }
-`;
-
 export const SearchDiv = styled.div`
   display: flex;
   text-align: center;

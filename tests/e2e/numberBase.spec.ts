@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import messages from '../../src/locales/ko/messages/messages.json';
-import { FIXTURES, openFile, selectedOffset } from './helpers';
+import { FIXTURES, openFile, selectedOffset, choose } from './helpers';
 
 test('진법을 바꾸면 적은 글자가 아니라 값이 남음', async ({ page }) => {
   const t = ko.offsetNavigator;
@@ -14,11 +14,10 @@ test('진법을 바꾸면 적은 글자가 아니라 값이 남음', async ({ pa
   await page
     .getByRole('button', { name: ko.settings.title, exact: true })
     .click();
-  await page
-    .getByRole('dialog')
-    .locator('select')
-    .filter({ hasText: ko.settings.ui.numberBaseOptions.binary })
-    .selectOption('binary');
+  await choose(
+    page.getByRole('combobox', { name: ko.settings.ui.numberBase }),
+    ko.settings.ui.numberBaseOptions.binary
+  );
   await page.keyboard.press('Escape');
   const binary = page.getByPlaceholder(t.binPlaceholder);
   await expect(binary).toHaveValue('10010');

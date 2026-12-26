@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import { openFile, patternFile } from './helpers';
+import { openFile, patternFile, choose } from './helpers';
 
 /** 데이터 검사 패널의 time_t (32비트) 값 */
 async function inspectedTimeT32(page: Page) {
@@ -31,10 +31,10 @@ test('날짜 형식을 바꾸면 선택한 값의 시간 표시가 바로 바뀜
 
   // 설정에서 날짜 형식을 US (MM/DD/YYYY)로 (다른 바이트는 고르지 않음)
   await page.getByRole('button', { name: ko.settings.title }).click();
-  await page
-    .locator('select')
-    .filter({ has: page.locator('option[value="US"]') })
-    .selectOption('US');
+  await choose(
+    page.getByRole('combobox', { name: ko.settings.ui.dateFormat }),
+    ko.settings.ui.dateFormatOptions.US
+  );
   await page.keyboard.press('Escape');
 
   await expect.poll(() => inspectedTimeT32(page)).toMatch(/^01\/01\/1970 /);
@@ -51,10 +51,10 @@ test('시간대를 UTC로 바꾸면 UTC 시각과 차이(+00:00)를 바로 보�
   await input.press('Enter');
 
   await page.getByRole('button', { name: ko.settings.title }).click();
-  await page
-    .locator('select')
-    .filter({ has: page.locator('option[value="utc"]') })
-    .selectOption('utc');
+  await choose(
+    page.getByRole('combobox', { name: ko.settings.ui.timeZone }),
+    ko.settings.ui.timeZoneOptions.utc
+  );
   await page.keyboard.press('Escape');
 
   await expect

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef } from 'react';
+import Select from '@/components/common/Select/Select';
 import { useTranslations } from 'next-intl';
 import Collapse from '@/components/common/Collapse/Collapse';
 import IconButton from '@/components/common/Btn/IconButton';
@@ -28,7 +29,6 @@ import {
   SearchInput,
   SearchLabel,
   SearchResultBar,
-  SearchSelect,
 } from './Searcher.styles';
 import { useSearch } from './useSearch';
 
@@ -71,14 +71,16 @@ const Searcher: React.FC = () => {
       <SearchDiv>
         <SearchLabel>{t('typeLabel')}</SearchLabel>
         <SearchData>
-          <SearchSelect
+          <Select<PatternKind>
+            variant="line"
+            label={t('typeLabel')}
             value={kind}
-            onChange={(e) => pattern.setKind(e.target.value as PatternKind)}
-            aria-label={t('typeLabel')}
-          >
-            <option value="text">{t('textOption')}</option>
-            <option value="hex">{t('hexOption')}</option>
-          </SearchSelect>
+            options={[
+              { value: 'text', label: t('textOption') },
+              { value: 'hex', label: t('hexOption') },
+            ]}
+            onChange={pattern.setKind}
+          />
         </SearchData>
       </SearchDiv>
       <SearchDiv>

@@ -289,12 +289,12 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
           )}
           {!isEmpty && (
             <Select
+              variant="bar"
+              label={t('footer.encoding')}
               value={config.ui.encoding}
               options={encodingOptions}
-              onChange={(value) =>
-                updateConfig({
-                  ui: { ...config.ui, encoding: value as EncodingType },
-                })
+              onChange={(encoding) =>
+                updateConfig({ ui: { ...config.ui, encoding } })
               }
               tooltip={t('footer.encoding')}
             />

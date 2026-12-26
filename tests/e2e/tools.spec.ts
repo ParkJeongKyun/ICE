@@ -6,12 +6,19 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import { FIXTURES, PNG_TEXT, openFile, selectedOffset } from './helpers';
+import {
+  FIXTURES,
+  PNG_TEXT,
+  openFile,
+  selectedOffset,
+  choose,
+} from './helpers';
 
 async function search(page: Page, type: 'hex' | 'text', value: string) {
-  await page
-    .getByRole('combobox', { name: ko.searcher.typeLabel })
-    .selectOption(type);
+  await choose(
+    page.getByRole('combobox', { name: ko.searcher.typeLabel }),
+    type === 'hex' ? ko.searcher.hexOption : ko.searcher.textOption
+  );
   const input = page.getByRole('textbox', { name: ko.searcher.searchLabel });
   await input.fill(value);
   await input.press('Enter');

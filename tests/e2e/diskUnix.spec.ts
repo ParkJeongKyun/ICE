@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import { openFile, presetConfig } from './helpers';
+import { openFile, presetConfig, choose } from './helpers';
 
 const t = ko.diskExplorer;
 const node = (page: Page, name: string) =>
@@ -56,11 +56,12 @@ test('HFS+: 리소스 포크를 따로 열어 봄', async ({ page }, info) => {
     'fork.txt'
   );
   await expect(skipped).toHaveCount(0);
-  await page
-    .getByRole('region', { name: t.searchAll })
-    .getByRole('combobox')
-    .last()
-    .selectOption({ label: t.kindDeleted });
+  await choose(
+    page
+      .getByRole('region', { name: t.searchAll })
+      .getByRole('combobox', { name: t.kind }),
+    t.kindDeleted
+  );
   await expect(skipped).toBeVisible();
   await page.getByRole('button', { name: t.files, exact: true }).click();
   await node(page, 'fork.txt:rsrc').click();

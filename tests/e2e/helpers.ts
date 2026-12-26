@@ -7,7 +7,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import fixtureValues from '../fixtures/values.json';
 
@@ -178,4 +178,11 @@ export function ewfWithoutHash() {
   done.writeUInt32LE(adler32(done.subarray(0, 72)), 72);
   const buffer = Buffer.concat([bytes.subarray(0, hash), done]);
   return { name: 'nohash.E01', mimeType: '', buffer };
+}
+
+/** 목록에서 고름 (box: 접힌 목록의 단추) */
+export async function choose(box: Locator, label: string) {
+  await box.click();
+  await box.page().getByRole('option', { name: label, exact: true }).click();
+  await expect(box).toHaveText(label);
 }

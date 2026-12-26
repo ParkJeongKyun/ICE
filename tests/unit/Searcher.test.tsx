@@ -98,7 +98,11 @@ it('실패하면 없다고 하지 않고, 다시 누르면 다시 찾음', async
 it('잘못 쓴 헥스는 이유를 보이고 찾지 않음', async () => {
   execute.mockClear();
   render(<Searcher />);
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'hex' } });
+  await act(async () => void fireEvent.mouseDown(screen.getByRole('combobox')));
+  fireEvent.click(
+    // (jsdom은 popover를 숨긴 것으로 봄)
+    screen.getByRole('option', { name: 'hexOption', hidden: true })
+  );
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ABC' } });
   expect(screen.getByText('oddDigits')).toBeTruthy();
   await press();

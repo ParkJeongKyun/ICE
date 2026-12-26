@@ -14,7 +14,7 @@ export const encodingOptions = [
   { value: 'oem', label: 'OEM(CP437)' },
   { value: 'mac', label: 'Macintosh(Mac Roman)' },
   { value: 'ebcdic', label: 'EBCDIC(IBM Mainframe)' },
-];
+] as const;
 
 // 청크 크기 (256KB)
 export const CHUNK_SIZE = 256 * 1024;
