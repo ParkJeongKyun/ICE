@@ -1,0 +1,242 @@
+import { useCallback } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
+import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
+import { useDisk, usePartitionName } from '@/contexts/DiskContext/DiskContext';
+import { useVerificationText } from '@/hooks/useVerificationText';
+import type { Bookmark, CaseInfo } from '@/utils/bookmarks';
+import {
+  entryDate,
+  entryState,
+  ewfDetails,
+  TIME_KEYS,
+} from '@/utils/diskImage';
+import {
+  formatOffset,
+  getBytes,
+  getUtcWallDate,
+  getZonedDate,
+  type DateFormat,
+} from '@/utils/formatters';
+import { hexToBytes } from '@/utils/hexViewer';
+import { reportHtml, toCsv, type ReportRow } from '@/utils/report';
+import { hexDump } from '@/utils/webMcp';
+
+// 날짜만 적힌 시각 (FAT 접근 시각)
+const dateOnly = (iso: string, format: DateFormat) => {
+  const shown = getUtcWallDate(Date.parse(iso), format);
+  return shown.slice(0, shown.lastIndexOf(' '));
+};
+
+/** 북마크로 보고서(HTML)와 표(CSV)를 만듦 */
+export function useReport() {
+  const t = useTranslations('bookmarks');
+  const tDisk = useTranslations('diskExplorer');
+  const locale = useLocale();
+  const { config } = useConfig();
+  const { images, verifications } = useDisk();
+  const { imagesOf } = useBookmarks();
+  const partitionName = usePartitionName();
+  const verificationText = useVerificationText();
+  const { dateFormat, timeZone, numberBase } = config.ui;
+
+  const when = useCallback(
+    (iso?: string) =>
+      !iso
+        ? ''
+        : iso.endsWith('Z')
+          ? getZonedDate(iso, dateFormat, timeZone)
+          : `${
+              iso.includes('T')
+                ? getUtcWallDate(Date.parse(`${iso}Z`), dateFormat)
+                : dateOnly(iso, dateFormat)
+            } (${tDisk('noTimeZone')})`,
+    [dateFormat, timeZone, tDisk]
+  );
+
+  const place = useCallback(
+    (b: Bookmark) =>
+      b.disk
+        ? `${b.disk.image} › ${partitionName({
+            ...b.disk.partition,
+            start: 0,
+            size: 0,
+            type: '',
+          })} › ${b.disk.path}`
+        : b.file.name,
+    [partitionName]
+  );
+
+  const dump = useCallback(
+    ({ offset, length, bytes }: NonNullable<Bookmark['range']>) => {
+      const shown = hexToBytes(bytes);
+      const text = hexDump(shown, offset);
+      return shown.length < length
+        ? `${text}\n${t('partialDump', { shown: shown.length, total: length })}`
+        : text;
+    },
+    [t]
+  );
+
+  const state = useCallback(
+    (b: Bookmark) =>
+      [entryState(b.disk ?? {}, tDisk), b.hashes?.imported && t('importedHash')]
+        .filter(Boolean)
+        .join(', '),
+    [t, tDisk]
+  );
+
+  const html = useCallback(
+    (bookmarks: Bookmark[], info: CaseInfo) => {
+      const opened = images.filter((i) => i.info);
+      // 북마크했지만 지금 탐색기에 열려 있지 않은 이미지 (이름이 같은 다른 이미지로 대신하지 않음)
+      const absent = new Map(
+        bookmarks.flatMap((b) =>
+          b.disk && !imagesOf(b).some((i) => i.info)
+            ? [[`${b.disk.image}|${b.disk.imageSize}`, b.disk] as const]
+            : []
+        )
+      );
+      const present = (rows: [string, string | undefined | false | 0][]) =>
+        rows.filter((r): r is ReportRow => !!r[1]);
+      return reportHtml({
+        lang: locale,
+        title: t('reportTitle'),
+        summary: present([
+          [t('caseName'), info.name],
+          [t('author'), info.author],
+          [t('created'), when(new Date().toISOString())],
+          [t('tool'), `ICE ${process.env.NEXT_PUBLIC_APP_VERSION}`],
+          [t('count'), String(bookmarks.length)],
+        ]),
+        memo: info.memo.trim() && { title: t('memo'), text: info.memo },
+        sections: [
+          {
+            title: t('images'),
+            items: [
+              ...opened.map((image) => {
+                const check = verifications[image.key];
+                const checked = check && 'md5' in check ? check : undefined;
+                return {
+                  title: image.file.name,
+                  rows: present([
+                    [
+                      tDisk('size'),
+                      getBytes(image.info?.size ?? image.file.size),
+                    ],
+                    ...ewfDetails(image.info?.info).map(
+                      ({ key, value }): ReportRow => [
+                        tDisk(key),
+                        typeof value === 'number'
+                          ? entryDate(value, config.ui)
+                          : value,
+                      ]
+                    ),
+                    [
+                      tDisk('verify'),
+                      image.info?.format === 'ewf' &&
+                        (check && check.status !== 'running'
+                          ? verificationText(check)
+                          : t('notVerified')),
+                    ],
+                    [tDisk('md5Now'), checked?.md5],
+                    [tDisk('sha1Now'), checked?.sha1],
+                  ]),
+                };
+              }),
+              // 확인하지 못했다는 것을 빠뜨리지 않게
+              ...[...absent.values()].map((disk) => ({
+                title: disk.image,
+                rows: present([
+                  [tDisk('size'), disk.imageSize && getBytes(disk.imageSize)],
+                  [tDisk('verify'), t('imageNotOpen')],
+                ]),
+              })),
+            ],
+          },
+          {
+            title: t('title'),
+            items: bookmarks.map((b, i) => ({
+              title: `${i + 1}. ${b.file.name}`,
+              note: b.note,
+              rows: present([
+                [t('location'), place(b)],
+                [t('state'), state(b)],
+                [tDisk('size'), getBytes(b.file.size)],
+                [t('type'), b.file.type],
+                ...TIME_KEYS.map((key): [string, string] => [
+                  tDisk(key),
+                  when(b.times[key]),
+                ]),
+                [tDisk('mftId'), b.disk?.mft?.toString()],
+                ['MD5', b.hashes?.md5 ?? t('noHash')],
+                ['SHA-256', b.hashes?.sha256 ?? t('noHash')],
+                [
+                  t('range'),
+                  b.range &&
+                    `${formatOffset(b.range.offset, numberBase)}, ${getBytes(b.range.length)}`,
+                ],
+                [t('added'), when(b.added)],
+              ]),
+              dump: b.range?.bytes ? dump(b.range) : undefined,
+            })),
+          },
+        ],
+      });
+    },
+    [
+      config.ui,
+      dump,
+      images,
+      imagesOf,
+      locale,
+      numberBase,
+      place,
+      state,
+      t,
+      tDisk,
+      verificationText,
+      verifications,
+      when,
+    ]
+  );
+
+  const csv = useCallback(
+    (bookmarks: Bookmark[]) =>
+      toCsv([
+        [
+          t('fileName'),
+          t('location'),
+          t('state'),
+          t('sizeBytes'),
+          t('type'),
+          ...TIME_KEYS.map((key) => tDisk(key)),
+          tDisk('mftId'),
+          'MD5',
+          'SHA-256',
+          t('rangeStart'),
+          t('rangeLength'),
+          t('note'),
+          t('added'),
+        ],
+        ...bookmarks.map((b) => [
+          b.file.name,
+          place(b),
+          state(b),
+          b.file.size,
+          b.file.type,
+          ...TIME_KEYS.map((key) => when(b.times[key])),
+          b.disk?.mft,
+          b.hashes?.md5,
+          b.hashes?.sha256,
+          b.range?.offset,
+          b.range?.length,
+          b.note,
+          when(b.added),
+        ]),
+      ]),
+    [place, state, t, tDisk, when]
+  );
+
+  return { html, csv, place };
+}

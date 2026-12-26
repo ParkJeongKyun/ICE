@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
 export {
   IconBox,
@@ -10,11 +10,15 @@ export const ROW_HEIGHT = 22;
 /** 열 머리 줄 높이 (아래 선 포함), 왼쪽 탐색기의 찾기 칸 줄과 같게 해 선이 맞음 */
 export const HEAD_HEIGHT = 27;
 
-/** 이름 · 크기 · 수정 · 만든 · 접근 · 번호 · (단추) */
-const COLUMNS = 'minmax(160px, 3fr) 76px 132px 132px 132px 64px 24px';
-const NARROW_COLUMNS = 'minmax(120px, 1fr) 70px 132px 24px';
-/** 아주 좁으면 이름 · 크기만 (수정 시각은 파일을 열면 파일 정보에) */
-const TINY_COLUMNS = 'minmax(100px, 1fr) 64px 24px';
+/** 열의 폭: 넓을 때, 좁을 때(data-wide 열을 숨김), 아주 좁을 때(data-mid 열도 숨김) */
+export type Columns = readonly [wide: string, narrow: string, tiny: string];
+
+/** 이름 · 크기 · 수정 · 만든 · 접근 · 번호 · (단추), 아주 좁으면 이름 · 크기만 */
+const FILE_COLUMNS: Columns = [
+  'minmax(160px, 3fr) 76px 176px 176px 176px 64px 24px',
+  'minmax(120px, 1fr) 70px 176px 24px',
+  'minmax(100px, 1fr) 64px 24px',
+];
 
 export const ListContainer = styled.section`
   /* 열 수는 화면 폭이 아니라 이 창의 폭으로 정함 (옆 칸을 열면 좁아짐) */
@@ -37,12 +41,18 @@ export const ListHeader = styled.div`
   display: flex;
   align-items: center;
   gap: 4px;
-  /* 왼쪽 '탐색기'·오른쪽 '검색' 제목 줄과 같은 높이 (아래 선이 맞음) */
+  /* 왼쪽 탐색기의 찾기 칸 줄과 같은 높이 (아래 선이 맞음, 탭 줄은 제목 줄과) */
   box-sizing: border-box;
-  height: 26px;
+  flex-shrink: 0;
+  height: 27px;
   padding: 0 6px;
   border-bottom: 1px solid var(--main-line-color);
   white-space: nowrap;
+`;
+
+/** 지금 폴더의 경로 줄 */
+export const PathRow = styled(ListHeader)`
+  height: 26px;
 `;
 
 export const Crumbs = styled.nav`
@@ -111,27 +121,27 @@ export const Grid = styled.div`
   }
 `;
 
-const columns = `
+const columns = css<{ $columns?: Columns }>`
   display: grid;
-  grid-template-columns: ${COLUMNS};
+  grid-template-columns: ${({ $columns = FILE_COLUMNS }) => $columns[0]};
   align-items: center;
 
-  @container (max-width: 760px) {
-    grid-template-columns: ${NARROW_COLUMNS};
+  @container (max-width: 890px) {
+    grid-template-columns: ${({ $columns = FILE_COLUMNS }) => $columns[1]};
     & > [data-wide] {
       display: none;
     }
   }
 
-  @container (max-width: 400px) {
-    grid-template-columns: ${TINY_COLUMNS};
+  @container (max-width: 440px) {
+    grid-template-columns: ${({ $columns = FILE_COLUMNS }) => $columns[2]};
     & > [data-mid] {
       display: none;
     }
   }
 `;
 
-export const HeadRow = styled.div`
+export const HeadRow = styled.div<{ $columns?: Columns }>`
   ${columns}
   position: sticky;
   top: 0;
@@ -163,7 +173,10 @@ export const HeadCell = styled.button<{ $right?: boolean }>`
 `;
 
 export const Row = styled.div<{
+  $columns?: Columns;
   $cursor?: boolean;
+  /** 여러 줄 고르기로 고름 */
+  $chosen?: boolean;
   $active?: boolean;
   $dim?: boolean;
   $deleted?: boolean;
@@ -174,8 +187,12 @@ export const Row = styled.div<{
   white-space: nowrap;
   color: ${({ $active }) =>
     $active ? 'var(--ice-main-color)' : 'var(--main-color)'};
-  background: ${({ $cursor }) =>
-    $cursor ? 'var(--main-hover-color)' : 'transparent'};
+  background: ${({ $cursor, $chosen }) =>
+    $chosen
+      ? 'color-mix(in srgb, var(--ice-main-color) 22%, transparent)'
+      : $cursor
+        ? 'var(--main-hover-color)'
+        : 'transparent'};
   box-shadow: ${({ $cursor }) =>
     $cursor ? 'inset 2px 0 0 var(--ice-main-color)' : 'none'};
 

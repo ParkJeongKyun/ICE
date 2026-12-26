@@ -37,6 +37,7 @@ export class WorkerManager {
       reject: (reason: Error) => void;
       taskType: keyof TaskMap;
       file?: File; // HEIC/HEIF 썸네일 생성용
+      quiet?: boolean; // 오류를 알리지 않음
     }
   >();
 
@@ -154,7 +155,8 @@ export class WorkerManager {
           const errReq = this.pendingRequests.get(targetId);
 
           // [수정] 요청 ID가 없더라도(전역 에러) 외부로 ERROR 이벤트를 보냅니다.
-          this.events.emit('ERROR', { code: errorCode || 'WORKER_ERROR' });
+          if (!errReq?.quiet)
+            this.events.emit('ERROR', { code: errorCode || 'WORKER_ERROR' });
 
           if (errReq) {
             errReq.reject(new Error(errorCode || 'Unknown error'));
@@ -266,14 +268,16 @@ export class WorkerManager {
   ): number {
     // 엔진 로드는 네트워크 다운로드(수~수십 MB) 시간이 포함되므로 넉넉하게
     // (짧으면 저속 회선에서 타임아웃 → 워커 부활 → 엔진 재로드가 반복됨)
-    if (taskType === 'LOAD_ENGINE') {
+    if (['LOAD_ENGINE', 'YARA_COMPILE'].includes(taskType)) {
       return 300000; // 5분
     }
 
     // 디스크 이미지: 이미지 크기와 상관없이 필요한 부분만 읽음
     // (처음 열 때는 엔진 다운로드가 포함되고, NTFS는 처음 폴더를 읽을 때 지워진 파일을 찾느라 MFT 전체를 훑음)
-    if (taskType === 'DISK_OPEN' || taskType === 'DISK_LIST') return 300000; // 5분
-    if (taskType.startsWith('DISK_')) return 120000; // 2분
+    if (['DISK_OPEN', 'DISK_LIST', 'DISK_SCAN'].includes(taskType))
+      return 300000; // 5분
+    // 나머지는 금방 끝나지만 앞에 줄 선 폴더 읽기(5분)를 기다릴 수 있음
+    if (taskType.startsWith('DISK_')) return 600000; // 10분
 
     // 파열 크기가 없으면 기본값 사용
     if (!fileSizeBytes || fileSizeBytes <= 0) {
@@ -294,13 +298,11 @@ export class WorkerManager {
         baseTime: 30000, // 30초
         minSpeed: 10, // MB/s (메모리 I/O)
       },
-      SEARCH_HEX: {
+      // 규칙이 수천 개면 1초에 1MB 남짓
+      YARA_SCAN: { baseTime: 60000, minSpeed: 0.5 },
+      SEARCH: {
         baseTime: 30000, // 30초
-        minSpeed: 10, // MB/s (WASM)
-      },
-      SEARCH_ASCII: {
-        baseTime: 30000, // 30초
-        minSpeed: 10, // MB/s (WASM)
+        minSpeed: 10, // MB/s
       },
     };
 
@@ -332,7 +334,9 @@ export class WorkerManager {
   // 최종 응늵 타입은 ExecuteResponse<TaskMap[K]['res']>
   public async execute<K extends keyof TaskMap>(
     type: K,
-    payload: TaskMap[K]['req']
+    payload: TaskMap[K]['req'],
+    /** 오류를 알림으로 띄우지 않음 (부른 쪽이 모아서 알릴 때) */
+    { quiet }: { quiet?: boolean } = {}
   ): Promise<ExecuteResponse<TaskMap[K]['res']>> {
     const id = generateUUID();
 
@@ -340,13 +344,21 @@ export class WorkerManager {
     const timeoutCodeMap: Record<string, string> = {
       PROCESS_HASH: 'HASH_TIMEOUT',
       PROCESS_ANALYSIS: 'ANALYSIS_TIMEOUT',
-      SEARCH_HEX: 'SEARCH_TIMEOUT',
-      SEARCH_ASCII: 'SEARCH_TIMEOUT',
+      SEARCH: 'SEARCH_TIMEOUT',
+      YARA_COMPILE: 'ENGINE_LOAD_FAILED',
+      YARA_SCAN: 'YARA_TIMEOUT',
       LOAD_ENGINE: 'ENGINE_LOAD_FAILED',
       DISK_OPEN: 'DISK_OPEN_FAILED',
       DISK_LIST: 'DISK_LIST_FAILED',
+      DISK_SCAN: 'DISK_SCAN_FAILED',
+      DISK_QUERY: 'DISK_SCAN_FAILED',
       DISK_EXTENTS: 'DISK_READ_FAILED',
       DISK_READ: 'DISK_READ_FAILED',
+      DISK_HASH: 'DISK_READ_FAILED',
+      DISK_FIND: 'DISK_READ_FAILED',
+      DISK_LOCATE: 'DISK_READ_FAILED',
+      DISK_PEEK: 'DISK_READ_FAILED',
+      DISK_LOST: 'DISK_READ_FAILED',
     };
 
     const timeoutCode = timeoutCodeMap[type] ?? 'TIMEOUT';
@@ -371,9 +383,7 @@ export class WorkerManager {
         this.rejectAll('WORKER_RESTARTED');
 
         // 글로벌 ERROR 이벤트 발행 (WorkerContext가 구독하여 진행률 UI 비움)
-        this.events.emit('ERROR', {
-          code: timeoutCode,
-        });
+        if (!quiet) this.events.emit('ERROR', { code: timeoutCode });
 
         // Promise reject (컴포넌트 로딩 상태 해제용)
         reject(new Error(timeoutCode));
@@ -389,6 +399,7 @@ export class WorkerManager {
           reject(error);
         },
         taskType: type,
+        quiet,
         // PROCESS_ANALYSIS인 경우 file 저장 (HEIC/HEIF 썸네일 생성용)
         file:
           'file' in payload && payload.file instanceof File

@@ -5,6 +5,7 @@ import Modal from '@/components/common/Modal/Modal';
 import { type Locale } from '@/locales/routing';
 import { getMarkdownData } from '@/utils/getMarkdown';
 import { SITE_URL, pageUrl } from '@/constants/site';
+import { SITE_INFO } from '@/constants/seo';
 
 type Props = {
   params: Promise<{ locale: Locale }>;
@@ -14,29 +15,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { locale } = await props.params;
   const isKo = locale === 'ko';
 
-  const title = isKo
-    ? '온라인 헥스 뷰어 & 온라인 EXIF 뷰어'
-    : 'Online Hex Viewer & Online EXIF Viewer';
-
-  const description = isKo
-    ? '설치 없이 웹에서 바로 사용하는 디지털 포렌식 도구. 헥스 뷰어, 파일 헤더 분석, 이미지 EXIF 메타데이터 분석을 지원합니다.'
-    : 'Web-based digital forensics tool without installation. Supports Hex Viewer, File Header Analysis, and Image EXIF Metadata Analysis.';
-
-  const keywords = isKo
-    ? [
-        '헥스 뷰어',
-        '디지털 포렌식',
-        'EXIF 분석기',
-        '무설치 헥스 에디터',
-        '파일 분석',
-      ]
-    : [
-        'Hex Viewer',
-        'Digital Forensics',
-        'EXIF Viewer',
-        'Online Hex Editor',
-        'File Analysis',
-      ];
+  const { title, description, keywords } = SITE_INFO[locale] ?? SITE_INFO.en;
 
   return {
     title: title,

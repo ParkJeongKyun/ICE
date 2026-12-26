@@ -13,21 +13,40 @@ import { useTranslations } from 'next-intl';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
+import {
+  useDiskExport,
+  type DiskExport,
+  type ExportRequest,
+} from '@/hooks/useDiskExport';
+import {
+  useDiskContent,
+  type ContentQuery,
+  type DiskContent,
+} from '@/hooks/useDiskContent';
+import { useDiskLost, type DiskLost } from '@/hooks/useDiskLost';
+import { useDiskScan, type DiskScan } from '@/hooks/useDiskScan';
 import { useFileProcessor } from '@/hooks/useFileProcessor';
 import eventBus from '@/types/eventBus';
 import {
   ancestors,
+  compareEwfHashes,
   isEwfSegmentName,
   looksLikeDiskImage,
+  markPartial,
   readDiskFile,
   sameEwfImage,
-  wallClock,
+  type DiskVerification,
 } from '@/utils/diskImage';
+import type { PanelView } from '@/utils/diskViews';
+import { saveFile } from '@/utils/saveFile';
 import type { DiskSource, TabKey } from '@/types';
 import type {
   DiskEntry,
   DiskImageInfo,
   DiskPartition,
+  DiskQuery,
+  DiskQueryResult,
+  DiskQueryRow,
 } from '@/types/worker/analysis.worker.types';
 
 /** 탐색기에 열린 디스크 이미지 (info가 없으면 여는 중) */
@@ -46,6 +65,9 @@ const filesOf = (image: Pick<DiskImage, 'file' | 'segments'>) => [
   ...image.segments,
 ];
 
+/** 무결성 검증에서 한 번에 계산하는 크기 (이만큼마다 진행률을 알리고 취소할 수 있음) */
+const HASH_STEP = 32 * 1024 * 1024;
+
 /** 나뉜 E01 파일들을 이름순으로 (첫 파일 E01이 이미지 이름이 됨) */
 const sortSegments = (files: File[]) =>
   [...files].sort((a, b) => a.name.localeCompare(b.name));
@@ -55,6 +77,11 @@ export interface DiskPlace {
   imageKey: string;
   partition: number;
   path: string;
+}
+
+/** 파일 목록 창에 보이는 폴더 (auto: 사용자가 누르지 않고 이미지를 열면서 고름) */
+export interface SelectedPlace extends DiskPlace {
+  auto?: boolean;
 }
 
 export const placeKey = (p: DiskPlace) =>
@@ -87,6 +114,8 @@ interface DiskContextType {
   addImage: (file: File) => string;
   /** 나뉜 E01 이미지의 나머지 파일을 더해 다시 엶 */
   addSegments: (key: string, files: File[]) => void;
+  /** 첫 조각과 함께 고른 나머지 조각 (첫 조각을 탐색기에 넣을 때 함께 들어감) */
+  bringSegments: (main: File, rest: File[]) => void;
   /** 설정에 따라 자동 추가가 켜져 있고 이 파일을 이미 살펴봤는지 */
   autoHandled: (file: File) => boolean;
   /** 디스크 이미지를 열면 탐색기에 자동으로 추가하는지 (설정) */
@@ -100,15 +129,65 @@ interface DiskContextType {
   /** 파일을 새 탭으로 엶 (이미 열려 있으면 그 탭으로), 탭 키를 돌려줌 */
   openFile: (place: DiskPlace, entry: DiskEntry) => Promise<TabKey | null>;
   download: (place: DiskPlace, entry: DiskEntry) => Promise<void>;
+  /** 항목의 내용을 읽음 (알림 없이, 온전히 읽지 못하면 예외) */
+  readFile: (imageKey: string, row: DiskQueryRow) => Promise<File>;
   /** 탭 위 경로를 누르면 트리에서 그 자리까지 펼침 (파일이면 그 파일이 든 폴더까지) */
   reveal: (place: DiskPlace, isFolder?: boolean) => void;
   /** 마지막으로 보여 달라고 한 자리 (트리가 그 줄로 스크롤) */
   revealed: DiskPlace | null;
   /** 파일 목록 창에 보이는 폴더 (FTK처럼 트리에서 고른 폴더의 내용을 표로) */
-  selected: DiskPlace | null;
+  selected: SelectedPlace | null;
   /** 폴더를 골라 파일 목록 창에 보임 (null이면 창을 닫음), 아직 안 읽었으면 읽음 */
   select: (place: DiskPlace | null) => void;
   busy: boolean;
+  /** 여러 파일 내보내기의 상태 (하지 않았거나 닫았으면 null) */
+  exporting: DiskExport | null;
+  /** 여러 파일을 ZIP으로 내보냄 (단추를 누른 바로 그때 불러야 저장할 곳을 고를 수 있음) */
+  startExport: (request: ExportRequest) => Promise<void>;
+  cancelExport: () => void;
+  dismissExport: () => void;
+  /** 이미지 전체를 훑은 상태 (이미지 키 → 상태, 하지 않았으면 없음) */
+  scans: Record<string, DiskScan>;
+  /** 이미지 전체에서 찾기·타임라인 (처음이면 모든 폴더를 읽음), 읽지 못했거나 그만뒀으면 null */
+  query: (
+    key: string,
+    query: DiskQuery,
+    offset: number,
+    length: number
+  ) => Promise<DiskQueryResult | null>;
+  cancelScan: (key: string) => void;
+  /** 그만뒀거나 실패한 이미지를 다시 읽게 */
+  retryScan: (key: string) => void;
+  /** 이미지 전체의 내용에서 찾은 상태 (이미지 키 → 상태, 하지 않았으면 없음) */
+  contents: Record<string, DiskContent>;
+  /** 빈 자리에서 주인 없는 폴더를 찾은 상태 (lostKey → 상태) */
+  losts: Record<string, DiskLost>;
+  findLost: (imageKey: string, partition: number) => Promise<void>;
+  cancelLost: (imageKey: string, partition: number) => void;
+  findContent: (
+    key: string,
+    what: ContentQuery,
+    more?: DiskContent
+  ) => Promise<void>;
+  cancelContent: (key: string) => void;
+  forgetContent: (key: string) => void;
+  /** 디스크의 한 부분을 그대로 읽음 (읽지 못하면 null) */
+  peek: (
+    key: string,
+    offset: number,
+    length: number
+  ) => Promise<{ bytes: Uint8Array; damaged: boolean } | null>;
+  /** 전체 찾기 창에 보이는 이미지 (null이면 닫힘) */
+  searching: { imageKey: string; view: PanelView } | null;
+  /** view를 주지 않으면 마지막으로 보던 창으로 */
+  openSearch: (key: string | null, view?: PanelView) => void;
+  /** 파일 목록 창을 엶 (고른 폴더가 없으면 읽을 수 있는 첫 파티션의 맨 위) */
+  openFiles: (key: string) => void;
+  /** E01 무결성 검증 상태 (이미지 키 → 상태, 하지 않았으면 없음) */
+  verifications: Record<string, DiskVerification>;
+  /** E01 디스크 전체의 해시를 다시 계산해 취득할 때의 해시와 비교 */
+  verify: (key: string) => Promise<void>;
+  cancelVerify: (key: string) => void;
   /**
    * 탭과 관련된 탐색기의 디스크 이미지 (이미지 파일 자체이거나 그 안에서 연 파일)
    * 관련 없는 일반 파일 탭에서는 탐색기·파일 목록 창이 자리를 차지하지 않게 하는 데 씀
@@ -130,14 +209,14 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   // 디스크 작업은 전용 워커에서 (분석·검색을 막지 않고, 진행 중 표시로 화면을 잠그지 않음)
-  const { getDiskManager } = useWorker();
+  const { getDiskManager, createHashManager } = useWorker();
   const { processFile } = useFileProcessor();
   const { tabData, setActiveKey } = useTab();
   const [images, setImages] = useState<DiskImage[]>([]);
   const [folders, setFolders] = useState<Record<string, DiskEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [revealed, setRevealed] = useState<DiskPlace | null>(null);
-  const [selected, setSelected] = useState<DiskPlace | null>(null);
+  const [selected, setSelected] = useState<SelectedPlace | null>(null);
   // 파일을 읽는 중인 수 (여러 개를 동시에 열거나 내려받을 수 있음)
   const [reading, setReading] = useState(0);
   const busy = reading > 0;
@@ -152,25 +231,52 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   const foldersRef = useRef(folders);
   foldersRef.current = folders;
 
+  // 목록을 바로 바꿈 (다음 렌더 전에 이어서 하는 작업도 바뀐 목록을 보도록: 잇달아 더하기, 다시 연 세션으로 찾기)
+  const changeImages = useCallback(
+    (change: (list: DiskImage[]) => DiskImage[]) => {
+      imagesRef.current = change(imagesRef.current);
+      setImages(change);
+    },
+    []
+  );
+
   const imageOf = useCallback(
     (key: string) => images.find((i) => i.key === key),
     [images]
   );
 
-  // 이미지의 폴더 목록·펼침·선택 상태를 지움 (탐색기에서 뺄 때)
-  const forget = useCallback((key: string) => {
-    const prefix = `${key}|`;
-    setImages((list) => list.filter((i) => i.key !== key));
-    setFolders((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).filter(([k]) => !k.startsWith(prefix))
-      )
-    );
-    setExpanded(
-      (prev) => new Set([...prev].filter((k) => !k.startsWith(prefix)))
-    );
-    setSelected((prev) => (prev?.imageKey === key ? null : prev));
+  const [verifications, setVerifications] = useState<
+    Record<string, DiskVerification>
+  >({});
+  // 이미지마다 진행 중인 검증 (취소하거나 이미지를 빼면 지워져 다음 토막을 부르지 않음)
+  const verifying = useRef(new Map<string, symbol>());
+  const cancelVerify = useCallback((key: string) => {
+    verifying.current.delete(key);
+    setVerifications(({ [key]: _, ...rest }) => rest);
   }, []);
+
+  // 아래에서 만드는 전체 색인의 정리 (forget이 먼저 필요함)
+  const onForget = useRef<(key: string) => void>(() => undefined);
+
+  // 이미지의 폴더 목록·펼침·선택 상태를 지움 (탐색기에서 뺄 때)
+  const forget = useCallback(
+    (key: string) => {
+      const prefix = `${key}|`;
+      changeImages((list) => list.filter((i) => i.key !== key));
+      setFolders((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).filter(([k]) => !k.startsWith(prefix))
+        )
+      );
+      setExpanded(
+        (prev) => new Set([...prev].filter((k) => !k.startsWith(prefix)))
+      );
+      setSelected((prev) => (prev?.imageKey === key ? null : prev));
+      cancelVerify(key);
+      onForget.current(key);
+    },
+    [changeImages, cancelVerify]
+  );
 
   // 이미지 파일마다 키 (탐색기에서 뺐다가 다시 넣어도 같은 키라 이미 연 탭과 그대로 이어짐)
   const keyOf = useRef(new WeakMap<File, string>());
@@ -203,7 +309,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             .catch(() => undefined);
           return null;
         }
-        setImages((list) =>
+        changeImages((list) =>
           list.map((i) =>
             i.key === key ? { ...i, info: data, missing: false } : i
           )
@@ -213,12 +319,12 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
           eventBus.emit('toastDismiss', { code: 'DISK_EWF_SEGMENTS' });
         // 처음 열면 읽을 수 있는 첫 파티션의 루트를 펼침
         const root = data.partitions.find((p) => p.fs);
-        if (first && root)
-          setExpanded((prev) =>
-            new Set(prev).add(
-              placeKey({ imageKey: key, partition: root.index, path: '/' })
-            )
-          );
+        if (first && root) {
+          const place = { imageKey: key, partition: root.index, path: '/' };
+          setExpanded((prev) => new Set(prev).add(placeKey(place)));
+          // 파일 목록도 바로 보이게 (이미 다른 폴더를 보고 있으면 그대로)
+          setSelected((prev) => prev ?? { ...place, auto: true });
+        }
         return data;
       } catch (err) {
         if (stale() || !imagesRef.current.some((i) => i.key === key))
@@ -227,17 +333,24 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         if ((err as Error).message === 'WORKER_RESTARTED' && !retried)
           return openImage(key, files, first, true);
         const code = (err as Error).message;
-        if (code === 'DISK_EWF_SEGMENTS' || code === 'DISK_OPEN_FAILED')
+        if (
+          [
+            'DISK_EWF_SEGMENTS',
+            'DISK_EWF_MIXED',
+            'DISK_EWF_TOO_LARGE',
+            'DISK_OPEN_FAILED',
+          ].includes(code)
+        )
           eventBus.emit('toast', { code });
         if (code === 'DISK_EWF_SEGMENTS')
-          setImages((list) =>
+          changeImages((list) =>
             list.map((i) => (i.key === key ? { ...i, missing: true } : i))
           );
         else forget(key);
         return null;
       }
     },
-    [getDiskManager, forget]
+    [changeImages, getDiskManager, forget]
   );
 
   // 워커가 다시 시작되어 세션이 사라졌을 때: 같은 이미지를 한 번만 다시 엶
@@ -246,7 +359,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     (image: DiskImage) => {
       const pending = reopening.current.get(image.key);
       if (pending) return pending;
-      setImages((list) =>
+      changeImages((list) =>
         list.map((i) => (i.key === image.key ? { ...i, info: null } : i))
       );
       const opened = openImage(image.key, filesOf(image), false).finally(() =>
@@ -255,7 +368,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       reopening.current.set(image.key, opened);
       return opened;
     },
-    [openImage]
+    [changeImages, openImage]
   );
 
   // 세션으로 작업하고, 세션이 사라졌으면 이미지를 다시 연 뒤 한 번만 다시 시도
@@ -268,7 +381,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       // 부른 쪽이 들고 있던 값이 아니라 최신 세션으로 (이미 다시 열렸을 수 있음)
       const latest = () =>
         imagesRef.current.find((i) => i.key === image.key) ?? image;
-      const info = latest().info;
+      // 다른 작업이 이미지를 다시 여는 중이면 기다림
+      const info = latest().info ?? (await reopening.current.get(image.key));
       if (!info) throw new Error('DISK_SESSION_LOST');
       try {
         return await run(info);
@@ -285,14 +399,89 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     [reopen]
   );
 
-  // 목록을 바로 바꿈 (다음 렌더 전에 이어서 부른 addImage·addSegments도 바뀐 목록을 보도록)
-  const changeImages = useCallback(
-    (change: (list: DiskImage[]) => DiskImage[]) => {
-      imagesRef.current = change(imagesRef.current);
-      setImages(change);
-    },
+  const latestImage = useCallback(
+    (key: string) => imagesRef.current.find((i) => i.key === key),
     []
   );
+  const { scans, cancelScan, forgetScan, staleScan, retryScan, query } =
+    useDiskScan(getDiskManager, latestImage, withSession);
+  const { contents, findContent, cancelContent, forgetContent } =
+    useDiskContent(getDiskManager, latestImage, withSession);
+  // 찾은 폴더가 보이게 이 파티션의 맨 위 목록과 앞서 찾은 폴더의 목록을 다시 읽고, 전체 찾기도 새로
+  const onLostFound = useCallback(
+    (imageKey: string, partition: number) => {
+      const root = placeKey({ imageKey, partition, path: '/' });
+      setFolders((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).filter(
+            ([k]) => k !== root && !k.startsWith(`${root}$OrphanFiles`)
+          )
+        )
+      );
+      staleScan(imageKey);
+    },
+    [staleScan]
+  );
+  const { losts, findLost, cancelLost, forgetLost, dropLost } = useDiskLost(
+    getDiskManager,
+    latestImage,
+    withSession,
+    onLostFound
+  );
+  // 이미지를 다시 열었으면(워커가 다시 시작됨) 찾은 폴더도 사라졌으므로, 읽어 둔 목록에서도 빼고 다시 찾게
+  useEffect(() => {
+    const gone = Object.entries(losts).filter(([key, lost]) => {
+      const info = images.find((i) => key.startsWith(`${i.key}|`))?.info;
+      return info && lost.status !== 'running' && lost.session !== info.session;
+    });
+    if (!gone.length) return;
+    dropLost(gone.map(([key]) => key));
+    for (const [key] of gone) {
+      const [imageKey, partition] = key.split('|');
+      const root = { imageKey, partition: Number(partition), path: '/' };
+      onLostFound(imageKey, root.partition);
+      setSelected((prev) =>
+        prev && placeKey(prev).startsWith(`${placeKey(root)}$OrphanFiles`)
+          ? root
+          : prev
+      );
+    }
+  }, [images, losts, dropLost, onLostFound]);
+  const peek = useCallback(
+    async (key: string, offset: number, length: number) => {
+      const image = latestImage(key);
+      if (!image?.info) return null;
+      try {
+        const { data } = await withSession(image, ({ session }) =>
+          getDiskManager().execute('DISK_PEEK', { session, offset, length })
+        );
+        return data;
+      } catch {
+        return null;
+      }
+    },
+    [getDiskManager, latestImage, withSession]
+  );
+  const [searching, setSearching] =
+    useState<DiskContextType['searching']>(null);
+  // 열 때마다 새 값 (다른 탭에 가려진 창도 다시 보이게)
+  const lastView = useRef<PanelView>('search');
+  const openSearch = useCallback(
+    (key: string | null, view?: PanelView) => {
+      if (key && !imagesRef.current.some((i) => i.key === key)) return;
+      // 창만 바꿀 때는 그만둔 읽기를 다시 시작하지 않음
+      if (key && !view) retryScan(key);
+      if (view) lastView.current = view;
+      setSearching(key ? { imageKey: key, view: lastView.current } : null);
+    },
+    [retryScan]
+  );
+  onForget.current = (key) => {
+    forgetScan(key);
+    forgetContent(key);
+    forgetLost(key);
+    setSearching((prev) => (prev?.imageKey === key ? null : prev));
+  };
 
   const addSegments = useCallback(
     (key: string, files: File[]) => {
@@ -330,11 +519,17 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     [changeImages, openImage]
   );
 
+  const brought = useRef(new WeakMap<File, File[]>());
+  const bringSegments = useCallback((main: File, rest: File[]) => {
+    brought.current.set(main, rest);
+  }, []);
+
   const addImage = useCallback(
     (file: File) => {
       // 최신 목록으로 확인 (버튼을 빠르게 두 번 눌러도 한 번만 추가)
       const existing = imagesRef.current.find((i) => filesOf(i).includes(file));
       if (existing) return existing.key;
+      const together = brought.current.get(file) ?? [];
       const name = file.name.toLowerCase();
       const hasName = (files: File[]) =>
         files.some((f) => f.name.toLowerCase() === name);
@@ -350,13 +545,13 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
           !hasName(filesOf(i))
       );
       if (sibling) {
-        addSegments(sibling.key, [file]);
+        addSegments(sibling.key, [file, ...together]);
         return sibling.key;
       }
       // 같은 E01 이미지의 다른 조각이 탭으로 열려 있으면 함께 (E01을 맨 앞에)
       // 다른 이미지에 이미 들어간 파일, 이름이 겹치는 파일(다른 사건)은 빼고 이름마다 하나씩
       const inExplorer = new Set(imagesRef.current.flatMap(filesOf));
-      const segments: File[] = [];
+      const segments = [...together];
       for (const tab of Object.values(tabData)) {
         const f = tab.file;
         if (
@@ -435,6 +630,21 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const select = useCallback((place: DiskPlace | null) => {
     setSelected(place && { ...place });
+    // 폴더를 고르면 전체 찾기 대신 그 폴더의 목록을 보임
+    if (place) setSearching(null);
+  }, []);
+  const openFiles = useCallback((key: string) => {
+    const image = imagesRef.current.find((i) => i.key === key);
+    if (!image) return;
+    setSearching(null);
+    const root = image.info?.partitions.find((p) => p.fs);
+    setSelected((prev) =>
+      prev?.imageKey === key
+        ? { ...prev }
+        : root
+          ? { imageKey: key, partition: root.index, path: '/' }
+          : prev
+    );
   }, []);
   const reveal = useCallback((place: DiskPlace, isFolder = true) => {
     setRevealed({ ...place });
@@ -467,7 +677,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         })
       )
         .then(({ data }) => {
-          const list = (data ?? []).map(wallClock).sort(byFolderThenName);
+          const list = [...data.entries].sort(byFolderThenName);
+          if (data.partial) markPartial(list);
           if (imagesRef.current.some((i) => i.key === place.imageKey))
             setFolders((prev) => ({ ...prev, [key]: list }));
           return list;
@@ -508,26 +719,112 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     async (place: DiskPlace, entry: DiskEntry) => {
       const image = imageOf(place.imageKey);
       if (!image?.info) return null;
+      if (entry.elsewhere) {
+        eventBus.emit('toast', { code: 'DISK_FILE_ELSEWHERE' });
+        return null;
+      }
       setReading((n) => n + 1);
+      let truncated = false;
       try {
-        return await withSession(image, (info) =>
+        const file = await withSession(image, (info) =>
           readDiskFile(
             getDiskManager(),
             image.file,
             info,
             place.partition,
-            entry
+            entry,
+            () => {
+              truncated = true;
+              eventBus.emit('toast', { code: 'DISK_FILE_TRUNCATED' });
+            }
           )
         );
+        return { file, truncated };
       } catch (err) {
-        if ((err as Error).message === 'DISK_FILE_TOO_LARGE')
-          eventBus.emit('toast', { code: 'DISK_FILE_TOO_LARGE' });
+        // 워커가 알린 오류는 WorkerContext에서 이미 띄움
+        const code = (err as Error).message;
+        if (code === 'DISK_FILE_TOO_LARGE') eventBus.emit('toast', { code });
+        if (code === 'DISK_SHORT_READ')
+          eventBus.emit('toast', { code: 'DISK_READ_FAILED' });
         return null;
       } finally {
         setReading((n) => n - 1);
       }
     },
     [getDiskManager, imageOf, withSession]
+  );
+
+  // 내보내기는 읽지 못한 파일을 목록에 모아 알리므로, 파일마다 알림을 띄우지 않음
+  const readQuietly = useCallback(
+    async (image: DiskImage, { partition, entry }: DiskQueryRow) => {
+      if (entry.elsewhere) throw new Error('DISK_FILE_ELSEWHERE');
+      const manager: Pick<ReturnType<typeof getDiskManager>, 'execute'> = {
+        execute: (type, payload) =>
+          getDiskManager().execute(type, payload, { quiet: true }),
+      };
+      return withSession(image, (info) =>
+        readDiskFile(manager, image.file, info, partition, entry, () => {
+          throw new Error('DISK_FILE_TRUNCATED');
+        })
+      );
+    },
+    [getDiskManager, withSession]
+  );
+  const readFile = useCallback(
+    async (key: string, row: DiskQueryRow) => {
+      const image = latestImage(key);
+      if (!image) throw new Error('DISK_SESSION_LOST');
+      return readQuietly(image, row);
+    },
+    [latestImage, readQuietly]
+  );
+  const { exporting, startExport, cancelExport, dismissExport } = useDiskExport(
+    latestImage,
+    readQuietly,
+    createHashManager
+  );
+
+  const verify = useCallback(
+    async (key: string) => {
+      const image = imagesRef.current.find((i) => i.key === key);
+      if (image?.info?.format !== 'ewf' || verifying.current.has(key)) return;
+      const run = Symbol(key);
+      verifying.current.set(key, run);
+      const active = () => verifying.current.get(key) === run;
+      const show = (state: DiskVerification) =>
+        active() && setVerifications((prev) => ({ ...prev, [key]: state }));
+      show({ status: 'running', percent: 0 });
+      try {
+        // 워커가 다시 시작되면 해시 상태도 사라지므로 처음부터 다시 계산
+        const result = await withSession(image, async (info) => {
+          let percent = 0;
+          for (let offset = 0; active(); ) {
+            const { data } = await getDiskManager().execute('DISK_HASH', {
+              session: info.session,
+              offset,
+              length: HASH_STEP,
+            });
+            if (data.hashes) {
+              // 디스크 크기만큼 읽지 못했으면 비교할 수 없음
+              if (data.next !== info.size) throw new Error('DISK_READ_FAILED');
+              return compareEwfHashes(info.info, data.hashes);
+            }
+            offset = data.next;
+            // 큰 이미지는 토막이 수천 개라, 숫자가 바뀔 때만 탐색기를 다시 그림
+            const now = Math.min(99, Math.floor((offset / info.size) * 100));
+            if (now !== percent) show({ status: 'running', percent: now });
+            percent = now;
+          }
+          return null;
+        });
+        if (result) show(result);
+      } catch {
+        show({ status: 'failed' });
+      } finally {
+        if (active()) verifying.current.delete(key);
+      }
+    },
+    [getDiskManager, withSession]
   );
 
   const imageFor = useCallback(
@@ -561,8 +858,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         const part = image?.info?.partitions.find(
           (p) => p.index === place.partition
         );
-        const file = await read(target, entry);
-        if (!image || !part || !file) return null;
+        const found = await read(target, entry);
+        if (!image || !part || !found) return null;
         // 읽는 동안 탐색기에서 뺐으면 열지 않음 (없는 이미지를 가리키는 탭이 생기지 않게)
         if (!imagesRef.current.some((i) => i.key === image.key)) return null;
         const source: DiskSource = {
@@ -570,9 +867,10 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
           imageName: image.file.name,
           partition: part.index,
           partitionInfo: part,
-          entry,
+          // 알림이 사라진 뒤에도 파일 정보·북마크·보고서에 남게
+          entry: found.truncated ? { ...entry, truncated: true } : entry,
         };
-        return processFile(file, source);
+        return processFile(found.file, source);
       };
       const tab = run().finally(() => opening.current.delete(key));
       opening.current.set(key, tab);
@@ -583,14 +881,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const download = useCallback(
     async (place: DiskPlace, entry: DiskEntry) => {
-      const file = await read(place, entry);
-      if (!file) return;
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = entry.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const found = await read(place, entry);
+      if (found) saveFile(found.file, entry.name);
     },
     [read]
   );
@@ -602,6 +894,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       expanded,
       addImage,
       addSegments,
+      bringSegments,
       autoHandled,
       autoAdd,
       removeImage,
@@ -610,12 +903,35 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       listFolder,
       openFile,
       download,
+      readFile,
       reveal,
       revealed,
       selected,
       select,
       busy,
+      exporting,
+      startExport,
+      cancelExport,
+      dismissExport,
+      scans,
+      query,
+      cancelScan,
+      retryScan,
+      contents,
+      losts,
+      findLost,
+      cancelLost,
+      findContent,
+      cancelContent,
+      forgetContent,
+      peek,
+      searching,
+      openSearch,
+      openFiles,
       imageFor,
+      verifications,
+      verify,
+      cancelVerify,
     }),
     [
       collapseAll,
@@ -624,6 +940,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       expanded,
       addImage,
       addSegments,
+      bringSegments,
       autoHandled,
       autoAdd,
       removeImage,
@@ -631,12 +948,35 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       listFolder,
       openFile,
       download,
+      readFile,
       reveal,
       revealed,
       selected,
       select,
       busy,
+      exporting,
+      startExport,
+      cancelExport,
+      dismissExport,
+      scans,
+      query,
+      cancelScan,
+      retryScan,
+      contents,
+      losts,
+      findLost,
+      cancelLost,
+      findContent,
+      cancelContent,
+      forgetContent,
+      peek,
+      searching,
+      openSearch,
+      openFiles,
       imageFor,
+      verifications,
+      verify,
+      cancelVerify,
     ]
   );
 
@@ -653,10 +993,19 @@ export const usePartitionName = () => {
     (p: DiskPartition) =>
       `${p.label || (p.index === 0 ? t('volume') : t('partition', { index: p.index }))} · ${
         p.fs
-          ? p.fs.toUpperCase()
-          : // 알아본 종류(exFAT, ext)면 함께 (MBR 번호·GPT 종류는 툴팁에)
+          ? p.fs === 'exfat'
+            ? 'exFAT'
+            : p.fs.toUpperCase()
+          : // 알아본 종류(ext, BitLocker)면 함께 (MBR 번호·GPT 종류는 툴팁에)
             p.kind
-            ? `${t('unknownFs')} (${p.kind})`
+            ? `${t(
+                p.encrypted
+                  ? 'encryptedVolume'
+                  : // 읽을 수 있는 종류인데 읽지 못함
+                    p.kind === 'exFAT'
+                    ? 'damagedFs'
+                    : 'unknownFs'
+              )} (${p.kind})`
             : t('unknownFs')
       }`,
     [t]

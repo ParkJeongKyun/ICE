@@ -7,8 +7,10 @@ import type { Metadata, Viewport } from 'next';
 import JsonLd from './JsonLd';
 import GoogleScripts from '../GoogleScripts';
 import ThemeInitializer from '@/components/common/ThemeInitializer';
+import { THEME_AND_LOCALE_SCRIPT } from '@/constants/themeScript';
 import { CRITICAL_CSS } from '@/components/common/CriticalCss';
 import { SITE_URL } from '@/constants/site';
+import { SITE_INFO } from '@/constants/seo';
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -28,18 +30,7 @@ export async function generateMetadata({
   const { locale } = (await params) as { locale: Locale };
   const isKo = locale === 'ko';
 
-  const description = isKo
-    ? '설치 없이 웹에서 바로 사용하는 디지털 포렌식 도구. 헥스 뷰어로 파일 구조 분석, 파일 헤더 검사, 이미지 EXIF 메타데이터 추출, SHA256/SHA512 해시 계산 등을 지원합니다.'
-    : 'Web-based digital forensics tool without installation. Supports Hex Viewer, File Header Analysis, Image EXIF Metadata Extraction, and File Hash Calculator.';
-
-  const keywords = isKo
-    ? ['헥스 뷰어', '디지털 포렌식', 'EXIF 분석기', '파일 해시 계산']
-    : [
-        'Hex Viewer',
-        'Digital Forensics',
-        'EXIF Viewer',
-        'File Hash Calculator',
-      ];
+  const { description, keywords } = SITE_INFO[locale] ?? SITE_INFO.en;
 
   return {
     description,
@@ -70,40 +61,7 @@ export default async function LocaleLayout({
     <html lang={locale} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: CRITICAL_CSS }} />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var config = JSON.parse(localStorage.getItem('ice_user_config'));
-                  var theme = config ? config.theme : 'system';
-                  var isDark = false;
-
-                  if (theme === 'dark') {
-                    isDark = true;
-                  } else if (theme === 'light') {
-                    isDark = false;
-                  } else {
-                    isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  }
-
-                  if (isDark) {
-                    document.documentElement.classList.add('dark');
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                  }
-
-                  var locale = localStorage.getItem('user-locale');
-                  if (locale && (locale === 'ko' || locale === 'en')) {
-                    if (window.location.pathname === '/' || window.location.pathname === '') {
-                      window.location.replace('/' + locale);
-                    }
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_AND_LOCALE_SCRIPT }} />
         <meta charSet="utf-8" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="msapplication-TileColor" content="#000000" />

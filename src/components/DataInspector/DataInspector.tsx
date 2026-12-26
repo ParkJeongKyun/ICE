@@ -15,7 +15,7 @@ import {
 } from './DataInspector.styles';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useSelection } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
 import DoubleChevronsRightIcon from '@/components/common/Icons/DoubleChevronsRightIcon';
@@ -50,45 +50,20 @@ const NO_BYTES = new Uint8Array();
 const DataInspector: React.FC = () => {
   const t = useTranslations();
   const { config } = useConfig();
-  const { searcherRef } = useRefs();
+  const jump = useJumpToOffset();
   const { activeData } = useTab();
   const { activeSelectionState } = useSelection();
   const [endian, setEndian] = useState<'le' | 'be'>('le');
 
   const bytes = activeSelectionState?.selectedBytes ?? NO_BYTES;
-  const fileSize = activeData?.file?.size ?? 0;
 
-  // 상대 오프셋 이동 핸들러
+  const fileSize = activeData?.file.size ?? 0;
+
+  // 고른 곳의 시작(없으면 커서)에서 상대 위치로
+  const start = activeSelectionState?.start ?? activeSelectionState?.cursor;
   const handleJumpToOffset = useCallback(
-    async (offset: number) => {
-      if (!searcherRef?.current) return;
-
-      // selection 시작점 기준 또는 cursor 기준, 없으면 0
-      const base =
-        activeSelectionState?.start ?? activeSelectionState?.cursor ?? 0;
-      const targetOffset = base + offset;
-      if (targetOffset < 0 || targetOffset >= fileSize) return;
-
-      await searcherRef.current.findByOffset(targetOffset);
-    },
-    [
-      searcherRef,
-      activeSelectionState?.start,
-      activeSelectionState?.cursor,
-      fileSize,
-    ]
-  );
-
-  // 절대 오프셋 이동 핸들러
-  const handleJumpToAbsoluteOffset = useCallback(
-    async (offset: number) => {
-      if (!searcherRef?.current) return;
-
-      if (offset < 0 || offset >= fileSize) return;
-
-      await searcherRef.current.findByOffset(offset);
-    },
-    [searcherRef, fileSize]
+    (offset: number) => jump((start ?? 0) + offset),
+    [jump, start]
   );
 
   const info = useMemo(() => {
@@ -240,7 +215,8 @@ const DataInspector: React.FC = () => {
         ? bytesToFILETIME(
             getSlice(MIN_BYTE_LENGTHS.FILETIME),
             endian === 'le',
-            config.ui.dateFormat
+            config.ui.dateFormat,
+            config.ui.timeZone
           )
         : '-';
     const dosdate =
@@ -268,7 +244,8 @@ const DataInspector: React.FC = () => {
         ? bytesToTimeT32(
             getSlice(MIN_BYTE_LENGTHS.TIMET32),
             endian === 'le',
-            config.ui.dateFormat
+            config.ui.dateFormat,
+            config.ui.timeZone
           )
         : '-';
     const timet64 =
@@ -276,7 +253,8 @@ const DataInspector: React.FC = () => {
         ? bytesToTimeT64(
             getSlice(MIN_BYTE_LENGTHS.TIMET64),
             endian === 'le',
-            config.ui.dateFormat
+            config.ui.dateFormat,
+            config.ui.timeZone
           )
         : '-';
 
@@ -304,8 +282,8 @@ const DataInspector: React.FC = () => {
       timet64,
       guid,
     };
-    // 날짜 형식 (설정)·언어가 바뀌어도 다시 계산 (빠져 있으면 다른 바이트를 고를 때까지 예전 형식으로 보임)
-  }, [bytes, endian, config.ui.dateFormat, t]);
+    // 날짜 형식·시간대 (설정)·언어가 바뀌어도 다시 계산 (빠져 있으면 다른 바이트를 고를 때까지 예전 형식으로 보임)
+  }, [bytes, endian, config.ui.dateFormat, config.ui.timeZone, t]);
 
   return (
     <Collapse
@@ -317,6 +295,7 @@ const DataInspector: React.FC = () => {
             <Tooltip text={t('dataInspector.littleEndianTooltip')}>
               <EndianButton
                 $active={endian === 'le'}
+                aria-pressed={endian === 'le'}
                 onClick={() => setEndian('le')}
               >
                 {t('dataInspector.littleEndian')}
@@ -325,6 +304,7 @@ const DataInspector: React.FC = () => {
             <Tooltip text={t('dataInspector.bigEndianTooltip')}>
               <EndianButton
                 $active={endian === 'be'}
+                aria-pressed={endian === 'be'}
                 onClick={() => setEndian('be')}
               >
                 {t('dataInspector.bigEndian')}
@@ -404,9 +384,7 @@ const DataInspector: React.FC = () => {
                             })}
                           >
                             <JumpButton
-                              onClick={() =>
-                                handleJumpToAbsoluteOffset(numValue)
-                              }
+                              onClick={() => jump(numValue)}
                               aria-label={t('dataInspector.jumpAbsolute')}
                             >
                               <ChevronRightIcon width={14} height={14} />

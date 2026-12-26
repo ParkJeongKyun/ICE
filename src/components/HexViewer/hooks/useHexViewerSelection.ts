@@ -134,6 +134,11 @@ export const useHexViewerSelection = ({
 
   // --- Effect: Read Selected Bytes ---
   useEffect(() => {
+    // 늦게 끝난 앞 선택의 내용이 지금 선택의 값으로 보이지 않게
+    let active = true;
+    const clear = () =>
+      active && updateSelectionState({ selectedBytes: undefined });
+    const slow = setTimeout(clear, 150);
     const readBytes = async () => {
       if (selection.start === null || selection.end === null || !file) return;
       try {
@@ -141,13 +146,20 @@ export const useHexViewerSelection = ({
         const length = Math.min(16, fileSize - s);
         if (length > 0) {
           const buf = await file.slice(s, s + length).arrayBuffer();
+          if (!active) return;
+          clearTimeout(slow);
           updateSelectionState({ selectedBytes: new Uint8Array(buf) });
         }
       } catch (error) {
         console.error('Failed to read bytes:', error);
+        clear();
       }
     };
     readBytes();
+    return () => {
+      active = false;
+      clearTimeout(slow);
+    };
   }, [selection.start, selection.end, file, fileSize, updateSelectionState]);
 
   // --- Event Handlers ---

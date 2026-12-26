@@ -22,6 +22,10 @@ export type Events = {
   hexSelectionPreview: HexSelectionPreviewEvent;
   hexSelectionUpdate: HexSelectionPreviewEvent;
   hexSelectionEnd: undefined;
+  // 헥스 뷰어의 자리를 보여 줘야 함 (목록만 보고 있었으면 나란히)
+  showHex: undefined;
+  // 검색 칸을 보여 줘야 함 (오른쪽에서 다른 도구를 보고 있었으면 검색 탭으로)
+  showSearch: undefined;
 };
 
 const eventBus = mitt<Events>();

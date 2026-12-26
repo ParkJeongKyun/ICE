@@ -1,5 +1,6 @@
 import { type Locale } from '@/locales/routing';
 import { SITE_URL, pageUrl } from '@/constants/site';
+import { SITE_INFO } from '@/constants/seo';
 
 interface JsonLdProps {
   locale: Locale;
@@ -68,9 +69,8 @@ export default function JsonLd({ locale }: JsonLdProps) {
     url: currentUrl,
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'Any',
-    description: isKo
-      ? '설치 없이 웹에서 바로 사용하는 디지털 포렌식 도구. 헥스 뷰어, 파일 헤더 분석, 이미지 EXIF 메타데이터 분석을 지원합니다.'
-      : 'Web-based digital forensics tool without installation. Supports Hex Viewer, File Header Analysis, and Image EXIF Metadata Analysis.',
+    description: SITE_INFO[locale].description,
+    featureList: SITE_INFO[locale].features,
     offers: {
       '@type': 'Offer',
       price: '0',

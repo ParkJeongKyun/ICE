@@ -161,7 +161,7 @@ export const Meta = styled.span`
   font-variant-numeric: tabular-nums;
 `;
 
-export const Hint = styled.div<{ $depth: number }>`
+export const Hint = styled.div<{ $depth: number; $bad?: boolean }>`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -170,7 +170,8 @@ export const Hint = styled.div<{ $depth: number }>`
   padding-left: ${({ $depth }) => 4 + $depth * INDENT + 22}px;
   font-size: 0.68rem;
   font-style: italic;
-  color: var(--main-color-reverse);
+  color: ${({ $bad }) =>
+    $bad ? 'var(--ice-main-color-warning)' : 'var(--main-color-reverse)'};
 `;
 
 export const HintBtn = styled.button`

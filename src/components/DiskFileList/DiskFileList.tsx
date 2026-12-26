@@ -1,5 +1,9 @@
 'use client';
 
+import ResultGrid, {
+  RowButton,
+  useGridRows,
+} from '@/components/ResultGrid/ResultGrid';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
@@ -11,21 +15,33 @@ import {
   usePartitionName,
   type DiskPlace,
 } from '@/contexts/DiskContext/DiskContext';
-import { formatBytes, getDate } from '@/utils/formatters';
+import { formatBytes } from '@/utils/formatters';
 import {
+  accessedDate,
   compareTime,
+  entryDate,
+  contentHints,
   entryLabel,
+  isPartial,
   mftNumber,
   parentPath,
   pathCrumbs,
 } from '@/utils/diskImage';
-import { useResizableHeight } from '@/hooks/useResizableHeight';
+import { canFindLost } from '@/hooks/useDiskLost';
+import LostFolders from './LostFolders';
+import DiskNav from '@/components/DiskNav/DiskNav';
+import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
+import { isExporting } from '@/hooks/useDiskExport';
+import { useExportFiles } from '@/hooks/useExportFiles';
+import { keepText, useRowSelection } from '@/hooks/useRowSelection';
 import type { DiskEntry } from '@/types/worker/analysis.worker.types';
 import {
   CloseIcon,
   DownloadIcon,
+  ExportIcon,
   FileIcon,
   FolderIcon,
+  LockIcon,
   UpIcon,
   fileKind,
 } from '@/components/DiskIcons/DiskIcons';
@@ -33,28 +49,16 @@ import {
   Cell,
   Count,
   Crumbs,
-  Empty,
-  Grid,
-  HeadCell,
-  HeadRow,
   HeaderBtn,
   IconBox,
   ListContainer,
   ListHeader,
-  HEAD_HEIGHT,
-  ROW_HEIGHT,
-  ResizeHandle,
+  PathRow,
   Row,
-  RowBtn,
 } from './DiskFileList.styles';
+import { Note, Spacer } from '@/components/DiskSearch/DiskSearch.styles';
 
 type SortKey = 'name' | 'size' | 'modified' | 'created' | 'accessed' | 'id';
-
-const HEIGHT_KEY = 'ice_disk_list_height';
-const DEFAULT_HEIGHT = 240;
-const MIN_HEIGHT = ROW_HEIGHT * 4;
-// 보이는 줄 위아래로 더 그려 두는 줄 수 (빠르게 스크롤해도 빈칸이 안 보이게)
-const OVERSCAN = 10;
 
 const compare: Record<SortKey, (a: DiskEntry, b: DiskEntry) => number> = {
   name: (a, b) => a.name.localeCompare(b.name),
@@ -74,7 +78,7 @@ const compare: Record<SortKey, (a: DiskEntry, b: DiskEntry) => number> = {
 const DiskFileList: React.FC = () => {
   const t = useTranslations('diskExplorer');
   const { config } = useConfig();
-  const { activeData, activeKey } = useTab();
+  const { activeData } = useTab();
   const {
     images,
     folders,
@@ -83,23 +87,13 @@ const DiskFileList: React.FC = () => {
     reveal,
     openFile,
     download,
-    imageFor,
+    exporting,
   } = useDisk();
   const partitionName = usePartitionName();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({
     key: 'name',
     desc: false,
   });
-  // 키보드로 고른 줄
-  const [cursor, setCursor] = useState(0);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewHeight, setViewHeight] = useState(DEFAULT_HEIGHT);
-  const { height, startResize } = useResizableHeight(
-    HEIGHT_KEY,
-    MIN_HEIGHT,
-    DEFAULT_HEIGHT
-  );
-  const gridRef = useRef<HTMLDivElement>(null);
   const crumbsRef = useRef<HTMLElement>(null);
 
   const key = selected && placeKey(selected);
@@ -108,24 +102,7 @@ const DiskFileList: React.FC = () => {
   const part = image?.info?.partitions.find(
     (p) => p.index === selected?.partition
   );
-  // 방금 폴더를 골랐으면 보임 (지금 탭과 다른 이미지의 폴더를 골라도)
-  // 탭을 바꾸면 그 탭이 고른 이미지와 관련 있을 때만 (일반 파일 탭에서는 헥스 뷰어 자리를 빼앗지 않게)
-  // (언어를 바꿔 다시 그려져도 고른 폴더는 그대로 보이게, 탭이 실제로 바뀔 때만 내림)
-  const [picked, setPicked] = useState(!!selected);
-  const lastTab = useRef(activeKey);
-  useEffect(() => setPicked(!!selected), [selected]);
-  useEffect(() => {
-    if (lastTab.current === activeKey) return;
-    lastTab.current = activeKey;
-    setPicked(false);
-  }, [activeKey]);
-  // (이미지 안에서 꺼낸 디스크 이미지를 탐색기에 넣었으면 꺼낸 곳과 그 이미지 모두 관련 있음)
-  const visible =
-    !!part &&
-    (picked ||
-      !activeData ||
-      activeData.diskSource?.imageKey === selected?.imageKey ||
-      imageFor({ file: activeData.file })?.key === selected?.imageKey);
+  const visible = useCenterView().upper === 'files' && !!part;
 
   // 폴더 먼저, 그 안에서 고른 열로
   const rows = useMemo(() => {
@@ -149,23 +126,16 @@ const DiskFileList: React.FC = () => {
     return () => observer.disconnect();
   }, [key, visible]);
 
-  // 다른 폴더로 가거나 정렬을 바꾸면 맨 위로 (같은 번호의 다른 항목이 골라져 있지 않게)
-  useEffect(() => {
-    setCursor(0);
-  }, [key, sort]);
-
-  // 표가 새로 그려질 때마다(다른 폴더, 숨겼다 다시 보임) 스크롤은 맨 위에서 시작하므로 상태도 맞춤
-  // 보이는 높이도 이때부터 다시 지켜봄
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!visible || !grid) return;
-    grid.scrollTop = 0;
-    setScrollTop(0);
-    setViewHeight(grid.clientHeight);
-    const observer = new ResizeObserver(() => setViewHeight(grid.clientHeight));
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [key, visible]);
+  const resetKey = `${key}|${sort.key}|${sort.desc}`;
+  const {
+    selected: chosen,
+    clickRow,
+    toggleRow,
+    clearRows,
+  } = useRowSelection(resetKey);
+  const exporter = useExportFiles(selected?.imageKey);
+  const grid = useGridRows(rows.length, resetKey, visible);
+  const { cursor } = grid;
 
   if (!visible || !selected || !image || !part) return null;
 
@@ -184,51 +154,24 @@ const DiskFileList: React.FC = () => {
     else openFile(placeOf(e.path), e);
   };
 
-  // 고른 줄이 보이도록 스크롤
-  const moveTo = (i: number) => {
-    const next = Math.max(0, Math.min(rows.length - 1, i));
-    setCursor(next);
-    const grid = gridRef.current;
-    if (!grid) return;
-    // 줄의 위치 (위에 붙어 있는 열 머리 줄에 가리지 않게)
-    const top = HEAD_HEIGHT + next * ROW_HEIGHT;
-    if (top < grid.scrollTop + HEAD_HEIGHT) grid.scrollTop = top - HEAD_HEIGHT;
-    else if (top + ROW_HEIGHT > grid.scrollTop + grid.clientHeight)
-      grid.scrollTop = top + ROW_HEIGHT - grid.clientHeight;
-  };
+  // 고른 것이 없으면 이 폴더의 모든 항목 (폴더는 그 안까지)
+  const exportRows = () =>
+    exporter.start(() =>
+      exporter.picked(
+        rows
+          .filter((_, i) => !chosen.size || chosen.has(i))
+          .map((entry) => ({ partition: selected.partition, entry })),
+        // 일부만 골랐으면 고른 것은 모두 담김
+        !chosen.size && isPartial(entries)
+      )
+    );
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target !== gridRef.current) return;
-    const page = Math.max(1, Math.floor(viewHeight / ROW_HEIGHT) - 1);
-    switch (e.key) {
-      case 'ArrowDown':
-        moveTo(cursor + 1);
-        break;
-      case 'ArrowUp':
-        moveTo(cursor - 1);
-        break;
-      case 'PageDown':
-        moveTo(cursor + page);
-        break;
-      case 'PageUp':
-        moveTo(cursor - page);
-        break;
-      case 'Home':
-        moveTo(0);
-        break;
-      case 'End':
-        moveTo(rows.length - 1);
-        break;
-      case 'Enter':
-        if (rows[cursor]) open(rows[cursor]);
-        break;
-      case 'Backspace':
-        if (selected.path !== '/') go(parentPath(selected.path));
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') clearRows();
+    else if (e.key === ' ') {
+      if (rows[cursor]) toggleRow(cursor);
+    } else return false;
+    return true;
   };
 
   const crumbs = pathCrumbs(
@@ -237,7 +180,10 @@ const DiskFileList: React.FC = () => {
     selected.path
   );
 
-  const date = (ms?: number) => (ms ? getDate(ms, config.ui.dateFormat) : '');
+  const date = (e: DiskEntry, ms?: number) =>
+    ms ? entryDate(ms, config.ui, e.local) : '';
+  // FAT 시각은 시간대가 없음, exFAT은 적지 않은 것이 있을 수 있음 (열 머리에 안내)
+  const noZone = part.fs !== 'ntfs' && rows.some((e) => e.local);
   const columns: {
     key: SortKey;
     label: string;
@@ -255,16 +201,30 @@ const DiskFileList: React.FC = () => {
     { key: 'id', label: hasIds ? t('mftId') : '', right: true, wide: true },
   ];
 
-  // 보이는 줄만 그림
-  const first = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const last = Math.min(
-    rows.length,
-    Math.ceil((scrollTop + viewHeight) / ROW_HEIGHT) + OVERSCAN
-  );
-
   return (
     <ListContainer aria-label={t('fileList')}>
       <ListHeader>
+        <DiskNav imageKey={image.key} view="files" />
+        <Spacer />
+        {entries && (
+          <Count>
+            {t('items', { count: rows.length })}
+            {deletedCount > 0 &&
+              ` · ${t('deletedCount', { count: deletedCount })}`}
+            {chosen.size > 0 &&
+              ` · ${t('chosenCount', { count: chosen.size })}`}
+          </Count>
+        )}
+        <HeaderBtn
+          type="button"
+          title={t('closeList')}
+          aria-label={t('closeList')}
+          onClick={() => select(null)}
+        >
+          <CloseIcon />
+        </HeaderBtn>
+      </ListHeader>
+      <PathRow>
         <HeaderBtn
           type="button"
           title={t('parentFolder')}
@@ -284,154 +244,122 @@ const DiskFileList: React.FC = () => {
             </React.Fragment>
           ))}
         </Crumbs>
-        {entries && (
-          <Count>
-            {t('items', { count: rows.length })}
-            {deletedCount > 0 &&
-              ` · ${t('deletedCount', { count: deletedCount })}`}
-          </Count>
-        )}
         <HeaderBtn
           type="button"
-          title={t('closeList')}
-          aria-label={t('closeList')}
-          onClick={() => select(null)}
+          title={t(chosen.size ? 'exportChosen' : 'exportFolder')}
+          aria-label={t(chosen.size ? 'exportChosen' : 'exportFolder')}
+          disabled={!rows.length || isExporting(exporting)}
+          onClick={exportRows}
         >
-          <CloseIcon />
+          <ExportIcon />
         </HeaderBtn>
-      </ListHeader>
+      </PathRow>
+      {isPartial(entries) && <Note $bad>{t('folderPartial')}</Note>}
+      {selected.path === '/' && canFindLost(part.fs) && image.info && (
+        <LostFolders
+          imageKey={image.key}
+          partition={part.index}
+          session={image.info.session}
+        />
+      )}
 
-      <Grid
-        ref={gridRef}
-        role="grid"
-        aria-label={t('fileList')}
-        aria-rowcount={rows.length + 1}
-        // 고른 줄이 그려져 있을 때만 (보이는 줄만 그리므로 스크롤로 빠졌을 수 있음)
-        aria-activedescendant={
-          cursor >= first && cursor < last ? `disk-row-${cursor}` : undefined
+      <ResultGrid
+        id="disk-row"
+        label={t('fileList')}
+        rows={grid}
+        count={rows.length}
+        multiselectable
+        columns={columns.map(({ key: by, ...c }) => ({
+          ...c,
+          title:
+            noZone && ['modified', 'created', 'accessed'].includes(by)
+              ? t('noTimeZone')
+              : undefined,
+          sorted: sort.key === by && !!c.label,
+          desc: sort.desc,
+          onSort: c.label
+            ? () => setSort((s) => ({ key: by, desc: s.key === by && !s.desc }))
+            : undefined,
+        }))}
+        empty={
+          !entries
+            ? t('loading')
+            : rows.length
+              ? undefined
+              : t(selected.path === '/' ? 'emptyRoot' : 'empty')
         }
-        tabIndex={0}
-        // 항목 수와 상관없이 고정 (사용자가 아래 끝을 끌어 늘리고 줄임)
-        style={{ height }}
-        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        onKeyDown={onKeyDown}
-      >
-        <HeadRow role="row" aria-rowindex={1}>
-          {columns.map((c) => (
-            <HeadCell
-              key={c.key}
-              type="button"
-              role="columnheader"
-              $right={c.right}
-              data-wide={c.wide || undefined}
-              data-mid={c.mid || undefined}
-              disabled={!c.label}
-              aria-sort={
-                sort.key === c.key
-                  ? sort.desc
-                    ? 'descending'
-                    : 'ascending'
-                  : undefined
-              }
-              onClick={() =>
-                setSort((s) => ({
-                  key: c.key,
-                  desc: s.key === c.key ? !s.desc : false,
-                }))
-              }
+        height={{ key: 'ice_disk_list_height', initial: 240 }}
+        onOpen={() => rows[cursor] && open(rows[cursor])}
+        onBack={() => selected.path !== '/' && go(parentPath(selected.path))}
+        onKey={onKey}
+        renderRow={(i) => {
+          const e = rows[i];
+          const kind = fileKind(e.name);
+          const label = entryLabel(e, t);
+          return (
+            <Row
+              key={e.path}
+              id={`disk-row-${i}`}
+              role="row"
+              aria-rowindex={i + 2}
+              aria-selected={chosen.has(i)}
+              aria-label={label}
+              title={[
+                label,
+                e.path,
+                ...contentHints(e, t),
+                e.encrypted &&
+                  t(e.dir ? 'encryptedFolderHint' : 'encryptedHint'),
+              ]
+                .filter(Boolean)
+                .join('\n')}
+              $cursor={i === cursor}
+              $chosen={chosen.has(i)}
+              $active={isActive(e)}
+              $deleted={e.deleted}
+              $dim={kind === 'system'}
+              onMouseDown={keepText}
+              onClick={(ev) => {
+                grid.pick(i);
+                clickRow(i, ev);
+              }}
+              onDoubleClick={() => open(e)}
             >
-              {c.label}
-              {sort.key === c.key && c.label && (sort.desc ? ' ▾' : ' ▴')}
-            </HeadCell>
-          ))}
-          <span />
-        </HeadRow>
-
-        {!entries ? (
-          <Empty>{t('loading')}</Empty>
-        ) : rows.length === 0 ? (
-          <Empty>{t('empty')}</Empty>
-        ) : (
-          <div
-            role="presentation"
-            style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}
-          >
-            <div
-              role="rowgroup"
-              style={{ transform: `translateY(${first * ROW_HEIGHT}px)` }}
-            >
-              {rows.slice(first, last).map((e, n) => {
-                const i = first + n;
-                const kind = fileKind(e.name);
-                const label = entryLabel(e, t('deleted'));
-                return (
-                  <Row
-                    key={e.path}
-                    id={`disk-row-${i}`}
-                    role="row"
-                    aria-rowindex={i + 2}
-                    aria-selected={i === cursor}
-                    aria-label={label}
-                    title={`${label}\n${e.path}`}
-                    $cursor={i === cursor}
-                    $active={isActive(e)}
-                    $deleted={e.deleted}
-                    $dim={kind === 'system'}
-                    onClick={() => {
-                      setCursor(i);
-                      gridRef.current?.focus({ preventScroll: true });
-                    }}
-                    onDoubleClick={() => open(e)}
-                  >
-                    <Cell role="gridcell" data-name>
-                      <IconBox $kind={e.dir ? 'folder' : kind}>
-                        {e.dir ? <FolderIcon /> : <FileIcon kind={kind} />}
-                      </IconBox>
-                      <span>{e.name}</span>
-                    </Cell>
-                    <Cell role="gridcell" $right $muted>
-                      {e.dir ? '' : formatBytes(e.size)}
-                    </Cell>
-                    <Cell role="gridcell" $muted data-mid>
-                      {date(e.modified)}
-                    </Cell>
-                    <Cell role="gridcell" $muted data-wide>
-                      {date(e.created)}
-                    </Cell>
-                    <Cell role="gridcell" $muted data-wide>
-                      {date(e.accessed)}
-                    </Cell>
-                    <Cell role="gridcell" $right $muted data-wide>
-                      {mftNumber(e) ?? ''}
-                    </Cell>
-                    {e.dir ? (
-                      <span />
-                    ) : (
-                      <RowBtn
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={t('download')}
-                        title={t('download')}
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          download(placeOf(e.path), e);
-                        }}
-                      >
-                        <DownloadIcon />
-                      </RowBtn>
-                    )}
-                  </Row>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </Grid>
-      <ResizeHandle
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={t('resizeList')}
-        onPointerDown={(ev) => startResize(ev, gridRef.current)}
+              <Cell role="gridcell" data-name>
+                <IconBox $kind={e.dir ? 'folder' : kind}>
+                  {e.dir ? <FolderIcon /> : <FileIcon kind={kind} />}
+                </IconBox>
+                <span>{e.name}</span>
+                {e.encrypted && <LockIcon size={11} />}
+              </Cell>
+              <Cell role="gridcell" $right $muted>
+                {e.dir ? '' : formatBytes(e.size)}
+              </Cell>
+              <Cell role="gridcell" $muted data-mid>
+                {date(e, e.modified)}
+              </Cell>
+              <Cell role="gridcell" $muted data-wide>
+                {date(e, e.created)}
+              </Cell>
+              <Cell role="gridcell" $muted data-wide>
+                {e.accessed ? accessedDate(e.accessed, config.ui, e.local) : ''}
+              </Cell>
+              <Cell role="gridcell" $right $muted data-wide>
+                {mftNumber(e) ?? ''}
+              </Cell>
+              {e.dir ? (
+                <span />
+              ) : (
+                <RowButton
+                  label={t('download')}
+                  onClick={() => void download(placeOf(e.path), e)}
+                >
+                  <DownloadIcon />
+                </RowButton>
+              )}
+            </Row>
+          );
+        }}
       />
     </ListContainer>
   );

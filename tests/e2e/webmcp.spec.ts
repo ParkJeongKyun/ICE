@@ -22,6 +22,7 @@ const TOOLS = [
   'ice_disk_add',
   'ice_disk_list',
   'ice_disk_open',
+  'ice_disk_search',
   'ice_get_metadata',
   'ice_get_pe',
   'ice_hash',
@@ -69,7 +70,7 @@ test.describe('WebMCP 도구', () => {
     test.skip(!supported, 'WebMCP 미지원 브라우저');
   });
 
-  test('도구 11개 등록, 화면 이동·디스크 추가·열기 외에는 읽기 전용', async ({
+  test('도구 12개 등록, 화면 이동·디스크 추가·열기 외에는 읽기 전용', async ({
     page,
   }) => {
     const tools = await page.evaluate(async () =>
@@ -179,6 +180,23 @@ test.describe('WebMCP 도구', () => {
         ],
       },
     ]);
+
+    // 이미지 전체에서 (펼치지 않은 폴더까지)
+    expect(
+      await runJson(page, 'ice_disk_search', { text: 'f32?.txt' })
+    ).toMatchObject({ total: 1, rows: [{ path: '/MANY/F320.TXT' }] });
+    expect(
+      (await runJson(page, 'ice_disk_search', { text: 'zzz' })).warning
+    ).toContain('partition 2 was not searched (exFAT)');
+    // 확장자 검사: 견본에는 이름을 바꾼 파일이 없음
+    expect(
+      await runJson(page, 'ice_disk_search', { kind: 'mismatch' })
+    ).toMatchObject({ total: 0 });
+    const events = await runJson(page, 'ice_disk_search', { timeline: true });
+    expect(events.rows[0]).toMatchObject({ timeZone: 'none' });
+    expect(
+      await runTool(page, 'ice_disk_search', { timeline: true, from: 'x' })
+    ).toContain('ISO time');
 
     const root = await runJson(page, 'ice_disk_list', { path: '/' });
     expect(root).toMatchObject({ path: '/', deleted: 1 });

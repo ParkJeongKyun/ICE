@@ -2,9 +2,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSelection, useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { getRadix, getOffsetPrefix } from '@/utils/formatters';
+import { useEscape } from '@/hooks/useEscape';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import XIcon from '@/components/common/Icons/XIcon';
 import {
@@ -39,7 +40,7 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
   const { config, updateConfig } = useConfig();
   const { activeData } = useTab();
   const { activeSelectionState } = useSelection();
-  const { hexViewerRef } = useRefs();
+  const jump = useJumpToOffset();
 
   const fileSize = activeData?.file?.size || 0;
   const radix = getRadix(config.ui.numberBase);
@@ -85,6 +86,8 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
     toRadixString,
   ]);
 
+  useEscape(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleApply = () => {
@@ -116,16 +119,22 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
       clampedEnd = Math.max(0, Math.min(clampedEnd, fileSize - 1));
     }
 
-    const selectionLength = clampedEnd - clampedStart + 1;
-    if (hexViewerRef.current) {
-      hexViewerRef.current.scrollToIndex(clampedStart, selectionLength);
-    }
-
+    // (목록만 보고 있었으면 헥스 뷰어도 보이게)
+    jump(clampedStart, clampedEnd - clampedStart + 1);
     onClose();
   };
   return (
     <SelectionModalOverlay onClick={onClose}>
-      <SelectionModalBox onClick={(e) => e.stopPropagation()}>
+      <SelectionModalBox
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('selectionEditor.title')}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.target instanceof HTMLInputElement)
+            handleApply();
+        }}
+      >
         <SelectionModalHeader>
           <SelectionModalTitle>
             {t('selectionEditor.title')}
@@ -145,12 +154,14 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
           <SelectionModeGroup>
             <SelectionModeButton
               $active={mode === 'length'}
+              aria-pressed={mode === 'length'}
               onClick={() => setMode('length')}
             >
               {t('selectionEditor.lengthMode')}
             </SelectionModeButton>
             <SelectionModeButton
               $active={mode === 'range'}
+              aria-pressed={mode === 'range'}
               onClick={() => setMode('range')}
             >
               {t('selectionEditor.rangeMode')}

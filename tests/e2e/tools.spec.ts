@@ -6,10 +6,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import messages from '../../src/locales/ko/messages/messages.json';
 import { FIXTURES, PNG_TEXT, openFile, selectedOffset } from './helpers';
 
-async function search(page: Page, type: 'hex' | 'ascii', value: string) {
+async function search(page: Page, type: 'hex' | 'text', value: string) {
   await page
     .getByRole('combobox', { name: ko.searcher.typeLabel })
     .selectOption(type);
@@ -31,24 +30,94 @@ test.describe('검색', () => {
     await expect.poll(() => selectedOffset(page)).toBe(expected);
   });
 
-  test('ASCII 검색: 기본은 대소문자 구분 없음, 켜면 구분', async ({ page }) => {
+  test('텍스트 검색: 처음에는 대소문자를 가리지 않고, 켜면 가림', async ({
+    page,
+  }) => {
     const expected = readFileSync(FIXTURES.png).indexOf(PNG_TEXT);
     expect(expected).toBeGreaterThan(0);
 
     await page.goto('/ko');
     await openFile(page, FIXTURES.png);
-    await search(page, 'ascii', PNG_TEXT.toLowerCase());
+    await search(page, 'text', PNG_TEXT.toLowerCase());
     await expect.poll(() => selectedOffset(page)).toBe(expected);
 
-    await page
-      .getByLabel(ko.searcher.caseInsensitiveTooltip, { exact: true })
-      .click();
-    await search(page, 'ascii', PNG_TEXT.toLowerCase());
+    await page.getByRole('button', { name: ko.searcher.matchCase }).click();
+    await search(page, 'text', PNG_TEXT.toLowerCase());
     await expect(
-      page
-        .getByText(messages.SEARCH_NO_RESULTS.message)
-        .filter({ visible: true })
-    ).not.toHaveCount(0);
+      page.getByText(
+        ko.searcher.none.replace('{query}', PNG_TEXT.toLowerCase())
+      )
+    ).toBeVisible();
+  });
+
+  test('한글을 인코딩마다 찾고, 목록과 Enter로 옮겨 다님', async ({ page }) => {
+    // '갂': CP949(확장 완성형) 81 41, 뒤 바이트가 'A'와 같은 값이라 81 61은 다른 글자
+    const file = Buffer.concat([
+      Buffer.from([0x81, 0x61]),
+      Buffer.from('갂', 'utf8'), // 2
+      Buffer.alloc(3),
+      Buffer.from('갂', 'utf16le'), // 8
+      Buffer.alloc(2),
+      Buffer.from([0x81, 0x41]), // 12
+    ]);
+    await page.goto('/ko');
+    await openFile(page, { name: 'ko.bin', mimeType: '', buffer: file });
+    // 헥스 뷰어에서 Ctrl+F를 누르면 (다른 도구를 보고 있었어도) 검색 칸으로
+    await page.getByRole('tab', { name: ko.tools.convert }).click();
+    await page.getByTestId('hex-viewer').focus();
+    await page.keyboard.press('Control+f');
+    await expect(
+      page.getByRole('textbox', { name: ko.searcher.searchLabel })
+    ).toBeFocused();
+
+    await page.keyboard.type('갂');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => selectedOffset(page)).toBe(2);
+    const rows = page
+      .getByRole('list', { name: ko.searcher.results })
+      .getByRole('button');
+    await expect(rows).toHaveText([/갂.*UTF-8/, /갂.*UTF-16LE/, /갂.*CP949/]);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => selectedOffset(page)).toBe(8);
+    await rows.nth(2).click();
+    await expect.poll(() => selectedOffset(page)).toBe(12);
+  });
+
+  test('결과가 많으면 이어서 찾음', async ({ page }) => {
+    await page.goto('/ko');
+    await openFile(page, {
+      name: 'many.bin',
+      mimeType: '',
+      buffer: Buffer.from('AB'.repeat(1500)),
+    });
+    await search(page, 'hex', '41 ?2');
+    const rows = page
+      .getByRole('list', { name: ko.searcher.results })
+      .getByRole('listitem');
+    await expect(rows).toHaveCount(1000);
+    await page.getByRole('button', { name: ko.searcher.more }).click();
+    await expect(rows).toHaveCount(1500);
+    await expect.poll(() => selectedOffset(page)).toBe(2000);
+    await expect(
+      page.getByRole('button', { name: ko.searcher.more })
+    ).toHaveCount(0);
+  });
+
+  test('검색 패널을 꺼도 오프셋 이동이 됨', async ({ page }) => {
+    await page.goto('/ko');
+    await page.getByRole('button', { name: ko.settings.title }).click();
+    await page
+      .getByRole('switch', { name: ko.settings.ui.panelVisibility.searcher })
+      .click();
+    await page.keyboard.press('Escape');
+    await openFile(page, FIXTURES.jpeg);
+    await expect(
+      page.getByRole('textbox', { name: ko.searcher.searchLabel })
+    ).toHaveCount(0);
+    const input = page.getByPlaceholder(ko.offsetNavigator.hexPlaceholder);
+    await input.fill('10');
+    await input.press('Enter');
+    await expect.poll(() => selectedOffset(page)).toBe(16);
   });
 });
 
@@ -63,7 +132,7 @@ test.describe('해시 계산', () => {
 
       await page.goto('/ko');
       await openFile(page, FIXTURES.jpeg);
-      await page.getByText(ko.calculateHash.title, { exact: true }).click();
+      await page.getByRole('tab', { name: ko.tools.convert }).click();
       await page
         .getByRole('button', {
           name: ko.calculateHash.calculateTooltip.replace(

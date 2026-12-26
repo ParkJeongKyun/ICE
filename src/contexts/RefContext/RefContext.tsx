@@ -2,16 +2,13 @@
 import React, { createContext, useContext, useRef, ReactNode } from 'react';
 
 import { HexViewerRef } from '@/components/HexViewer/HexViewer';
-import { SearcherRef } from '@/components/Searcher/Searcher';
 import { MenuBtnZoneRef } from '@/components/MenuBtnZone/MenuBtnZone';
 import type { ModalRef } from '@/components/common/Modal/Modal';
 
 interface RefContextType {
   hexViewerRef: React.RefObject<HexViewerRef | null>;
-  searcherRef: React.RefObject<SearcherRef | null>;
   menuBtnZoneRef: React.RefObject<MenuBtnZoneRef | null>;
   modalRef: React.RefObject<ModalRef | null>;
-  setSearcherRef: (ref: SearcherRef | null) => void;
   setMenuBtnZoneRef: (ref: MenuBtnZoneRef | null) => void;
   setModalRef: (ref: ModalRef | null) => void;
   openModal: (key: string) => void;
@@ -23,13 +20,8 @@ export const RefProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const hexViewerRef = useRef<HexViewerRef | null>(null);
-  const searcherRef = useRef<SearcherRef | null>(null);
   const menuBtnZoneRef = useRef<MenuBtnZoneRef | null>(null);
   const modalRef = useRef<ModalRef | null>(null);
-
-  const setSearcherRef = (r: SearcherRef | null) => {
-    searcherRef.current = r;
-  };
 
   const setMenuBtnZoneRef = (r: MenuBtnZoneRef | null) => {
     menuBtnZoneRef.current = r;
@@ -47,10 +39,8 @@ export const RefProvider: React.FC<{ children: ReactNode }> = ({
     <RefContext.Provider
       value={{
         hexViewerRef,
-        searcherRef,
         menuBtnZoneRef,
         modalRef,
-        setSearcherRef,
         setMenuBtnZoneRef,
         setModalRef,
         openModal,

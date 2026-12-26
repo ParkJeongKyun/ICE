@@ -23,7 +23,12 @@ export const useFileProcessor = () => {
   const processFile = useCallback(
     // source: 디스크 이미지 탐색기에서 연 파일이면 그 출처
     // 성공하면 새 탭 키 (WebMCP 도구가 연 파일을 바로 가리킬 수 있게), 실패하면 null
-    async (file: File, source?: DiskSource): Promise<TabKey | null> => {
+    // activate: 연 탭으로 옮겨 갈지
+    async (
+      file: File,
+      source?: DiskSource,
+      activate = true
+    ): Promise<TabKey | null> => {
       if (!file || !analysisManager) return null;
 
       try {
@@ -60,7 +65,7 @@ export const useFileProcessor = () => {
             file,
             fileInfo: {
               name: file.name,
-              lastModified: file.lastModified,
+              lastModified: source ? source.entry.modified : file.lastModified,
               size: file.size,
               mimeType: result.data.mimeType,
               extension: result.data.extension,
@@ -76,7 +81,7 @@ export const useFileProcessor = () => {
 
         // 새 탭을 활성화 (탭이 열리는 것 자체가 결과라 따로 알리지 않음)
         // 분석 상태(완료, 찾은 정보 없음, 분석 대상 아님, 꺼짐)는 파일 정보 패널에 보임
-        setActiveKey(newActiveKey);
+        if (activate) setActiveKey(newActiveKey);
 
         // 찾은 정보가 있고 오래 걸렸을 때만 완료 알림 (기다린 사람에게만)
         const found =

@@ -8,7 +8,10 @@ import { RefProvider } from '@/contexts/RefContext/RefContext';
 import { TabDataProvider } from '@/contexts/TabDataContext/TabDataContext';
 import { WorkerProvider } from '@/contexts/WorkerContext/WorkerContext';
 import { ConfigProvider } from '@/contexts/ConfigContext/ConfigContext';
+import { CenterViewProvider } from '@/contexts/CenterViewContext/CenterViewContext';
 import { DiskProvider } from '@/contexts/DiskContext/DiskContext';
+import { BookmarkProvider } from '@/contexts/BookmarkContext/BookmarkContext';
+import { YaraProvider } from '@/contexts/YaraContext/YaraContext';
 import StyledComponentsRegistry from '@/app/[locale]/StyledComponentsRegistry';
 import { routing } from '@/locales/routing';
 
@@ -44,11 +47,17 @@ export default function GlobalProviders({
             <RefProvider>
               {/* 디스크 탐색기: 탭·워커와 같은 곳에 두어 언어를 바꿔(페이지가 다시 그려져도) 열린 이미지가 그대로 */}
               <DiskProvider>
-                <HexViewerCacheProvider>
-                  <StyledComponentsRegistry>
-                    {children}
-                  </StyledComponentsRegistry>
-                </HexViewerCacheProvider>
+                <CenterViewProvider>
+                  <YaraProvider>
+                    <BookmarkProvider>
+                      <HexViewerCacheProvider>
+                        <StyledComponentsRegistry>
+                          {children}
+                        </StyledComponentsRegistry>
+                      </HexViewerCacheProvider>
+                    </BookmarkProvider>
+                  </YaraProvider>
+                </CenterViewProvider>
               </DiskProvider>
             </RefProvider>
           </TabDataProvider>

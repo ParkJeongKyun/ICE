@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   IceContent,
@@ -26,6 +26,7 @@ import TabWindow from '@/components/TabWindow/TabWindow';
 
 import { useResizable } from 'react-resizable-layout';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
+import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import Home from '@/components/Home/Home';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
@@ -43,11 +44,39 @@ import SelectionDisplay from '@/components/SelectionDisplay/SelectionDisplay';
 import InfoPanel from './SidePanels/InfoPanel';
 import ToolsPanel from './SidePanels/ToolsPanel';
 import { useProgress } from '@/hooks/useProgress';
+import eventBus from '@/types/eventBus';
+import CaseResume from '@/components/CaseResume/CaseResume';
+import CaseMemo from '@/components/CaseMemo/CaseMemo';
 import PrivacyBtn from '@/components/common/Btn/PrivacyBtn';
 import WebMcpTools from '@/components/WebMcpTools/WebMcpTools';
 import { useMobilePanelShare } from '@/hooks/useMobilePanelShare';
 
 const MIN_SIDER_WIDTH = 100;
+/** 옆 칸의 처음 폭: 화면의 4분의 1, 너무 좁거나 넓지 않게 */
+const siderWidth = (screen: number) =>
+  Math.round(Math.min(MIN_SIDER_WIDTH * 5, Math.max(300, screen / 4)));
+
+/** 오른쪽 칸: 연 파일이 없어도 모아 둔 북마크가 있으면 보임 (메모를 적을 때마다 화면 전체를 다시 그리지 않게 따로) */
+const ToolsSider: React.FC<React.ComponentProps<typeof IceRightSider>> = ({
+  $isEmpty,
+  ...props
+}) => {
+  const { bookmarks } = useBookmarks();
+  const shown =
+    useConfig().config.ui.panelVisibility.tools.bookmarks &&
+    bookmarks.length > 0;
+  return (
+    <IceRightSider
+      {...props}
+      $isEmpty={$isEmpty && !shown}
+      // 연 파일이 없으면 끄는 줄이 없으므로 구분선을 따로
+      style={{
+        ...props.style,
+        ...($isEmpty && { borderLeft: '1px solid var(--main-line-color)' }),
+      }}
+    />
+  );
+};
 
 const MainLayout: React.FC = () => {
   const t = useTranslations();
@@ -66,6 +95,7 @@ const MainLayout: React.FC = () => {
   const {
     isDragging: isLeftSideDragging,
     position: leftSidePosition,
+    setPosition: setLeftSide,
     separatorProps: leftSideSepProps,
   } = useResizable({
     axis: 'x',
@@ -76,6 +106,7 @@ const MainLayout: React.FC = () => {
   const {
     isDragging: isRightSideDragging,
     position: rightSidePosition,
+    setPosition: setRightSide,
     separatorProps: rightSideSepProps,
   } = useResizable({
     axis: 'x',
@@ -83,6 +114,26 @@ const MainLayout: React.FC = () => {
     reverse: true,
     max: MIN_SIDER_WIDTH * 8,
   });
+
+  // 처음 폭은 화면에 맞춰: 가운데(목록, 헥스 뷰어)가 가장 넓게
+  useEffect(() => {
+    const width = siderWidth(window.innerWidth);
+    setLeftSide(width);
+    setRightSide(width);
+    // 처음 한 번만 (그 뒤로는 사용자가 끈 폭 그대로)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 헥스 뷰어의 Ctrl+F: 접었거나 휴대폰에서 다른 탭을 보고 있어도 도구가 보이게
+  useEffect(() => {
+    const show = () => {
+      setMobileTab('tools');
+      if (rightSidePosition < MIN_SIDER_WIDTH)
+        setRightSide(siderWidth(window.innerWidth));
+    };
+    eventBus.on('showSearch', show);
+    return () => eventBus.off('showSearch', show);
+  }, [rightSidePosition, setRightSide]);
 
   return (
     <IceMainLayout $isResizing={isLeftSideDragging || isRightSideDragging}>
@@ -107,6 +158,7 @@ const MainLayout: React.FC = () => {
         )}
       </IceHeader>
 
+      <CaseResume />
       <IceLayout
         as="main"
         ref={layoutRef}
@@ -146,16 +198,18 @@ const MainLayout: React.FC = () => {
               $isResizing={isRightSideDragging}
               style={{ display: isEmpty ? 'none' : 'block' }}
             />
-            <IceRightSider
+            <ToolsSider
               style={{ width: `${rightSidePosition}px` }}
               $isCollapsed={rightSidePosition < MIN_SIDER_WIDTH}
               $isEmpty={isEmpty}
               $mobileActive={
-                !config.ui.panelVisibility.info.enabled || mobileTab === 'tools'
+                isEmpty ||
+                !config.ui.panelVisibility.info.enabled ||
+                mobileTab === 'tools'
               }
             >
-              <ToolsPanel />
-            </IceRightSider>
+              <ToolsPanel notesOnly={isEmpty} />
+            </ToolsSider>
           </>
         )}
 
@@ -217,6 +271,7 @@ const MainLayout: React.FC = () => {
               tooltip={t('footer.encoding')}
             />
           )}
+          <CaseMemo />
           <PrivacyBtn />
           <MessageHistory />
         </IceFooterRight>

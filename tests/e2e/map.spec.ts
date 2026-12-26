@@ -29,11 +29,31 @@ async function mockMapServices(page: Page) {
   return requests;
 }
 
-test('GPS가 있는 사진은 좌표로 주소를 불러와 보여 줌', async ({ page }) => {
+/** 지도 타일·주소 서버 어느 쪽으로든 나간 요청 수 */
+function countMapRequests(page: Page) {
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (/openstreetmap\.org/.test(r.url())) sent.push(r.url());
+  });
+  return sent;
+}
+
+test("'지도 보기'를 누르기 전에는 좌표를 보내지 않고, 누르면 주소를 불러옴", async ({
+  page,
+}) => {
   const requests = await mockMapServices(page);
+  const sent = countMapRequests(page);
+  // 예전 기본값이 저장된 사용자도 자동으로 보내지 않아야 함
+  await presetConfig(page, { analysis: { locationTracking: true } });
   await page.goto('/ko');
   await openFile(page, FIXTURES.jpegGps);
 
+  const show = page.getByRole('button', { name: ko.map.show });
+  await expect(show).toBeVisible();
+  await expect(page.getByText(ko.map.sendNotice)).toBeVisible();
+  expect(sent).toHaveLength(0);
+
+  await show.click();
   await expect(page.getByText(ADDRESS)).toBeVisible();
   expect(requests).toHaveLength(1);
   expect(requests[0]).toContain('lat=37.5665');
@@ -41,22 +61,18 @@ test('GPS가 있는 사진은 좌표로 주소를 불러와 보여 줌', async (
   expect(requests[0]).toContain('accept-language=ko');
 });
 
-test('위치 정보 전송을 다시 켜면 파일을 다시 열지 않아도 주소를 불러옴', async ({
+test('지도 자동으로 보기를 켜면 파일을 다시 열지 않아도 주소를 불러옴', async ({
   page,
 }) => {
-  // 예전에는 다시 켜도 지도만 나오고 주소는 좌표인 채로 남았음
   const requests = await mockMapServices(page);
-  await presetConfig(page, { analysis: { locationTracking: false } });
   await page.goto('/ko');
   await openFile(page, FIXTURES.jpegGps);
-
-  // 꺼져 있으면 지도 대신 안내가 나오고 주소 서버로 아무것도 보내지 않음
-  await expect(page.getByText(ko.map.locationTrackingDisabled)).toBeVisible();
+  await expect(page.getByRole('button', { name: ko.map.show })).toBeVisible();
   expect(requests).toHaveLength(0);
 
   await page.getByRole('button', { name: ko.settings.title }).click();
   await page
-    .getByText(ko.settings.analysis.locationTracking, { exact: true })
+    .getByText(ko.settings.analysis.mapAutoLoad, { exact: true })
     .locator('..')
     .getByRole('switch')
     .click();

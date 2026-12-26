@@ -28,14 +28,23 @@ interface WorkerContextType {
    * 진행 중 상태를 보고하지 않아 폴더를 펼치는 동안에도 파일 열기·검색·탭 닫기가 막히지 않음
    */
   getDiskManager: () => WorkerManager;
+  /** 해시 워커를 따로 하나 (화면의 해시 계산과 섞이지 않게, 쓰고 나면 terminate) */
+  createHashManager: () => WorkerManager;
 }
 
 // 디스크 워커 오류 중 이 자리에서 알리지 않는 것 (탐색기가 상황을 보고 알림)
 const SILENT_DISK_ERRORS = [
   'DISK_SESSION_LOST',
+  'DISK_NOT_SCANNED',
   'DISK_EWF_SEGMENTS',
+  'DISK_EWF_MIXED',
+  'DISK_EWF_TOO_LARGE',
   'DISK_OPEN_FAILED',
 ];
+
+const newHashWorker = () =>
+  new Worker(new URL('../../workers/hash.worker.ts', import.meta.url));
+const createHashManager = () => new WorkerManager(newHashWorker);
 
 const WorkerContext = createContext<WorkerContextType | undefined>(undefined);
 
@@ -123,14 +132,10 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
       );
 
       // Manager 생성 (워커 팩토리 함수 전달)
-      hashManager = new WorkerManager(
-        () =>
-          new Worker(new URL('../../workers/hash.worker.ts', import.meta.url)),
-        {
-          startProcessing: startHashProcessing,
-          stopProcessing: stopHashProcessing,
-        }
-      );
+      hashManager = new WorkerManager(newHashWorker, {
+        startProcessing: startHashProcessing,
+        stopProcessing: stopHashProcessing,
+      });
 
       analysisManager = new WorkerManager(
         () =>
@@ -261,6 +266,7 @@ export const WorkerProvider: React.FC<{ children: React.ReactNode }> = ({
       isWasmReady,
       restartAnalysisWorker,
       getDiskManager,
+      createHashManager,
     }),
     [managers, isWasmReady, getDiskManager, restartAnalysisWorker]
   );

@@ -1,6 +1,13 @@
 /// <reference lib="webworker" />
 
-import { createSHA256, createSHA512, createMD5, createSHA1 } from 'hash-wasm';
+import { reportUncaught } from './reportUncaught';
+import {
+  createCRC32,
+  createMD5,
+  createSHA1,
+  createSHA256,
+  createSHA512,
+} from 'hash-wasm';
 import type {
   HashWorkerRequest,
   HashType,
@@ -27,6 +34,8 @@ class HashWorker {
         return createMD5();
       case 'sha1':
         return createSHA1();
+      case 'crc32':
+        return createCRC32();
       default:
         throw new Error(`Unsupported hash type: ${hashType}`);
     }
@@ -35,17 +44,15 @@ class HashWorker {
   /**
    * 해시 계산 처리
    */
-  async process(
-    id: string,
-    file: File,
-    hashType: HashType = 'sha256'
-  ): Promise<void> {
+  async process(id: string, file: File, hashTypes: HashType[]): Promise<void> {
     try {
       const startTime = performance.now();
 
       // 1. WASM 해셔 생성 (해시 타입별로)
-      const hasher = await HashWorker.createHasher(hashType);
-      hasher.init();
+      const hashers = await Promise.all(
+        hashTypes.map((type) => HashWorker.createHasher(type))
+      );
+      hashers.forEach((h) => h.init());
 
       // ✅ [핵심] Streams API 사용
       // 브라우저가 알아서 적절한 크기(보통 64KB ~ 1MB)로 읽어옵니다.
@@ -67,7 +74,7 @@ class HashWorker {
         if (done) break;
 
         // value는 Uint8Array입니다. 바로 주입합니다.
-        hasher.update(value);
+        hashers.forEach((h) => h.update(value));
 
         totalRead += value.length;
 
@@ -86,7 +93,7 @@ class HashWorker {
         }
       }
 
-      const hashHex = hasher.digest();
+      const digests = hashers.map((h) => h.digest());
 
       // Final update
       this.sendProgress(id, file, file.size, performance.now() - startTime);
@@ -95,8 +102,8 @@ class HashWorker {
       this.sendResult(
         id,
         file,
-        hashHex,
-        hashType,
+        hashTypes,
+        digests,
         performance.now() - startTime
       );
     } catch (error) {
@@ -126,8 +133,8 @@ class HashWorker {
   private sendResult(
     id: string,
     file: File,
-    hash: string,
-    hashType: HashType,
+    hashTypes: HashType[],
+    digests: string[],
     duration: number
   ): void {
     self.postMessage({
@@ -135,8 +142,11 @@ class HashWorker {
       taskType: 'PROCESS_HASH',
       stats: createStats(id, duration, file.size, file.size, file.name),
       data: {
-        hash,
-        hashType,
+        hash: digests[0],
+        hashType: hashTypes[0],
+        hashes: Object.fromEntries(
+          hashTypes.map((type, i) => [type, digests[i]])
+        ),
       },
     });
   }
@@ -157,12 +167,18 @@ class HashWorker {
    * 메시지 핸들러
    */
   handle(data: HashWorkerRequest): void {
-    const { type, id, file, hashType = 'sha256' } = data;
+    const {
+      type,
+      id,
+      file,
+      hashType = 'sha256',
+      hashTypes = [hashType],
+    } = data;
 
     switch (type) {
       case 'PROCESS_HASH':
         if (file && file instanceof File) {
-          this.process(id, file, hashType);
+          this.process(id, file, hashTypes);
         } else {
           this.sendError(id, 'HASH_ERROR');
         }
@@ -171,20 +187,7 @@ class HashWorker {
   }
 }
 
-// 전역 에러 핸들러 (StandardWorkerResponse 형식)
-self.addEventListener('error', (event) => {
-  self.postMessage({
-    status: 'ERROR',
-    errorCode: 'WORKER_ERROR',
-  });
-});
-
-self.addEventListener('unhandledrejection', (event) => {
-  self.postMessage({
-    status: 'ERROR',
-    errorCode: 'WORKER_ERROR',
-  });
-});
+reportUncaught(self);
 
 // 워커 인스턴스 생성 및 메시지 리스너 등록
 const hashWorker = new HashWorker();

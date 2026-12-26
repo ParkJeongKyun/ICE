@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 
 // 스타일드 컴포넌트
 export const TabWindowContainer = styled.div`
@@ -7,15 +8,73 @@ export const TabWindowContainer = styled.div`
   height: 100%;
   width: 100%;
   overflow: hidden;
+
+  /* 목록만 볼 때는 디스크 창이 남은 자리를 모두 씀 (끌어 정한 높이보다 우선) */
+  &[data-view='list'] > section,
+  &[data-view='list'] > [data-panel] > section {
+    flex: 1 1 0;
+    max-height: none;
+  }
+  &[data-view='list'] section > [role='grid'],
+  &[data-view='list'] section > [data-fill] {
+    flex: 1 1 0;
+    height: auto !important;
+  }
+  &[data-view='list'] section > [role='separator'] {
+    display: none;
+  }
 `;
 
-export const TabsContainer = styled.div<{ $empty: boolean }>`
+export const TabRow = styled.div<{ $empty: boolean }>`
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-bottom: ${(props) =>
+    props.$empty ? 'none' : '1px solid var(--main-line-color)'};
+`;
+
+/** 목록 · 나란히 · 헥스 (좁으면 그림만) */
+export const Switch = styled.div`
+  display: flex;
+  flex-shrink: 0;
+  align-self: stretch;
+  border-left: 1px solid var(--main-line-color);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 7px;
+    border: none;
+    background: none;
+    color: var(--main-color-reverse);
+    font: inherit;
+    font-size: 0.68rem;
+    cursor: pointer;
+  }
+  button:hover,
+  button:focus-visible {
+    outline: none;
+    color: var(--ice-main-color);
+    background-color: var(--main-hover-color);
+  }
+  button[aria-pressed='true'] {
+    color: var(--ice-main-color);
+    background-color: var(--main-hover-color);
+  }
+  @media (max-width: 640px) {
+    span {
+      display: none;
+    }
+  }
+`;
+
+export const TabsContainer = styled.div`
   display: flex;
   align-items: center;
   overflow-x: auto;
-  width: 100%;
-  border-bottom: ${(props) =>
-    props.$empty ? 'none' : '1px solid var(--main-line-color)'};
+  flex: 1;
+  min-width: 0;
 
   /* 스크롤 디자인 */
   &::-webkit-scrollbar {
@@ -84,7 +143,11 @@ export const Tab = styled.div<{ $active: boolean }>`
   white-space: nowrap; /* 줄 바꿈 방지 */
 `;
 
-export const CloseBtn = styled.div<{ $active: boolean; $disabled?: boolean }>`
+export const CloseBtn = styled.button.attrs({ type: 'button' })<{
+  $active: boolean;
+  $disabled?: boolean;
+}>`
+  ${buttonReset}
   margin-left: 5px;
   display: flex;
   align-items: center;
@@ -114,30 +177,6 @@ export const TabContentContainer = styled.div`
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
-`;
-
-export const TabWrapper = styled.div<{
-  $isDragging?: boolean;
-  $dropPosition?: 'left' | 'right' | null;
-}>`
-  position: relative;
-  opacity: ${(props) => (props.$isDragging ? 0.5 : 1)};
-  cursor: move;
-
-  ${(props) =>
-    props.$dropPosition &&
-    `
-    &::${props.$dropPosition === 'left' ? 'before' : 'after'} {
-      content: '';
-      position: absolute;
-      top: 0;
-      ${props.$dropPosition}: 0;
-      width: 3px;
-      height: 100%;
-      background-color: var(--main-line-color);
-      z-index: 1200;
-    }
-  `}
 `;
 
 export const TabLabel = styled.div`

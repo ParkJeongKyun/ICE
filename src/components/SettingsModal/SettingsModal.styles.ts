@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 
 export const SettingsButton = styled.button`
   background: none;
@@ -53,23 +54,6 @@ export const SettingsTitle = styled.h3`
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--ice-main-color);
-`;
-
-export const CloseBtn = styled.div`
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--main-color);
-  padding: 4px;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  border-radius: 3px;
-
-  &:hover {
-    color: var(--ice-main-color);
-    background-color: var(--main-hover-color);
-  }
 `;
 
 export const SettingsContent = styled.div`
@@ -130,7 +114,10 @@ export const SettingsLabel = styled.label`
 `;
 
 /* Toggle switch */
-export const ToggleTrack = styled.div<{ $on: boolean }>`
+export const ToggleTrack = styled.button.attrs({ type: 'button' })<{
+  $on: boolean;
+}>`
+  ${buttonReset}
   width: 30px;
   height: 16px;
   border-radius: 8px;
@@ -155,35 +142,6 @@ export const ToggleThumb = styled.div<{ $on: boolean }>`
   border-radius: 50%;
   background: var(--ice-icon-color);
   transition: left 0.2s ease;
-`;
-
-/* Bytes-per-line segmented control */
-export const SegmentGroup = styled.div`
-  display: flex;
-  gap: 2px;
-`;
-
-export const SegmentBtn = styled.button<{ $active: boolean }>`
-  background: ${({ $active }) =>
-    $active ? 'var(--ice-main-color)' : 'var(--main-bg-color)'};
-  color: ${({ $active }) =>
-    $active ? 'var(--main-line-color)' : 'var(--main-color)'};
-  border: 1px solid
-    ${({ $active }) =>
-      $active ? 'var(--ice-main-color)' : 'var(--main-line-color)'};
-  border-radius: 3px;
-  padding: 2px 6px;
-  font-size: 0.72rem;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-
-  &:hover {
-    border-color: var(--ice-main-color);
-    color: var(--ice-main-color);
-  }
 `;
 
 /* Language flag row */

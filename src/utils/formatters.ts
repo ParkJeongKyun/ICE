@@ -1,5 +1,13 @@
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { NumberBase } from '@/components/HexViewer/hexViewerConstants';
+
+dayjs.extend(utc);
+
+/** 날짜 형식 (설정) */
+export type DateFormat = 'ISO' | 'US' | 'KO';
+/** 시각을 보여 줄 시간대 (local: 브라우저 시간대) */
+export type TimeZoneMode = 'local' | 'utc';
 
 /**
  * 숫자와 단위를 포맷하는 헬퍼 함수들
@@ -14,6 +22,11 @@ export const formatOffset = (
   const formatted = `${prefix}${offset.toString(radix).toUpperCase()}`;
   return numberBase === 'decimal' ? `${offset}` : `${offset}(${formatted})`;
 };
+
+/** 정한 진법으로만 짧게 (목록처럼 좁은 곳: 0x1A2B) */
+export const shortOffset = (offset: number, numberBase: NumberBase) =>
+  getOffsetPrefix(numberBase) +
+  offset.toString(getRadix(numberBase)).toUpperCase();
 
 export const getRadix = (numberBase: NumberBase): number => {
   switch (numberBase) {
@@ -49,7 +62,7 @@ export const formatBytes = (bytes: number, decimals = 2): string => {
   if (bytes === 0) return '0 B';
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 };
@@ -67,7 +80,7 @@ export const getBytes = (bytes: number, decimals = 2): string => {
   if (bytes === 0) return '0 B';
 
   const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
 
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   const formattedSize = parseFloat((bytes / Math.pow(k, i)).toFixed(decimals));
@@ -76,7 +89,7 @@ export const getBytes = (bytes: number, decimals = 2): string => {
 };
 
 // 날짜 포맷 패턴 매핑
-export const getDateFormat = (format: 'ISO' | 'US' | 'KO'): string => {
+export const getDateFormat = (format: DateFormat): string => {
   switch (format) {
     case 'ISO':
       return 'YYYY-MM-DD HH:mm:ss';
@@ -89,10 +102,10 @@ export const getDateFormat = (format: 'ISO' | 'US' | 'KO'): string => {
   }
 };
 
-// 날짜 포매터
+// 날짜 포매터 (시간대를 붙이지 않음: EXIF·FAT·DOS처럼 시간대가 없는 시각과 앱 알림 시각)
 export const getDate = (
   dateStr: string | number | Date,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO'
 ): string => {
   const formattedDate = dayjs(dateStr);
   if (formattedDate.isValid()) {
@@ -100,4 +113,30 @@ export const getDate = (
   } else {
     return '';
   }
+};
+
+/**
+ * 시간대를 아는 시각(NTFS, FILETIME, time_t 등)을 고른 시간대로, UTC와의 차이를 붙여 표시
+ * (예: 2026-03-17 18:05:07 +09:00)
+ * 표준시가 없던 옛날은 차이가 분 단위로 떨어지지 않아(서울 1601년은 +08:27:52) 시각과 표시가 어긋나므로 UTC로
+ */
+export const getZonedDate = (
+  date: string | number | Date,
+  format: DateFormat = 'ISO',
+  timeZone: TimeZoneMode = 'local'
+): string => {
+  const local = dayjs(date);
+  const useUtc =
+    timeZone === 'utc' || local.toDate().getTimezoneOffset() % 15 !== 0;
+  const value = useUtc ? local.utc() : local;
+  return value.isValid() ? value.format(`${getDateFormat(format)} Z`) : '';
+};
+
+/** UTC 칸에 담아 둔 시간대 없는 시각을 적힌 그대로 표시 (브라우저 시간대로 옮기지 않음) */
+export const getUtcWallDate = (
+  date: number | Date,
+  format: DateFormat = 'ISO'
+): string => {
+  const value = dayjs(date).utc();
+  return value.isValid() ? value.format(getDateFormat(format)) : '';
 };

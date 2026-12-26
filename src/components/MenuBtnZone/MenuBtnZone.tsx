@@ -14,7 +14,7 @@ import MenuBtn, { MenuLink } from '@/components/common/MenuBtn/MenuBtn';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useRefs } from '@/contexts/RefContext/RefContext';
-import { useFileProcessor } from '@/hooks/useFileProcessor';
+import { useOpenFiles } from '@/hooks/useOpenFiles';
 import { useShowIp } from '@/hooks/useShowIp';
 import SettingsModal from '@/components/SettingsModal/SettingsModal';
 
@@ -28,7 +28,7 @@ const MenuBtnZone: React.FC = () => {
   const t = useTranslations();
   const locale = useLocale();
   const { setMenuBtnZoneRef, openModal } = useRefs();
-  const { processFile } = useFileProcessor();
+  const openFiles = useOpenFiles();
   const { showIp } = useShowIp();
   const { isAnalysisProcessing } = useProcess();
   const { isWasmReady } = useWorker();
@@ -52,16 +52,16 @@ const MenuBtnZone: React.FC = () => {
 
   const handleFileChange = useCallback(
     async (e: ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+      const files = [...(e.target.files ?? [])];
+      if (!files.length) return;
 
-      await processFile(file);
+      await openFiles(files);
 
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
     },
-    [processFile]
+    [openFiles]
   );
 
   const handleDocsClick = useCallback(() => {
@@ -184,6 +184,7 @@ const Div = styled.div`
 
 const FileInput = styled.input.attrs({
   type: 'file',
+  multiple: true,
   tabIndex: -1,
 })`
   position: absolute;

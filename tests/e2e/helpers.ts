@@ -68,14 +68,19 @@ export async function waitForAppReady(page: Page) {
     timeout: 60_000,
   });
   await expect(
-    page.locator('button').filter({ hasText: ko.menu.open })
+    page
+      .locator('[data-wasm-ready="true"]')
+      .locator('button', { hasText: ko.menu.open })
   ).toBeEnabled({ timeout: 60_000 });
 }
 
 /** 드롭존의 파일 입력으로 파일 열기 (드래그 앤 드롭과 같은 처리 경로) */
-export async function openFile(page: Page, path: string) {
+export async function openFile(
+  page: Page,
+  file: string | string[] | { name: string; mimeType: string; buffer: Buffer }
+) {
   await waitForAppReady(page);
-  await page.locator('input[type=file]').first().setInputFiles(path);
+  await page.locator('input[type=file]').first().setInputFiles(file);
 }
 
 /** 하단 상태바에 표시된 선택 오프셋 */

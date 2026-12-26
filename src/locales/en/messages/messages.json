@@ -67,24 +67,9 @@
     "title": "Hash Calculation Error",
     "message": "An error occurred while calculating hash."
   },
-  "SEARCH_NO_RESULTS": {
-    "title": "No Results",
-    "message": "Search completed - no results found."
-  },
-  "SEARCH_SUCCESS": {
-    "title": "Search Complete"
-  },
   "SEARCH_TIMEOUT": {
     "title": "Search Timeout",
     "message": "Search timed out.\nPlease try again."
-  },
-  "SEARCH_WASM_ERROR": {
-    "title": "WASM Search Error",
-    "message": "An error occurred during WASM search."
-  },
-  "SEARCH_NO_INPUT": {
-    "title": "No Input",
-    "message": "Please enter a search term."
   },
   "SEARCH_OFFSET_OUT_OF_RANGE": {
     "title": "Offset Out of Range",
@@ -174,11 +159,19 @@
   },
   "DISK_OPEN_FAILED": {
     "title": "Cannot Open Disk Image",
-    "message": "No partition table or supported filesystem (FAT, NTFS) was found."
+    "message": "No partition table or supported filesystem (FAT, exFAT, NTFS) was found."
   },
   "DISK_LIST_FAILED": {
     "title": "Cannot Read Folder",
     "message": "Failed to list this folder."
+  },
+  "DISK_SCAN_FAILED": {
+    "title": "Cannot Read Whole Image",
+    "message": "Failed while reading every folder in the image. Check that the drive holding the image file is connected."
+  },
+  "DISK_FILE_TRUNCATED": {
+    "title": "Part of the File Is Missing",
+    "message": "The image is truncated, so part of this file has no content. The missing part is shown as zeros."
   },
   "DISK_READ_FAILED": {
     "title": "Cannot Read File",
@@ -191,5 +184,45 @@
   "DISK_EWF_SEGMENTS": {
     "title": "More E01 Files Needed",
     "message": "This split E01 image needs its other files (E02, E03…). Click 'Add Remaining Files' in the explorer and select them."
+  },
+  "BOOKMARK_NOT_OPEN": {
+    "title": "File Not Open",
+    "message": "The bookmarked file is not open, or several open files match it.\nOpen the file or its disk image first."
+  },
+  "BOOKMARKS_LOADED": {
+    "title": "Bookmarks Loaded",
+    "message": "Bookmarks were loaded."
+  },
+  "BOOKMARKS_INVALID": {
+    "title": "Not a Bookmark File",
+    "message": "This is not a bookmark file (JSON) saved by ICE."
+  },
+  "BOOKMARK_READ_FAILED": {
+    "title": "Could Not Read the File",
+    "message": "If it was moved or deleted, open it again."
+  },
+  "BOOKMARK_CHANGED": {
+    "title": "Content Differs",
+    "message": "The bytes here differ from when this was bookmarked.\nIt is a different file or has changed since."
+  },
+  "DISK_EWF_TOO_LARGE": {
+    "title": "E01 Image Too Large",
+    "message": "This E01 image is larger than the browser can handle (about 2 TB)."
+  },
+  "DISK_FILE_ELSEWHERE": {
+    "title": "Content Not in the Image",
+    "message": "This file is kept only online (such as OneDrive), is stored elsewhere, or its place on the disk is unknown, so it cannot be opened."
+  },
+  "DISK_EWF_MIXED": {
+    "title": "E01 Files Do Not Match",
+    "message": "Some E01 files repeat a number or belong to another image, so they were not opened. Check that all files are from the same image and open them again."
+  },
+  "OPEN_TOO_MANY": {
+    "title": "Too Many Files",
+    "message": "Up to 20 files are opened at a time. Only the first 20 were opened."
+  },
+  "CASE_NOT_RESUMED": {
+    "title": "Could Not Open This Work",
+    "message": "It is open in another tab, was already deleted, or there is no room to keep what you have open now. Try saving your current work to a file first."
   }
 }

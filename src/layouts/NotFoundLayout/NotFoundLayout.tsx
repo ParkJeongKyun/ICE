@@ -2,36 +2,24 @@
 
 import React from 'react';
 import Logo from '@/components/common/Icons/Logo/Logo';
-import { COPYRIGHT } from '@/constants/site';
-import CoffeeIcon from '@/components/common/Icons/CoffeeIcon';
-import IssueIcon from '@/components/common/Icons/IssueIcon';
-import HeartIcon from '@/components/common/Icons/HeartIcon';
 import CircleDotIcon from '@/components/common/Icons/CircleDotIcon';
+import { Footer, HeaderLinks } from '@/layouts/PageFrame/PageFrame';
 import {
   PageLayout,
   PageHeader,
-  PageContent,
-  PageInner,
-  PageFooter,
-  CopyrightWrap,
-  Copyright,
-  FooterLinks,
-  FooterLink,
-  FooterDivider,
-  HeaderRight,
-  HeaderDivider,
-  SponsorLink,
-  ReportLink,
   HeroSection,
   BadgeRow,
   Badge,
+} from '@/layouts/PageFrame/PageFrame.styles';
+import {
+  PageContent,
+  PageInner,
   ErrorCode,
   ErrorTitle,
   ErrorDesc,
   ErrorActions,
   BtnPrimary,
   ReportIssueLink,
-  LinkLabelText,
 } from './NotFoundLayout.styles';
 
 const NotFoundLayout: React.FC = () => {
@@ -39,46 +27,7 @@ const NotFoundLayout: React.FC = () => {
     <PageLayout>
       <PageHeader>
         <Logo showText />
-        <HeaderRight>
-          <HeaderDivider />
-          <SponsorLink
-            href={process.env.NEXT_PUBLIC_GITHUB_SPONSORS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Sponsor"
-          >
-            <HeartIcon
-              width={13}
-              height={13}
-              color="var(--ice-main-color-love)"
-            />
-            <LinkLabelText>Sponsor</LinkLabelText>
-          </SponsorLink>
-          <HeaderDivider />
-          <SponsorLink
-            href={process.env.NEXT_PUBLIC_KOFI_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Buy me a coffee"
-          >
-            <CoffeeIcon
-              width={13}
-              height={13}
-              color="var(--ice-main-color-love)"
-            />
-            <LinkLabelText>Ko-fi</LinkLabelText>
-          </SponsorLink>
-          <HeaderDivider />
-          <ReportLink
-            href={process.env.NEXT_PUBLIC_GITHUB_ISSUES_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Report issue"
-          >
-            <IssueIcon width={13} height={13} color="var(--ice-main-color)" />
-            <LinkLabelText>Report</LinkLabelText>
-          </ReportLink>
-        </HeaderRight>
+        <HeaderLinks />
       </PageHeader>
 
       <PageContent>
@@ -114,29 +63,7 @@ const NotFoundLayout: React.FC = () => {
         </PageInner>
       </PageContent>
 
-      <PageFooter>
-        <CopyrightWrap>
-          <Copyright>{COPYRIGHT}</Copyright>
-        </CopyrightWrap>
-        <FooterDivider />
-        <FooterLinks>
-          <FooterLink
-            href="/en/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Privacy Policy (EN)
-          </FooterLink>
-          <FooterDivider />
-          <FooterLink
-            href="/ko/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            개인정보 처리방침 (KO)
-          </FooterLink>
-        </FooterLinks>
-      </PageFooter>
+      <Footer />
     </PageLayout>
   );
 };

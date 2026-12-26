@@ -167,7 +167,8 @@ export interface PeInfo {
 // 파일 정보
 export interface fileinfo {
   name: string;
-  lastModified: number;
+  /** 없으면 알 수 없음 (디스크 이미지 안의 항목에 수정 시각이 없을 때) */
+  lastModified?: number;
   size: number;
   mimeType?: string;
   extension?: string;
@@ -195,6 +196,7 @@ export interface AnalysisEngines {
  * - loading: 엔진이 아직 로딩 중이라 건너뜀
  */
 export type AnalysisStatus =
+  | 'failed' // 엔진이 해석하지 못함 (정보가 없는 것과 구별)
   | 'done'
   | 'unsupported'
   | 'off'

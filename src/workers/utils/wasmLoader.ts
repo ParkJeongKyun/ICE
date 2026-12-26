@@ -41,7 +41,7 @@ async function fetchFromNetwork(path: string): Promise<Response> {
  * Cache API를 사용하여 WASM 파일을 로드하고 캐싱함
  * (캐시 작업이 실패해도 네트워크 응답은 그대로 사용하여 중복 다운로드 방지)
  */
-async function fetchWasmWithCache(
+export async function fetchWasmWithCache(
   path: string
 ): Promise<{ response: Response; fromCache: boolean }> {
   const cache = await openWasmCache();

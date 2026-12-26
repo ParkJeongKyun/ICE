@@ -70,18 +70,6 @@ function calculateThumbnailSize(
 // 썸네일 생성 함수
 // ============================================================================
 
-// Go WASM에서 받은 base64 Data URL을 Blob으로 변환
-export async function dataUrlToBlob(dataUrl: string): Promise<Blob | null> {
-  try {
-    if (!dataUrl) return null;
-    const response = await fetch(dataUrl);
-    return await response.blob();
-  } catch (error) {
-    console.error('[thumbnail] Data URL to Blob conversion failed:', error);
-    return null;
-  }
-}
-
 /**
  * 메인 스레드에서 썸네일 생성 (모든 포맷)
  * Worker에서는 메모리 제약이 있어 큰 파일 처리 불가

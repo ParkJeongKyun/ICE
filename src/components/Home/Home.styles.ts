@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 import Link from 'next/link';
 
 export const HomeDiv = styled.div`
@@ -133,7 +134,9 @@ export const StartDiv = styled.div`
   color: var(--ice-main-color-warning);
 `;
 
-export const Btn = styled.div`
+export const Btn = styled.button.attrs({ type: 'button' })`
+  ${buttonReset}
+  display: block;
   margin-top: 0.25rem;
   margin-left: 0.5rem;
   font-size: 1rem;

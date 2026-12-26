@@ -34,6 +34,7 @@ import {
   EmptyHistory,
   HistoryOverlay,
 } from './MessageHistory.styles';
+import { useEscape } from '@/hooks/useEscape';
 import XIcon from '@/components/common/Icons/XIcon';
 import BellIcon from '@/components/common/Icons/BellIcon';
 import InfoIcon from '@/components/common/Icons/InfoIcon';
@@ -59,6 +60,7 @@ const MessageHistory: React.FC = () => {
   }, []);
 
   const handleClose = useCallback(() => setIsOpen(false), []);
+  useEscape(isOpen, handleClose);
 
   const toggleExpand = useCallback(
     (id: string) => {

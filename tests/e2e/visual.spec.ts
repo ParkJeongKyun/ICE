@@ -21,7 +21,9 @@ test.describe('화면 @visual', () => {
 
     await expect(page).toHaveScreenshot('analysis-jpeg.png', {
       // 파일 수정 시간은 생성 시점마다 다름
-      mask: [page.getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)],
+      mask: [
+        page.getByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{2}:\d{2}$/),
+      ],
     });
   });
 });

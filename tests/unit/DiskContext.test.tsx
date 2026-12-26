@@ -12,6 +12,10 @@ type Req = Record<string, unknown> & { session?: number };
 const fake = vi.hoisted(() => {
   let next = 1;
   const alive = new Set<number>();
+  // 색인을 다 만든 세션
+  const scanned = new Set<number>();
+  // 그중 내용의 형식까지 확인한 세션
+  const checked = new Set<number>();
   const calls: { type: string; req: Record<string, unknown> }[] = [];
   // 열기를 잠시 붙잡아 두는 장치 (여는 중에 닫는 경우를 시험)
   let holdOpen: Promise<void> | null = null;
@@ -19,6 +23,8 @@ const fake = vi.hoisted(() => {
   let holdRead: Promise<void> | null = null;
   // 다음 한 번의 요청을 이 코드로 실패시킴 (다른 이미지 때문에 워커가 다시 시작된 경우 등)
   const failOnce: { type?: string; code?: string } = {};
+  // 디스크 전체를 읽어 계산한 해시
+  const hash = { md5: 'aa' };
   const lost = () => Promise.reject(new Error('DISK_SESSION_LOST'));
   const execute = vi.fn(async (type: string, req: Req) => {
     calls.push({ type, req });
@@ -43,8 +49,9 @@ const fake = vi.hoisted(() => {
           data: {
             session,
             table: 'mbr',
-            format: 'raw',
+            format: names[0].endsWith('.E01') ? 'ewf' : 'raw',
             size: 1024,
+            info: { MD5: 'AA', SHA1: 'bb' },
             partitions: [
               { index: 1, start: 0, size: 1024, type: '0x0C', fs: 'fat32' },
             ],
@@ -54,19 +61,58 @@ const fake = vi.hoisted(() => {
       case 'DISK_LIST':
         if (!alive.has(req.session!)) return lost();
         return {
-          data:
-            req.diskPath === '/'
-              ? [
-                  { name: 'A', path: '/A', dir: true, size: 0 },
-                  { name: 'B', path: '/B', dir: true, size: 0 },
-                  { name: 'f.txt', path: '/f.txt', dir: false, size: 3 },
-                ]
-              : [],
+          data: {
+            partial: false,
+            entries:
+              req.diskPath === '/'
+                ? [
+                    { name: 'A', path: '/A', dir: true, size: 0 },
+                    { name: 'B', path: '/B', dir: true, size: 0 },
+                    { name: 'f.txt', path: '/f.txt', dir: false, size: 3 },
+                  ]
+                : [],
+          },
         };
       case 'DISK_EXTENTS':
         if (holdRead) await holdRead;
         if (!alive.has(req.session!)) return lost();
-        return { data: { size: 3, extents: [{ offset: 0, length: 3 }] } };
+        return {
+          data: { size: 3, extents: [{ offset: 0, length: 3 }], missing: 0 },
+        };
+      case 'DISK_HASH': {
+        if (holdRead) await holdRead;
+        if (!alive.has(req.session!)) return lost();
+        // 두 번에 나눠 끝남
+        return {
+          data:
+            req.offset === 0
+              ? { next: 512 }
+              : { next: 1024, hashes: { md5: hash.md5, sha1: 'bb' } },
+        };
+      }
+      case 'DISK_SCAN': {
+        if (holdRead) await holdRead;
+        if (!alive.has(req.session!)) return lost();
+        // 두 토막에 나눠 끝남
+        if (req.step === 'stop') return { data: { done: false } };
+        const done = req.step === 'next';
+        if (done) scanned.add(req.session!);
+        if (done && req.check) checked.add(req.session!);
+        return {
+          data: { done, entries: done ? 9 : 4, folders: 1, failed: 0 },
+        };
+      }
+      case 'DISK_QUERY':
+        if (!alive.has(req.session!)) return lost();
+        if (
+          !scanned.has(req.session!) ||
+          ((req.query as { kind: string }).kind === 'mismatch' &&
+            !checked.has(req.session!))
+        )
+          throw new Error('DISK_NOT_SCANNED');
+        return {
+          data: { total: 9, local: false, unread: 0, omitted: 0, rows: [] },
+        };
       case 'DISK_CLOSE':
         alive.delete(req.session!);
         return { data: undefined };
@@ -75,6 +121,7 @@ const fake = vi.hoisted(() => {
   });
   return {
     calls,
+    hash,
     execute,
     restart: () => alive.clear(),
     hold: () => {
@@ -106,6 +153,18 @@ const fake = vi.hoisted(() => {
   };
 });
 
+// 내보낼 때 쓰는 해시 워커 (hold면 끝나지 않음)
+const hasher = vi.hoisted(() => ({
+  hold: false,
+  terminate: vi.fn(),
+  execute: vi.fn(async () => {
+    if (hasher.hold) await new Promise(() => undefined);
+    return { data: { hashes: { md5: 'm', sha256: 's', crc32: '0' } } };
+  }),
+}));
+const saved = vi.hoisted(() => vi.fn());
+vi.mock('@/utils/saveFile', () => ({ saveFile: saved }));
+
 const processFile = vi.hoisted(() => vi.fn(async () => 'tab-1'));
 // 테스트마다 바꾸는 탭·설정
 const env = vi.hoisted(() => ({
@@ -115,7 +174,10 @@ const env = vi.hoisted(() => ({
 }));
 
 vi.mock('@/contexts/WorkerContext/WorkerContext', () => ({
-  useWorker: () => ({ getDiskManager: () => ({ execute: fake.execute }) }),
+  useWorker: () => ({
+    getDiskManager: () => ({ execute: fake.execute }),
+    createHashManager: () => hasher,
+  }),
 }));
 vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
   useTab: () => ({ tabData: env.tabData, setActiveKey: env.setActiveKey }),
@@ -518,5 +580,265 @@ describe('DiskContext', () => {
         (c) => c.type === 'DISK_LIST' && c.req.diskPath === '/A/x.jpg'
       )
     ).toBe(false);
+  });
+
+  describe('E01 무결성 검증', () => {
+    async function openEwf() {
+      const hook = renderHook(() => useDisk(), { wrapper });
+      let key = '';
+      act(() => {
+        key = hook.result.current.addImage(new File(['1'], 'img.E01'));
+        hook.result.current.addSegments(key, [new File(['2'], 'img.E02')]);
+      });
+      await waitFor(() =>
+        expect(hook.result.current.images[0]?.info).toBeTruthy()
+      );
+      const state = () => hook.result.current.verifications[key];
+      return { hook, key, state };
+    }
+
+    it('기록된 해시와 같으면 일치, 다르면 불일치', async () => {
+      const { hook, key, state } = await openEwf();
+      await act(() => hook.result.current.verify(key));
+      expect(state()).toMatchObject({
+        status: 'match',
+        compared: ['MD5', 'SHA1'],
+      });
+
+      fake.hash.md5 = 'ff';
+      await act(() => hook.result.current.verify(key));
+      fake.hash.md5 = 'aa';
+      expect(state()).toMatchObject({ status: 'mismatch', md5: 'ff' });
+    });
+
+    it('읽지 못하면 불일치가 아니라 실패', async () => {
+      const { hook, key, state } = await openEwf();
+      fake.failOnce('DISK_HASH', 'DISK_READ_FAILED');
+      await act(() => hook.result.current.verify(key));
+      expect(state()).toEqual({ status: 'failed' });
+    });
+
+    it('워커가 다시 시작되면 이미지를 다시 열어 처음부터 계산', async () => {
+      const { hook, key, state } = await openEwf();
+      fake.restart();
+      await act(() => hook.result.current.verify(key));
+      expect(state()?.status).toBe('match');
+      expect(
+        fake.calls
+          .filter((c) => c.type === 'DISK_HASH')
+          .map((c) => c.req.offset)
+      ).toEqual([0, 0, 512]);
+    });
+
+    it('취소하면 더 계산하지 않고 결과도 남기지 않음', async () => {
+      const { hook, key, state } = await openEwf();
+      const release = fake.holdRead();
+      let done: Promise<void> = Promise.resolve();
+      act(() => {
+        done = hook.result.current.verify(key);
+      });
+      expect(state()?.status).toBe('running');
+      act(() => hook.result.current.cancelVerify(key));
+      await act(async () => {
+        release();
+        await done;
+      });
+      expect(state()).toBeUndefined();
+      expect(fake.count('DISK_HASH')).toBe(1);
+    });
+  });
+
+  describe('이미지 전체 찾기', () => {
+    const q = {
+      view: 'search',
+      text: '',
+      kind: 'all',
+      timeZone: 'utc',
+    } as const;
+
+    it('처음 찾을 때 한 번만 훑고 (동시에 찾아도), 워커가 다시 시작되면 다시 훑음', async () => {
+      const { hook, key } = await addAndOpen();
+      const find = () => hook.result.current.query(key, q, 0, 10);
+      await act(async () => {
+        const found = await Promise.all([find(), find()]);
+        expect(found.map((r) => r?.total)).toEqual([9, 9]);
+      });
+      expect(fake.count('DISK_SCAN')).toBe(2); // 두 토막
+      expect(hook.result.current.scans[key]).toMatchObject({
+        status: 'done',
+        entries: 9,
+      });
+      fake.restart();
+      await act(async () => {
+        expect((await find())?.total).toBe(9);
+      });
+      expect(fake.count('DISK_SCAN')).toBe(4);
+    });
+
+    it('확장자 검사는 내용을 확인하며 다시 훑고, 만드는 중이던 색인이 있으면 끝난 뒤에', async () => {
+      const { hook, key } = await addAndOpen();
+      await act(async () => {
+        const found = await Promise.all([
+          hook.result.current.query(key, q, 0, 10),
+          hook.result.current.query(key, { ...q, kind: 'mismatch' }, 0, 10),
+        ]);
+        expect(found.map((r) => r?.total)).toEqual([9, 9]);
+      });
+      const checks = fake.calls
+        .filter((c) => c.type === 'DISK_SCAN')
+        .map((c) => c.req.check);
+      expect(checks).toEqual([false, false, true, true]);
+      // 확인한 색인은 다른 찾기에도 그대로
+      await act(async () => {
+        await hook.result.current.query(key, q, 0, 10);
+      });
+      expect(fake.count('DISK_SCAN')).toBe(4);
+    });
+
+    it('취소하면 다음 토막을 부르지 않고 null, 이미지를 빼도 같음', async () => {
+      const { hook, key } = await addAndOpen();
+      for (const stop of ['cancelScan', 'removeImage'] as const) {
+        const release = fake.holdRead();
+        const before = fake.count('DISK_SCAN');
+        let found: Promise<unknown>;
+        act(() => {
+          hook.result.current.openSearch(key);
+          found = hook.result.current.query(key, q, 0, 10);
+        });
+        await waitFor(() => expect(fake.count('DISK_SCAN')).toBe(before + 1));
+        act(() => hook.result.current[stop](key));
+        await act(async () => {
+          release();
+          expect(await found).toBeNull();
+        });
+        // 다음 토막은 부르지 않고, 만들다 만 색인을 버림 (이미지를 뺐으면 세션째 이미 닫힘)
+        const steps = fake.calls
+          .filter((c) => c.type === 'DISK_SCAN')
+          .slice(before)
+          .map((c) => c.req.step);
+        expect(steps).toEqual(
+          stop === 'cancelScan' ? ['start', 'stop'] : ['start']
+        );
+        expect(hook.result.current.scans[key]?.status).toBe(
+          stop === 'cancelScan' ? 'cancelled' : undefined
+        );
+      }
+      expect(hook.result.current.searching).toBeNull();
+    });
+
+    it('다시 열면 새로 연 것으로 (가려진 창이 다시 보이게), 취소한 것도 다시 읽음', async () => {
+      const { hook, key } = await addAndOpen();
+      act(() => hook.result.current.openSearch(key));
+      const before = hook.result.current.searching;
+      const release = fake.holdRead();
+      let found: Promise<unknown>;
+      act(() => {
+        found = hook.result.current.query(key, q, 0, 10);
+      });
+      await waitFor(() => expect(fake.count('DISK_SCAN')).toBe(1));
+      act(() => hook.result.current.cancelScan(key));
+      expect(hook.result.current.scans[key].status).toBe('cancelled');
+      act(() => hook.result.current.openSearch(key));
+      expect(hook.result.current.searching).toEqual(before);
+      expect(hook.result.current.searching).not.toBe(before);
+      expect(hook.result.current.scans[key]).toBeUndefined();
+      await act(async () => {
+        release();
+        await found;
+      });
+    });
+
+    it('읽지 못하면 실패로 남기고 null, 다시 찾으면 처음부터', async () => {
+      const { hook, key } = await addAndOpen();
+      fake.failOnce('DISK_SCAN', 'DISK_SCAN_FAILED');
+      await act(async () => {
+        expect(await hook.result.current.query(key, q, 0, 10)).toBeNull();
+      });
+      expect(hook.result.current.scans[key].status).toBe('failed');
+      await act(async () => {
+        expect((await hook.result.current.query(key, q, 0, 10))?.total).toBe(9);
+      });
+    });
+  });
+
+  describe('여러 파일 내보내기', () => {
+    const files = Array.from({ length: 4 }, (_, i) => ({
+      partition: 1,
+      entry: { name: `${i}`, path: `/${i}`, dir: false, size: 3 },
+    }));
+    const request = (imageKey: string, onFile?: (i: number) => void) => ({
+      imageKey,
+      prepare: async () => ({
+        total: files.length,
+        bytes: 12,
+        incomplete: false,
+        rows: (async function* () {
+          for (const [i, row] of files.entries()) {
+            onFile?.(i);
+            yield row;
+          }
+        })(),
+      }),
+      describe: () => '',
+      documents: () => [],
+    });
+    beforeEach(() => {
+      hasher.hold = false;
+      hasher.terminate.mockClear();
+      saved.mockClear();
+    });
+
+    it('도중에 워커가 다시 시작되고 다른 작업이 먼저 다시 열어도 모두 담음', async () => {
+      const { hook, key, at } = await addAndOpen();
+      await act(() =>
+        hook.result.current.startExport(
+          request(key, (i) => {
+            if (i !== 1) return;
+            fake.restart();
+            hook.result.current.listFolder(at('/A'));
+          })
+        )
+      );
+      expect(hook.result.current.exporting).toMatchObject({
+        status: 'done',
+        saved: 4,
+        failed: 0,
+      });
+      expect(saved).toHaveBeenCalledTimes(1);
+      expect(hasher.terminate).toHaveBeenCalledTimes(1);
+    });
+
+    it('취소하면 기다리던 해시도 바로 그만두고 저장하지 않음, 다시 시작할 수 있음', async () => {
+      const { hook, key } = await addAndOpen();
+      hasher.hold = true;
+      let run: Promise<void>;
+      act(() => {
+        run = hook.result.current.startExport(request(key));
+      });
+      await waitFor(() => expect(hasher.execute).toHaveBeenCalled());
+      // 진행 중에 또 누르면 아무 일도 없음
+      await act(() => hook.result.current.startExport(request(key)));
+      act(() => hook.result.current.cancelExport());
+      await act(() => run);
+      expect(hook.result.current.exporting?.status).toBe('cancelled');
+      expect(hasher.terminate).toHaveBeenCalledTimes(1);
+      expect(saved).not.toHaveBeenCalled();
+      hasher.hold = false;
+      await act(() => hook.result.current.startExport(request(key)));
+      expect(hook.result.current.exporting?.status).toBe('done');
+    });
+
+    it('모으지 못하면 그렇다고 알림', async () => {
+      const { hook, key } = await addAndOpen();
+      await act(() =>
+        hook.result.current.startExport({
+          ...request(key),
+          prepare: async () => null,
+        })
+      );
+      expect(hook.result.current.exporting?.status).toBe('uncollected');
+      act(() => hook.result.current.dismissExport());
+      expect(hook.result.current.exporting).toBeNull();
+    });
   });
 });

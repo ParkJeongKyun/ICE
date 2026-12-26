@@ -10,6 +10,8 @@ that **does not upload files or personal information to the server**.
 
 - It is a serverless static web app that runs on your browser. ❄️
 - Files are not saved or uploaded to the server when you open them.
+- It offers a hex viewer, EXIF and PE analysis, a disk image explorer and search (dd, E01), YARA rules, hashes, notes and reports.
+- It is not a certified tool. Confirm important results with a second tool. ([Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits))
 - We plan to keep updating, so please give us your support!
 - If you encounter any bugs, please contact [dbzoseh84@gmail.com](mailto:dbzoseh84@gmail.com) :)
 
@@ -31,6 +33,7 @@ In Chrome, ICE provides analysis tools so that AI agents can analyze the files y
 
 - Open files and their real types, hex view, text/hex search, EXIF/PNG/PE results, string extraction, hashes, and showing a position in the hex viewer
 - Disk images (dd, E01): partitions and folder listings (including deleted files), E01 acquisition details, and opening files inside them as tabs for analysis
+- Whole-image search by name, extension mismatches, and a timeline
 - Everything except moving the view, adding to the explorer and opening files is read-only, and only the results the agent requests are passed to the agent you connected ([Privacy Policy](/en/privacy))
 
 **Using it with Claude Code**
@@ -91,7 +94,7 @@ Sites and libraries that helped with site development. Thank you!
 - [h2non/filetype - File Type Detection Library (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
-- [Yara - Malware Detection Tool](https://github.com/VirusTotal/yara)
+- [YARA-X - YARA rule engine](https://github.com/VirusTotal/yara-x) ([license](/licenses/yara-x.txt))
 - [Leaflet - JavaScript Map Library](https://leafletjs.com/)
 - [OpenStreetMap - Map Data](https://www.openstreetmap.org/)
 - [Nominatim - Open Source Geocoding](https://nominatim.org/)

@@ -4,7 +4,6 @@ import {
   hexDump,
   hexOffset,
   num,
-  patternBytes,
   truncate,
 } from '@/utils/webMcp';
 
@@ -41,21 +40,6 @@ describe('hexDump', () => {
 
   it('출력할 수 없는 바이트는 점', () => {
     expect(hexDump(Uint8Array.from([0, 0x41, 0xff]), 0)).toMatch(/\.A\.$/);
-  });
-});
-
-describe('patternBytes', () => {
-  it('text는 UTF-8 바이트', () => {
-    expect([...patternBytes('Exif', 'text')]).toEqual([0x45, 0x78, 0x69, 0x66]);
-  });
-
-  it('hex는 공백을 무시하고 두 자리씩', () => {
-    expect([...patternBytes('4D 5a90', 'hex')]).toEqual([0x4d, 0x5a, 0x90]);
-  });
-
-  it('잘못된 hex는 안내 오류', () => {
-    expect(() => patternBytes('XYZ', 'hex')).toThrow('pairs of hex digits');
-    expect(() => patternBytes('ABC', 'hex')).toThrow();
   });
 });
 

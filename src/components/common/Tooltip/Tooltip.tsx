@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   useFloating,
   autoUpdate,
@@ -31,6 +31,17 @@ const Tooltip: React.FC<TooltipProps> = ({
 
   const hasText = Boolean(text && text.trim() !== '');
 
+  // 안에 누를 것이 있으면 그것만 초점을 받고 (Tab을 두 번 누르지 않게), 글뿐이면 이 칸이 받아 설명을 보임
+  const box = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const inside = el.querySelector('button, a, input, select, [tabindex]');
+    if (inside || !hasText) el.removeAttribute('tabindex');
+    else el.tabIndex = 0;
+    el.style.cursor = inside ? '' : hasText ? 'help' : '';
+  });
+
   // Floating UI 설정
   const { refs, floatingStyles, context } = useFloating({
     open: isOpen && !disabled,
@@ -41,6 +52,15 @@ const Tooltip: React.FC<TooltipProps> = ({
     whileElementsMounted: autoUpdate,
     middleware: [offset(2), flip(), shift({ padding: 8 })],
   });
+
+  const { setReference } = refs;
+  const setBox = useCallback(
+    (el: HTMLDivElement | null) => {
+      box.current = el;
+      setReference(el);
+    },
+    [setReference]
+  );
 
   // 상호작용 정의 (기기 구분 없음)
   const hover = useHover(context, {
@@ -67,10 +87,9 @@ const Tooltip: React.FC<TooltipProps> = ({
   return (
     <>
       <div
-        ref={refs.setReference}
+        ref={setBox}
         {...getReferenceProps()}
-        style={{ display: 'inline-block', cursor: 'pointer' }}
-        tabIndex={0}
+        style={{ display: 'inline-block' }}
       >
         {children}
       </div>

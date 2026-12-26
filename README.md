@@ -1,6 +1,13 @@
 # ICE - Forensic Web Application Repository
 
-A web application for forensic analysis, including hex viewers and image EXIF metadata analysis.
+A free digital forensics web app. Everything runs in your browser, and files are never uploaded.
+
+- **Hex viewer**: search, data inspector, offset navigation
+- **Disk images (dd, E01)**: FAT, exFAT and NTFS, deleted files, whole-image search, timeline, ZIP export with hashes
+- **File analysis**: EXIF and GPS, PNG text chunks, Windows executables (PE), YARA rules
+- **Hashes, notes and reports**: MD5 to SHA-512, E01 integrity check, case notes, bookmarks, HTML/CSV reports
+
+ICE is not a certified tool. Confirm important results with a second tool: see [test results and known limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits).
 
 ## Official Website
 
@@ -95,4 +102,4 @@ WebMCP를 지원하는 브라우저에서만 동작하고, 화면 이동(`ice_sh
 
 ## License
 
-[MIT](LICENSE). `public/js/wasm_exec.js` is from the Go project (BSD-3-Clause, its own notice kept in the file).
+[MIT](LICENSE). `public/js/wasm_exec.js` is from the Go project (BSD-3-Clause, its own notice kept in the file). The YARA engine is [YARA-X](https://github.com/VirusTotal/yara-x) by VirusTotal ([BSD-3-Clause](public/licenses/yara-x.txt)).

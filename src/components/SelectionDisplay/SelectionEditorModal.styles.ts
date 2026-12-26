@@ -1,5 +1,6 @@
 import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 
 export const SelectionModalOverlay = styled.div`
   position: fixed;
@@ -107,7 +108,8 @@ export const SelectionRowInput = styled.div`
   gap: 0px;
 `;
 
-export const SelectionRadixButton = styled.div`
+export const SelectionRadixButton = styled.button.attrs({ type: 'button' })`
+  ${buttonReset}
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -165,7 +167,10 @@ export const SelectionModeGroup = styled.div`
   }
 `;
 
-export const SelectionModeButton = styled.div<{ $active: boolean }>`
+export const SelectionModeButton = styled.button.attrs({ type: 'button' })<{
+  $active: boolean;
+}>`
+  ${buttonReset}
   display: flex;
   align-items: center;
   justify-content: center;

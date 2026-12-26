@@ -6,6 +6,7 @@
   "dependencies": {
     "@floating-ui/react": "^0.27.16",
     "@types/leaflet": "^1.9.21",
+    "@virustotal/yara-x": "1.25.0",
     "dayjs": "^1.11.8",
     "hash-wasm": "^4.12.0",
     "heic2any": "^0.0.4",
@@ -33,7 +34,8 @@
     "test:e2e": "playwright test --project=e2e",
     "test:visual": "playwright test --project=visual-desktop --project=visual-mobile",
     "test:visual:update": "playwright test --project=visual-desktop --project=visual-mobile --update-snapshots",
-    "release": "bash scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "accuracy": "node tests/accuracy/answers.mjs"
   },
   "browserslist": {
     "production": [

@@ -1,14 +1,8 @@
 // src/types/global.d.ts
 import type {
   WasmDetectTypeFunction,
-  WasmDiskCloseFunction,
-  WasmDiskExtentsFunction,
-  WasmDiskListFunction,
-  WasmDiskOpenFunction,
-  WasmDiskReadFunction,
   WasmExifFunction,
   WasmPeFunction,
-  WasmSearchFunction,
   WasmTextChunkFunction,
 } from './worker/analysis.worker.types';
 
@@ -35,16 +29,10 @@ declare global {
     ): Uint8Array | null;
     // Go WASM이 초기화되면서 등록하는 전역 함수 (등록 전에는 undefined)
     Go?: typeof Go;
-    searchFunc?: WasmSearchFunction;
     detectTypeFunc?: WasmDetectTypeFunction;
     exifFunc?: WasmExifFunction;
     textChunkFunc?: WasmTextChunkFunction;
     peFunc?: WasmPeFunction;
-    diskOpenFunc?: WasmDiskOpenFunction;
-    diskListFunc?: WasmDiskListFunction;
-    diskExtentsFunc?: WasmDiskExtentsFunction;
-    diskReadFunc?: WasmDiskReadFunction;
-    diskCloseFunc?: WasmDiskCloseFunction;
   }
 
   class Go {

@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 
 export const ModalContainer = styled.div<{ $isOpen: boolean }>`
   display: ${({ $isOpen }) => ($isOpen ? 'block' : 'none')};
@@ -48,7 +49,8 @@ export const ModalTitle = styled.h3`
   color: var(--ice-main-color);
 `;
 
-export const CloseBtn = styled.div`
+export const CloseBtn = styled.button.attrs({ type: 'button' })`
+  ${buttonReset}
   background: none;
   border: none;
   cursor: pointer;

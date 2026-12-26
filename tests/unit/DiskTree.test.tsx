@@ -32,6 +32,9 @@ const { KEY, placeKey, folders, state } = vi.hoisted(() => {
   return { KEY, placeKey, folders, revealed, state };
 });
 
+vi.mock('@/contexts/CenterViewContext/CenterViewContext', () => ({
+  useCenterView: () => ({ upper: null }),
+}));
 vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   placeKey,
   usePartitionName: () => () => 'C · FAT32',
@@ -47,8 +50,16 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
           table: 'mbr',
           format: 'raw',
           size: 1,
+          notes: ['gptBackup'],
           partitions: [
-            { index: 1, start: 0, size: 1, type: '0x0C', fs: 'fat32' },
+            {
+              index: 1,
+              start: 0,
+              size: 1,
+              type: '0x0C',
+              fs: 'fat32',
+              also: 'ext',
+            },
           ],
         },
       },
@@ -86,6 +97,12 @@ beforeAll(() => {
 });
 
 describe('DiskTree', () => {
+  it('파티션 표가 망가졌거나 다른 파일시스템이 겹쳐 있으면 알림', () => {
+    render(<DiskTree />);
+    expect(screen.getByText('partitionNotes.gptBackup')).toBeTruthy();
+    expect(screen.getByText('alsoFs')).toBeTruthy();
+  });
+
   it("보여 달라고 한 파일의 상위 폴더가 '더 보기' 뒤에 있어도 펼쳐서 스크롤", async () => {
     render(<DiskTree />);
     await waitFor(() =>

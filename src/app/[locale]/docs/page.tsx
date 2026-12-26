@@ -14,8 +14,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   const title = isKo ? '문서' : 'Docs';
   const description = isKo
-    ? 'ICE Forensic 사용 가이드 및 참고 자료'
-    : 'ICE Forensic — preview, FAQ and use-cases.';
+    ? 'ICE Forensic 소개: 헥스 뷰어, 디스크 이미지(dd·E01) 분석, EXIF 확인, 자주 묻는 질문과 활용 사례'
+    : 'About ICE Forensic: hex viewer, disk image (dd, E01) analysis, EXIF, FAQ and use cases.';
 
   return {
     title,

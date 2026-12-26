@@ -1,8 +1,17 @@
-import { RefObject, useCallback, useRef } from 'react';
+import { RefObject, useCallback, useEffect, useRef } from 'react';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import eventBus from '@/types/eventBus';
 import { CHUNK_SIZE } from '@/components/HexViewer/hexViewerConstants';
+
+// 파일마다 다른 번호: 탭을 바꾼 뒤 늦게 온 앞 파일의 내용을 구별함
+const sources = new WeakMap<File, number>();
+let lastSource = 0;
+const sourceOf = (file: File) => {
+  let id = sources.get(file);
+  if (id === undefined) sources.set(file, (id = ++lastSource));
+  return id;
+};
 
 interface UseHexViewerWorkerProps {
   chunkCacheRef: RefObject<Map<number, Uint8Array>>;
@@ -58,6 +67,7 @@ export const useHexViewerWorker = ({
           requestedChunksRef.current?.add(offset);
           chunkWorker.postMessage({
             type: 'READ_CHUNK',
+            source: sourceOf(currentFile),
             file: currentFile,
             offset,
             length: Math.min(CHUNK_SIZE, currentFileSize - offset),
@@ -79,12 +89,16 @@ export const useHexViewerWorker = ({
     async (initialPosition: number): Promise<void> => {
       if (!file || !chunkWorker) return;
       requestedChunksRef.current?.clear();
+      chunkWorker.postMessage({ type: 'CANCEL_ALL' });
+      const source = sourceOf(file);
       const cache = new Map<number, Uint8Array>();
       if (chunkCacheRef.current) chunkCacheRef.current = cache;
 
       const handleWorkerMessage = (e: MessageEvent) => {
         // 🚀 표준 규격에 맞춰 status와 data, errorCode를 추출
         const { status, data, errorCode } = e.data;
+        // 다른 파일의 내용을 이 파일의 것으로 보이지 않게
+        if (data && data.source !== source) return;
 
         if (status === 'SUCCESS') {
           const { offset, buffer } = data; // data 안에서 꺼냄
@@ -146,6 +160,19 @@ export const useHexViewerWorker = ({
       chunkCacheRef,
       isInitialLoadingRef,
     ]
+  );
+
+  // 닫은 파일의 내용을 붙들고 있지 않게
+  useEffect(
+    () => () => {
+      if (workerMessageHandlerRef.current)
+        chunkWorker?.removeEventListener(
+          'message',
+          workerMessageHandlerRef.current
+        );
+      workerMessageHandlerRef.current = null;
+    },
+    [chunkWorker]
   );
 
   return { requestChunks, cancelAllRequests, initializeWorker };

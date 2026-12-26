@@ -71,6 +71,20 @@ describe('parseStoredConfig', () => {
     });
   });
 
+  it('예전 기본값(locationTracking: true)이 저장돼 있어도 지도는 자동으로 불러오지 않음', () => {
+    const config = parseStoredConfig(
+      JSON.stringify({ analysis: { locationTracking: true } })
+    );
+    expect(config.analysis.mapAutoLoad).toBe(false);
+  });
+
+  it('잘못된 시간대는 기본값으로', () => {
+    const config = parseStoredConfig(
+      JSON.stringify({ ui: { timeZone: 'mars' } })
+    );
+    expect(config.ui.timeZone).toBe('local');
+  });
+
   it('깨진 JSON은 예외 (Provider에서 기본 설정 사용)', () => {
     expect(() => parseStoredConfig('{broken')).toThrow();
   });

@@ -106,7 +106,7 @@ const DataConverter: React.FC = () => {
   };
 
   return (
-    <Collapse title={t('dataConverter.title')} open={false}>
+    <Collapse title={t('dataConverter.title')} open>
       <Wrapper>
         <ModeSelector>
           {(['base64', 'hex'] as const).map((m) => (

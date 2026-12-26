@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import {
   CollapsIconDiv,
   CollapseContainer,
@@ -22,6 +22,12 @@ interface CollapseProps {
   id?: string;
 }
 
+const Plain = createContext(false);
+/** 이 안의 Collapse는 제목 줄 없이 내용만 (자리의 메뉴가 제목을 대신할 때) */
+export const PlainCollapse: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => <Plain.Provider value>{children}</Plain.Provider>;
+
 const Collapse: React.FC<CollapseProps> = ({
   title,
   children,
@@ -40,6 +46,8 @@ const Collapse: React.FC<CollapseProps> = ({
     ? (collapseStates[activeKey]?.[id] ?? open ?? false)
     : localOpen;
 
+  const plain = useContext(Plain);
+
   const toggleCollapse = () => {
     if (id) {
       setCollapseOpen(activeKey, id, !isOpen);
@@ -48,9 +56,16 @@ const Collapse: React.FC<CollapseProps> = ({
     }
   };
 
+  if (plain)
+    return (
+      <CollapseContent $removePadding={removePadding}>
+        {children}
+      </CollapseContent>
+    );
+
   return (
     <CollapseContainer>
-      <CollapseHeader onClick={toggleCollapse}>
+      <CollapseHeader onClick={toggleCollapse} aria-expanded={isOpen}>
         <CollapsIconDiv>
           {isOpen ? (
             <MinusIcon height={13} width={13} color={`var(--main-color)`} />

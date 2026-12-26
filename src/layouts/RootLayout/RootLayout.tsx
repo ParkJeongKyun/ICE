@@ -4,18 +4,20 @@ import React, { useState, useEffect } from 'react';
 import Logo from '@/components/common/Icons/Logo/Logo';
 import USFlagIcon from '@/components/common/Icons/USFlagIcon';
 import KRFlagIcon from '@/components/common/Icons/KRFlagIcon';
-import HeartIcon from '@/components/common/Icons/HeartIcon';
-import CoffeeIcon from '@/components/common/Icons/CoffeeIcon';
-import IssueIcon from '@/components/common/Icons/IssueIcon';
 import PlayCircleIcon from '@/components/common/Icons/PlayCircleIcon';
 import ShieldCheckIcon from '@/components/common/Icons/ShieldCheckIcon';
 import ClockIcon from '@/components/common/Icons/ClockIcon';
 import InfoCircleIcon from '@/components/common/Icons/InfoCircleIcon';
-import { COPYRIGHT } from '@/constants/site';
 import ForensicInterviewCard from '@/layouts/AboutLayout/ForensicInterviewCard/ForensicInterviewCard';
+import { Footer, HeaderLinks } from '@/layouts/PageFrame/PageFrame';
 import {
   PageLayout,
   PageHeader,
+  HeroSection,
+  BadgeRow,
+  Badge,
+} from '@/layouts/PageFrame/PageFrame.styles';
+import {
   PageContent,
   PageInner,
   Tagline,
@@ -31,26 +33,12 @@ import {
   FeatureLabel,
   FeatureDesc,
   AboutText,
-  PageFooter,
-  CopyrightWrap,
-  Copyright,
-  FooterLinks,
-  FooterLink,
-  FooterDivider,
   FlagIconWrap,
   PreviewImg,
   HeaderLeft,
-  HeaderRight,
   HeaderLink,
-  SponsorLink,
-  ReportLink,
-  HeaderDivider,
-  HeroSection,
   HeroLogoWrap,
-  BadgeRow,
-  Badge,
   BtnZone,
-  LinkLabelText,
 } from './RootLayout.styles';
 
 const FEATURES: { label: string; desc: string }[] = [
@@ -59,16 +47,24 @@ const FEATURES: { label: string; desc: string }[] = [
     desc: 'Visualize any file as hex + ASCII side-by-side. Jump to any offset, select ranges, and inspect raw bytes without installing anything.',
   },
   {
+    label: 'Disk Image Explorer',
+    desc: 'Browse partitions, folders and deleted files inside dd and E01 images (FAT, exFAT, NTFS), search the whole image, and build a timeline.',
+  },
+  {
     label: 'EXIF Analyzer',
     desc: 'Extract embedded metadata from JPEG, PNG, TIFF, and HEIC images — GPS coordinates, camera model, shutter speed, and more.',
   },
   {
     label: 'Hash Calculator',
-    desc: 'Compute MD5, SHA-1, SHA-256, and SHA-512 digests to verify file integrity or detect tampering.',
+    desc: 'Compute MD5, SHA-1, SHA-256, and SHA-512 digests and check an E01 image against the hashes recorded at acquisition.',
   },
   {
     label: 'File Header Analysis',
     desc: 'Identify the true file type by inspecting magic bytes — catches files whose extensions have been spoofed.',
+  },
+  {
+    label: 'Notes & Reports',
+    desc: 'Keep case notes, bookmark files and byte ranges with their hashes, and export an HTML or CSV report.',
   },
 ];
 
@@ -105,46 +101,7 @@ const RootLayout: React.FC = () => {
             </HeaderLink>
           </BtnZone>
         </HeaderLeft>
-        <HeaderRight>
-          <HeaderDivider />
-          <SponsorLink
-            href={process.env.NEXT_PUBLIC_GITHUB_SPONSORS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Sponsor"
-          >
-            <HeartIcon
-              width={13}
-              height={13}
-              color="var(--ice-main-color-love)"
-            />
-            <LinkLabelText>Sponsor</LinkLabelText>
-          </SponsorLink>
-          <HeaderDivider />
-          <SponsorLink
-            href={process.env.NEXT_PUBLIC_KOFI_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Buy me a coffee"
-          >
-            <CoffeeIcon
-              width={13}
-              height={13}
-              color="var(--ice-main-color-love)"
-            />
-            <LinkLabelText>Ko-fi</LinkLabelText>
-          </SponsorLink>
-          <HeaderDivider />
-          <ReportLink
-            href={process.env.NEXT_PUBLIC_GITHUB_ISSUES_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Report issue"
-          >
-            <IssueIcon width={13} height={13} color="var(--ice-main-color)" />
-            <LinkLabelText>Report</LinkLabelText>
-          </ReportLink>
-        </HeaderRight>
+        <HeaderLinks />
       </PageHeader>
 
       <PageContent>
@@ -269,29 +226,7 @@ const RootLayout: React.FC = () => {
         </PageInner>
       </PageContent>
 
-      <PageFooter>
-        <CopyrightWrap>
-          <Copyright>{COPYRIGHT}</Copyright>
-        </CopyrightWrap>
-        <FooterDivider />
-        <FooterLinks>
-          <FooterLink
-            href="/en/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Privacy Policy (EN)
-          </FooterLink>
-          <FooterDivider />
-          <FooterLink
-            href="/ko/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            개인정보 처리방침 (KO)
-          </FooterLink>
-        </FooterLinks>
-      </PageFooter>
+      <Footer />
     </PageLayout>
   );
 };

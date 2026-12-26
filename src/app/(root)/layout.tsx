@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
+import { THEME_AND_LOCALE_SCRIPT } from '@/constants/themeScript';
 import { CRITICAL_CSS } from '@/components/common/CriticalCss';
 import GoogleScripts from '../GoogleScripts';
 import { pageUrl } from '@/constants/site';
+import { SITE_INFO } from '@/constants/seo';
 
 export const metadata: Metadata = {
   // 사이트 이름은 루트 layout의 title template("%s | ICE Forensic")이 붙임
-  title: 'Online Hex Viewer & EXIF Analysis',
-  description:
-    'Select your language to start using ICE Forensic tools. Web-based digital forensics without installation.',
+  title: SITE_INFO.en.title,
+  description: SITE_INFO.en.description,
   alternates: {
     canonical: pageUrl(),
     languages: {
@@ -27,40 +28,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: CRITICAL_CSS }} />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var config = JSON.parse(localStorage.getItem('ice_user_config'));
-                  var theme = config ? config.theme : 'system';
-                  var isDark = false;
-
-                  if (theme === 'dark') {
-                    isDark = true;
-                  } else if (theme === 'light') {
-                    isDark = false;
-                  } else {
-                    isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  }
-
-                  if (isDark) {
-                    document.documentElement.classList.add('dark');
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                  }
-
-                  var locale = localStorage.getItem('user-locale');
-                  if (locale && (locale === 'ko' || locale === 'en')) {
-                    if (window.location.pathname === '/' || window.location.pathname === '') {
-                      window.location.replace('/' + locale);
-                    }
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_AND_LOCALE_SCRIPT }} />
       </head>
       <body>
         {children}

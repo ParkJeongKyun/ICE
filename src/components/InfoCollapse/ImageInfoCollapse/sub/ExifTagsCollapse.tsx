@@ -4,7 +4,7 @@ import React, { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
@@ -25,7 +25,7 @@ const ExifTagsCollapse: React.FC = () => {
   const t = useTranslations();
   const { config } = useConfig();
   const { activeData } = useTab();
-  const { searcherRef } = useRefs();
+  const jump = useJumpToOffset();
 
   const tagInfos = activeData?.exifInfo?.tagInfos;
   const thumbnail = activeData?.exifInfo?.thumbnail;
@@ -94,37 +94,26 @@ const ExifTagsCollapse: React.FC = () => {
     [t, config.ui.dateFormat]
   );
 
-  const onJumpToAbsoluteOffset = useCallback(
-    async (relativeOffset: number, length: number, tag: string) => {
-      if (!searcherRef?.current) return;
-
-      const absoluteOffset =
-        tag === 'ExifOffset' ? baseOffset : baseOffset + (relativeOffset || 0);
-
-      if (absoluteOffset < 0 || absoluteOffset >= fileSize) return;
-
-      try {
-        await searcherRef.current.findByOffset(absoluteOffset, length);
-      } catch (e) {
-        // ignore
-      }
-    },
-    [searcherRef, baseOffset, fileSize]
-  );
+  const onJumpToAbsoluteOffset = (
+    relativeOffset: number,
+    length: number,
+    tag: string
+  ) =>
+    jump(
+      tag === 'ExifOffset' ? baseOffset : baseOffset + (relativeOffset || 0),
+      length
+    );
 
   const onJumpToRealDataOffset = useCallback(
     async (item: ExifRow) => {
-      if (!searcherRef?.current || !activeData?.file) return;
+      if (!activeData?.file) return;
 
       const entryOffset = item.offset ?? 0;
       const entryValueAddress = baseOffset + entryOffset;
 
       try {
         if (!item.isFar) {
-          await searcherRef.current.findByOffset(
-            entryValueAddress,
-            item.length
-          );
+          jump(entryValueAddress, item.length);
           return;
         }
 
@@ -140,14 +129,12 @@ const ExifTagsCollapse: React.FC = () => {
         const pointerValue = dataView.getUint32(0, isLittleEndian);
         const realDataAddress = baseOffset + pointerValue;
 
-        if (realDataAddress < 0 || realDataAddress >= file.size) return;
-
-        await searcherRef.current.findByOffset(realDataAddress, item.length);
+        jump(realDataAddress, item.length);
       } catch (e) {
         // ignore
       }
     },
-    [searcherRef, activeData, baseOffset]
+    [jump, activeData, baseOffset]
   );
   const hasData = tagInfos && tagInfos.length > 0;
 

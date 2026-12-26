@@ -1,6 +1,7 @@
 {
   "short_name": "ICE",
   "name": "ICE",
+  "description": "Free digital forensics in your browser: hex viewer, EXIF, disk images (dd, E01) and YARA rules.",
   "icons": [
     {
       "src": "logo.png",

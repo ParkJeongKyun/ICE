@@ -36,37 +36,3 @@ export const NavigatorInput = styled.input`
     opacity: 0.5;
   }
 `;
-
-export const NavigatorButton = styled.div`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border-radius: 2px;
-  color: var(--main-color);
-  cursor: pointer;
-  opacity: 0.6;
-  font-size: 0.65rem;
-  transition: opacity 0.2s ease;
-  &:hover {
-    opacity: 1;
-    color: var(--ice-main-color);
-  }
-`;
-
-export const RadixButton = styled.div`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border-radius: 2px;
-  color: var(--main-color);
-  cursor: pointer;
-  opacity: 0.6;
-  font-size: 0.65rem;
-  transition: opacity 0.2s ease;
-  &:hover {
-    opacity: 1;
-    color: var(--ice-main-color);
-  }
-`;

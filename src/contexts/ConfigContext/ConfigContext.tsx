@@ -4,6 +4,7 @@ import {
   NumberBase,
   EncodingType,
 } from '@/components/HexViewer/hexViewerConstants';
+import type { DateFormat, TimeZoneMode } from '@/utils/formatters';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 // ==================================================================================
@@ -17,9 +18,16 @@ export interface IceConfig {
   };
   analysis: {
     enabled: boolean;
-    locationTracking: boolean;
+    // 위치 정보가 있는 사진을 열면 지도를 바로 불러옴 (좌표가 OpenStreetMap으로 전송됨)
+    // 끄면 '지도 보기'를 누른 사진만 전송. 예전 locationTracking은 기본이 켜짐이라
+    // 저장된 값이 사용자가 고른 것인지 알 수 없어 이어받지 않음
+    mapAutoLoad: boolean;
     // 디스크 이미지를 열면 탐색기에 자동으로 추가
     diskExplorer: boolean;
+  };
+  notes: {
+    // 메모와 북마크를 이 브라우저에 저장 (끄면 저장한 것도 지움)
+    autoSave: boolean;
   };
   engines: {
     image: {
@@ -34,7 +42,8 @@ export interface IceConfig {
     bytesPerLine: number;
     numberBase: NumberBase;
     encoding: EncodingType;
-    dateFormat: 'ISO' | 'US' | 'KO';
+    dateFormat: DateFormat;
+    timeZone: TimeZoneMode;
     panelVisibility: {
       info: {
         enabled: boolean;
@@ -48,6 +57,8 @@ export interface IceConfig {
         hashCalculator: boolean;
         dataConverter: boolean;
         dataInspector: boolean;
+        yara: boolean;
+        bookmarks: boolean;
       };
     };
   };
@@ -60,8 +71,11 @@ export const DEFAULT_CONFIG: IceConfig = {
   },
   analysis: {
     enabled: true,
-    locationTracking: true,
+    mapAutoLoad: false,
     diskExplorer: true,
+  },
+  notes: {
+    autoSave: true,
   },
   engines: {
     image: {
@@ -76,6 +90,7 @@ export const DEFAULT_CONFIG: IceConfig = {
     numberBase: 'hexadecimal',
     encoding: 'ansi',
     dateFormat: 'ISO',
+    timeZone: 'local',
     panelVisibility: {
       info: {
         enabled: true,
@@ -89,6 +104,8 @@ export const DEFAULT_CONFIG: IceConfig = {
         hashCalculator: true,
         dataConverter: true,
         dataInspector: true,
+        yara: true,
+        bookmarks: true,
       },
     },
   },
@@ -97,7 +114,7 @@ export const DEFAULT_CONFIG: IceConfig = {
 const STORAGE_KEY = 'ice_user_config';
 
 // NumberBase 검증용 객체
-export const NUMBER_BASES: Record<NumberBase, NumberBase> = {
+const NUMBER_BASES: Record<NumberBase, NumberBase> = {
   binary: 'binary',
   octal: 'octal',
   decimal: 'decimal',
@@ -105,7 +122,7 @@ export const NUMBER_BASES: Record<NumberBase, NumberBase> = {
 };
 
 // 타입 가드
-export const isValidNumberBase = (base: any): base is NumberBase => {
+const isValidNumberBase = (base: any): base is NumberBase => {
   return Object.prototype.hasOwnProperty.call(NUMBER_BASES, base);
 };
 
@@ -162,6 +179,11 @@ function validateConfig(config: IceConfig): IceConfig {
     validated.ui.dateFormat = DEFAULT_CONFIG.ui.dateFormat;
   }
 
+  // timeZone 검증
+  if (!['local', 'utc'].includes(config.ui.timeZone)) {
+    validated.ui.timeZone = DEFAULT_CONFIG.ui.timeZone;
+  }
+
   // panelVisibility 검증
   const v = config.ui.panelVisibility;
   if (
@@ -173,7 +195,9 @@ function validateConfig(config: IceConfig): IceConfig {
     typeof v?.tools?.searcher !== 'boolean' ||
     typeof v?.tools?.hashCalculator !== 'boolean' ||
     typeof v?.tools?.dataConverter !== 'boolean' ||
-    typeof v?.tools?.dataInspector !== 'boolean'
+    typeof v?.tools?.dataInspector !== 'boolean' ||
+    typeof v?.tools?.yara !== 'boolean' ||
+    typeof v?.tools?.bookmarks !== 'boolean'
   ) {
     validated.ui.panelVisibility = DEFAULT_CONFIG.ui.panelVisibility;
   }
@@ -187,12 +211,16 @@ function validateConfig(config: IceConfig): IceConfig {
   if (typeof config.analysis.enabled !== 'boolean') {
     validated.analysis.enabled = DEFAULT_CONFIG.analysis.enabled;
   }
-  if (typeof config.analysis.locationTracking !== 'boolean') {
-    validated.analysis.locationTracking =
-      DEFAULT_CONFIG.analysis.locationTracking;
+  if (typeof config.analysis.mapAutoLoad !== 'boolean') {
+    validated.analysis.mapAutoLoad = DEFAULT_CONFIG.analysis.mapAutoLoad;
   }
   if (typeof config.analysis.diskExplorer !== 'boolean') {
     validated.analysis.diskExplorer = DEFAULT_CONFIG.analysis.diskExplorer;
+  }
+
+  // notes 검증
+  if (typeof config.notes?.autoSave !== 'boolean') {
+    validated.notes = { ...DEFAULT_CONFIG.notes };
   }
 
   // engines 검증
@@ -268,6 +296,17 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore malformed storage
     }
+    // 다른 탭에서 바꾼 설정을 따라감 (이 탭의 옛 값으로 되돌리지 않게: 메모 저장을 끈 것 등)
+    const follow = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      try {
+        setConfig(parseStoredConfig(e.newValue));
+      } catch {
+        // ignore malformed storage
+      }
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
   }, []);
 
   const updateConfig = (partial: DeepPartial<IceConfig>) => {

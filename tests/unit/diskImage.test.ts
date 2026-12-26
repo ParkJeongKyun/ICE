@@ -3,15 +3,24 @@ import {
   DISK_OPEN_LIMIT,
   ancestors,
   compareTime,
+  createdBeforeName,
+  contentHints,
   entryLabel,
+  isPartial,
+  markPartial,
+  entryTimes,
+  compareEwfHashes,
+  entryDate,
+  ewfDetails,
   isoTime,
   looksLikeDiskImage,
   mftNumber,
   parentPath,
   pathCrumbs,
   readDiskFile,
+  groupFiles,
   sameEwfImage,
-  wallClock,
+  unsearchedPartitions,
 } from '@/utils/diskImage';
 import type { WorkerManager } from '@/utils/WorkerManager';
 
@@ -70,6 +79,17 @@ describe('looksLikeDiskImage', () => {
     ).toBe(true);
   });
 
+  it('암호화된 볼륨 이미지 (BitLocker, LUKS)도 알아봄', async () => {
+    expect(
+      await looksLikeDiskImage(
+        image((b) => (signature(b), ascii(b, 3, '-FVE-FS-')))
+      )
+    ).toBe(true);
+    expect(
+      await looksLikeDiskImage(image((b) => ascii(b, 0, 'LUKS\xba\xbe')))
+    ).toBe(true);
+  });
+
   it('E01은 작은 조각 파일도 알아봄 (맨 앞 EVF 표시)', async () => {
     const evf = (b: Uint8Array) =>
       b.set([0x45, 0x56, 0x46, 0x09, 0x0d, 0x0a, 0xff, 0x00]);
@@ -92,6 +112,62 @@ describe('looksLikeDiskImage', () => {
     expect(
       await looksLikeDiskImage(image((b) => ascii(b, 512, 'EFI PART'), 4096))
     ).toBe(false);
+  });
+});
+
+describe('NTFS 시각', () => {
+  it('기록된 시각만 정한 순서로 ($FILE_NAME의 0은 모르는 시각)', () => {
+    expect(
+      entryTimes({
+        created: 2,
+        changed: 3,
+        modified: 1,
+        nameTimes: [5, 0, 7, 8],
+      })
+    ).toEqual([
+      { key: 'modified', ms: 1 },
+      { key: 'created', ms: 2 },
+      { key: 'changed', ms: 3 },
+      { key: 'nameCreated', ms: 5 },
+      { key: 'nameChanged', ms: 7 },
+      { key: 'nameAccessed', ms: 8 },
+    ]);
+    expect(entryTimes({})).toEqual([]);
+  });
+
+  it('만든 시각이 $FILE_NAME보다 이를 때만 알림 (모르는 시각은 비교하지 않음)', () => {
+    expect(createdBeforeName({ created: 1, nameTimes: [2, 2, 2, 2] })).toBe(
+      true
+    );
+    expect(createdBeforeName({ created: 2, nameTimes: [2, 2, 2, 2] })).toBe(
+      false
+    );
+    expect(createdBeforeName({ created: -5, nameTimes: [0, 2, 2, 2] })).toBe(
+      false
+    );
+    expect(createdBeforeName({ nameTimes: [2, 2, 2, 2] })).toBe(false);
+    expect(createdBeforeName({ created: 1 })).toBe(false);
+  });
+});
+
+describe('unsearchedPartitions', () => {
+  it('읽지 못하는 파티션만 (파일이 없는 예약 영역·스왑은 뺌)', () => {
+    const part = (index: number, type: string, fs = '') => ({
+      index,
+      type,
+      fs,
+      start: 0,
+      size: 1,
+    });
+    const partitions = [
+      part(1, '0x07', 'ntfs'),
+      part(2, '0x83'),
+      part(3, '0x82'),
+      part(4, 'e3c9e316-0b5c-4db8-817d-f92df00215ae'),
+    ];
+    expect(unsearchedPartitions({ partitions }).map((p) => p.index)).toEqual([
+      2,
+    ]);
   });
 });
 
@@ -132,14 +208,35 @@ describe('경로·번호 도우미', () => {
   });
 
   it('지워진 항목 이름에는 표시를 붙임', () => {
-    expect(entryLabel({ name: 'a.txt' }, '삭제됨')).toBe('a.txt');
-    expect(entryLabel({ name: 'a.txt', deleted: true }, '삭제됨')).toBe(
-      'a.txt (삭제됨)'
+    const t = (key: string) => (key === 'deleted' ? '삭제됨' : '덮어써짐');
+    const deleted = { name: 'a.txt', deleted: true };
+    expect(entryLabel({ name: 'a.txt' }, t)).toBe('a.txt');
+    expect(entryLabel(deleted, t)).toBe('a.txt (삭제됨)');
+    expect(entryLabel({ ...deleted, overwritten: true }, t)).toBe(
+      'a.txt (삭제됨, 덮어써짐)'
+    );
+    expect(entryLabel({ name: 'a.txt', encrypted: true }, (k) => k)).toBe(
+      'a.txt (encrypted)'
     );
   });
 
-  it('MFT 번호는 go-ntfs 값의 첫 부분, FAT은 없음', () => {
-    expect(mftNumber({ id: '38-128-1' })).toBe(38);
+  it('내용을 그대로 믿으면 안 되는 이유를 모두 알리고, 일부만 읽은 목록을 구별', () => {
+    const t = (key: string) => key;
+    expect(contentHints({}, t)).toEqual([]);
+    expect(
+      contentHints({ truncated: true, assumed: true, doubt: 'shared' }, t)
+    ).toEqual(['truncatedHint', 'assumedHint', 'doubtHints.shared']);
+    expect(contentHints({ elsewhere: 'cloud' }, t)).toEqual([
+      'elsewhereHints.cloud',
+    ]);
+    const list = [{ name: 'a', path: '/a', dir: false, size: 0 }];
+    expect(isPartial(list)).toBe(false);
+    markPartial(list);
+    expect(isPartial(list)).toBe(true);
+    expect(isPartial([...list])).toBe(false);
+  });
+
+  it('MFT 번호, FAT은 없음', () => {
     expect(mftNumber({ id: '37' })).toBe(37);
     expect(mftNumber({})).toBeUndefined();
   });
@@ -265,6 +362,37 @@ describe('readDiskFile', () => {
     expect([...(await bytes(file))]).toEqual([9, 9, 9, 9, 9]);
   });
 
+  it('수정 시각이 없으면 지금 시각으로 채우지 않음', async () => {
+    const execute = vi.fn(async () => ({
+      data: { size: 5, extents: [{ offset: 0, length: 5 }] },
+    }));
+    const file = await readDiskFile(
+      { execute } as unknown as WorkerManager,
+      image,
+      { session: 1, format: 'raw' },
+      0,
+      { ...entry(5), modified: undefined }
+    );
+    expect(file.lastModified).toBe(0);
+  });
+
+  it('엔진이 덜 읽어 주면 잘린 파일을 만들지 않고 실패', async () => {
+    const execute = vi.fn(async (type: string) =>
+      type === 'DISK_EXTENTS'
+        ? { data: { size: 10, extents: null } }
+        : { data: new Uint8Array(7) }
+    );
+    await expect(
+      readDiskFile(
+        { execute } as unknown as WorkerManager,
+        image,
+        { session: 1, format: 'raw' },
+        0,
+        entry(10)
+      )
+    ).rejects.toThrow('DISK_SHORT_READ');
+  });
+
   it('읽어서 만드는 방식만 크기 제한이 있음', async () => {
     const execute = vi.fn(async () => ({
       data: { size: DISK_OPEN_LIMIT + 1, extents: null },
@@ -282,59 +410,82 @@ describe('readDiskFile', () => {
   });
 });
 
-describe('wallClock', () => {
-  it('FAT(local) 시각은 브라우저 시간대와 상관없이 적힌 그대로 보이게 바꿈', () => {
-    const utc = Date.UTC(2024, 4, 1, 12, 30);
-    const out = wallClock({
-      name: 'a',
-      path: '/a',
-      dir: false,
-      size: 1,
-      modified: utc,
-      local: true,
-    });
-    const d = new Date(out.modified!);
-    expect([d.getHours(), d.getMinutes(), d.getDate()]).toEqual([12, 30, 1]);
-    // NTFS(UTC)는 그대로
-    const ntfs = { name: 'b', path: '/b', dir: false, size: 1, modified: utc };
-    expect(wallClock(ntfs)).toBe(ntfs);
-  });
-
-  // 서머타임이 있는 시간대: 전환하는 날에도 1시간 어긋나지 않음 (평소 테스트는 UTC로 고정이라 따로)
-  it.each([
-    ['America/New_York', [2024, 3, 10, 4, 30]],
-    ['America/New_York', [2024, 11, 3, 3, 30]],
-    ['Europe/Berlin', [2024, 3, 31, 1, 30]],
-    ['Europe/Berlin', [2024, 10, 27, 12, 0]],
-    ['Asia/Seoul', [2024, 7, 1, 12, 0]],
-  ])('%s %j: 적힌 시각 그대로, 에이전트용 문자열도 같음', (zone, parts) => {
-    const saved = process.env.TZ;
-    process.env.TZ = zone;
+describe('entryDate', () => {
+  it('NTFS는 UTC와의 차이를 붙이고, FAT은 시간대 설정과 상관없이 적힌 그대로', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'Asia/Seoul';
     try {
-      const [y, mo, d, h, mi] = parts;
-      const out = wallClock({
-        name: 'a',
-        path: '/a',
-        dir: false,
-        size: 1,
-        modified: Date.UTC(y, mo - 1, d, h, mi),
-        local: true,
-      });
-      const t = new Date(out.modified!);
-      expect([
-        t.getFullYear(),
-        t.getMonth() + 1,
-        t.getDate(),
-        t.getHours(),
-        t.getMinutes(),
-      ]).toEqual(parts);
-      // 시간대 정보가 없는 시각은 Z 없이 적힌 그대로
-      const pad = (n: number) => String(n).padStart(2, '0');
-      expect(isoTime(out.modified!, true)).toBe(
-        `${y}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:00`
-      );
+      const ms = Date.UTC(2024, 4, 1, 12, 30);
+      const ui = { dateFormat: 'ISO', timeZone: 'local' } as const;
+      const utc = { ...ui, timeZone: 'utc' } as const;
+      expect(entryDate(ms, ui, false)).toBe('2024-05-01 21:30:00 +09:00');
+      expect(entryDate(ms, utc, false)).toBe('2024-05-01 12:30:00 +00:00');
+      expect(entryDate(ms, ui, true)).toBe('2024-05-01 12:30:00');
+      expect(entryDate(ms, utc, true)).toBe('2024-05-01 12:30:00');
     } finally {
-      process.env.TZ = saved;
+      process.env.TZ = before;
     }
   });
+});
+
+describe('FAT 시각', () => {
+  it('서머타임으로 사라지는 시각도 적힌 그대로 (1시간 밀리지 않음)', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'America/New_York'; // 2024-03-10 02:30은 없는 시각
+    try {
+      const ms = Date.UTC(2024, 2, 10, 2, 30);
+      const ui = { dateFormat: 'ISO', timeZone: 'local' } as const;
+      expect(entryDate(ms, ui, true)).toBe('2024-03-10 02:30:00');
+      expect(isoTime(ms, true)).toBe('2024-03-10T02:30:00');
+      expect(isoTime(ms)).toBe('2024-03-10T02:30:00.000Z');
+    } finally {
+      process.env.TZ = before;
+    }
+  });
+});
+
+describe('compareEwfHashes', () => {
+  const now = { md5: 'aa', sha1: 'bb' };
+  it.each([
+    [{ MD5: 'AA' }, 'match', ['MD5']],
+    [{ MD5: 'aa', SHA1: 'cc' }, 'mismatch', ['MD5', 'SHA1']],
+    [{ 'Case Number': '12' }, 'noHash', []],
+    [null, 'noHash', []],
+  ])('%j → %s', (info, status, compared) => {
+    expect(compareEwfHashes(info as Record<string, string>, now)).toEqual({
+      status,
+      compared,
+      ...now,
+    });
+  });
+});
+
+describe('ewfDetails', () => {
+  it('취득 시각: 유닉스 초는 숫자로, FTK Imager 형식은 읽기 좋게, 모르는 형식은 그대로', () => {
+    const acquired = (value: string) =>
+      ewfDetails({ 'Acquisition date and time': value })[0].value;
+    expect(acquired('1300000000')).toBe(1_300_000_000_000);
+    expect(acquired('2018 4 6 12 50 44')).toBe('2018-04-06 12:50:44');
+    expect(acquired('April 6')).toBe('April 6');
+  });
+});
+
+it('함께 고른 파일: 나뉜 E01만 모으고, 이름이 겹치면 다른 이미지로', () => {
+  const names = [
+    'b.txt',
+    'a.E02',
+    'c.e01',
+    'A.E01',
+    'a.E03',
+    'a.E01',
+    'a.E01.txt',
+  ];
+  const groups = groupFiles(names.map((n) => new File([], n)));
+  expect(groups.map((g) => g.map((f) => f.name))).toEqual([
+    ['b.txt'],
+    ['A.E01', 'a.E02', 'a.E03'],
+    ['c.e01'],
+    ['a.E01'],
+    ['a.E01.txt'],
+  ]);
 });

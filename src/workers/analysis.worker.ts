@@ -1,20 +1,27 @@
 /// <reference lib="webworker" />
+import { reportUncaught } from './reportUncaught';
 import {
   AnalysisWorkerRequest,
   DiskEntry,
+  DiskFindStep,
+  DiskLostStep,
+  DiskHardFile,
+  DiskHashStep,
+  DiskLocateStep,
+  DiskScanStep,
   DiskImageInfo,
   EngineType,
   WasmResponse,
-  SearchOptions,
   WasmDetectTypeFunction,
   WasmExifFunction,
   WasmPeFunction,
-  WasmSearchFunction,
   WasmTextChunkFunction,
 } from '@/types/worker/analysis.worker.types';
 import type { AnalysisStatus } from '@/types';
+import { createMD5, createSHA1, type IHasher } from 'hash-wasm';
 import { createStats, calculateProgressInterval } from './utils';
 import {
+  fetchWasmWithCache,
   cleanupOldWasmCache,
   deleteWasmCache,
   instantiateWasmWithCache,
@@ -26,12 +33,18 @@ import {
   GO_RUNTIME_PATH,
   WASM_MANIFEST,
 } from '@/constants/wasm';
+import {
+  searchBytes,
+  type BytePattern,
+  type SearchCursor,
+} from '@/utils/byteSearch';
+import { FileFinder, readAround } from '@/utils/diskContent';
+import { DiskIndex } from '@/utils/diskIndex';
+import { Engine, type EngineFactory } from './disk/engine';
+import { EWF_MISSING, EWF_MIXED, EWF_TOO_LARGE } from './disk/ewf';
+import { DiskSessions, NoSession } from './disk/sessions';
+import { blobSource } from './disk/source';
 import { isPeFile } from '@/utils/fileType';
-
-/** ice_disk.wasm이 세션 번호를 모를 때 주는 오류 (워커가 다시 시작된 뒤 옛 번호) */
-const DISK_NO_SESSION = 'disk image is not open';
-/** 나뉜 E01 이미지의 일부 파일이 없을 때 주는 오류 */
-const DISK_EWF_MISSING = 'ewf: missing segments';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -51,21 +64,22 @@ type FileCategory = (typeof FILE_CATEGORY)[keyof typeof FILE_CATEGORY];
  * (PROCESS_ANALYSIS 최소 타임아웃 30초보다 충분히 짧아야 함)
  */
 const ENGINE_WAIT_MS = 15000;
-// 디스크 엔진(7MB)은 탐색기를 처음 쓸 때 받으므로 느린 회선에서도 기다림 (DISK_OPEN 시간 제한 5분 안에서)
+// 디스크 엔진은 탐색기를 처음 쓸 때 받으므로 느린 회선에서도 기다림 (DISK_OPEN 시간 제한 5분 안에서)
 const DISK_ENGINE_WAIT_MS = 270_000;
+/** 디스크 전체 해시를 계산할 때 엔진에서 한 번에 읽는 크기 */
+const DISK_HASH_READ = 4 * 1024 * 1024;
+/** 이미지 전체를 훑을 때 한 토막의 크기: 항목 수나 시간 (그사이 폴더 읽기가 오래 기다리지 않게) */
+const DISK_SCAN_COUNT = 5000;
+const DISK_SCAN_MS = 300;
+/** 파일의 주인을 찾을 때 엔진이 한 번에 훑는 시간 (그사이 압축된 파일에서도 찾으므로 짧게) */
+const DISK_LOCATE_MS = 100;
 
 /** Go WASM이 self에 등록하는 전역 함수 이름 */
 type WasmFunctionName =
-  | 'searchFunc'
   | 'detectTypeFunc'
   | 'exifFunc'
   | 'textChunkFunc'
-  | 'peFunc'
-  | 'diskOpenFunc'
-  | 'diskListFunc'
-  | 'diskExtentsFunc'
-  | 'diskReadFunc'
-  | 'diskCloseFunc';
+  | 'peFunc';
 
 /**
  * 분석 워커 클래스
@@ -95,14 +109,37 @@ class AnalysisWorker {
     pe: false,
     disk: false,
   };
+  // 열린 디스크 이미지들 (엔진을 받은 뒤에)
+  private disks: DiskSessions | null = null;
+  // 해시를 계산할 때 엔진이 채워 주는 버퍼 (처음 쓸 때 만들어 다시 씀)
+  private diskHashBuffer: Uint8Array | null = null;
+  // 세션마다 이미지 전체의 색인 (ready가 아니면 아직 만드는 중)
+  private diskIndexes = new Map<
+    number,
+    { index: DiskIndex; ready: boolean; checked: boolean; restart?: boolean }
+  >();
+  // 압축되거나 조각난 파일의 내용에서 찾는 중인 세션
+  private diskFinders = new Map<number, FileFinder>();
+  // 디스크 전체 해시를 계산하는 중인 세션 (토막 사이에 이어 쓰는 해시 상태)
+  private diskHashing = new Map<
+    number,
+    { next: number; md5: IHasher; sha1: IHasher }
+  >();
+
   // 엔진별 로딩 Promise (중복 요청 시 같은 로딩을 함께 대기)
   private engineLoading: Partial<Record<EngineType, Promise<void>>> = {};
 
-  private wasmSearchFunc: WasmSearchFunction | null = null;
   private wasmDetectTypeFunc: WasmDetectTypeFunction | null = null;
   private wasmExifFunc: WasmExifFunction | null = null;
   private wasmTextChunkFunc: WasmTextChunkFunction | null = null;
   private wasmPeFunc: WasmPeFunction | null = null;
+
+  /** 파일의 한 부분을 읽음 (돌려준 배열은 다음에 읽을 때까지만 씀, 읽지 못하면 null) */
+  private readBlock: (
+    file: File,
+    offset: number,
+    length: number
+  ) => Uint8Array | null = () => null;
 
   /**
    * Go WASM에서 호출할 전역 동기 함수 설정
@@ -156,6 +193,7 @@ class AnalysisWorker {
         readBlockSync: typeof readBlockSync;
       }
     ).readBlockSync = readBlockSync;
+    this.readBlock = readBlockSync;
   }
 
   /**
@@ -187,7 +225,7 @@ class AnalysisWorker {
 
     self.postMessage({
       status: 'PROGRESS',
-      taskType: 'SEARCH_HEX', // or SEARCH_ASCII (taskType은 호출자가 구분하지만, 진행률에서는 크게 중요하지 않음)
+      taskType: 'SEARCH',
       stats: createStats(
         requestId,
         duration,
@@ -309,12 +347,8 @@ class AnalysisWorker {
         throw new Error('Go class not found');
       }
 
-      await this.runGoWasm(WASM_MANIFEST.core, [
-        'searchFunc',
-        'detectTypeFunc',
-      ]);
+      await this.runGoWasm(WASM_MANIFEST.core, ['detectTypeFunc']);
 
-      this.wasmSearchFunc = self.searchFunc!;
       this.wasmDetectTypeFunc = self.detectTypeFunc!;
       this.coreReady = true;
       self.postMessage({ status: 'WASM_READY' });
@@ -363,21 +397,39 @@ class AnalysisWorker {
       this.wasmExifFunc = self.exifFunc!;
       this.wasmTextChunkFunc = self.textChunkFunc!;
     } else if (engineType === 'disk') {
-      // 디스크 전용 워커는 core를 띄우지 않으므로 Go 런타임을 여기서 불러옴
-      if (typeof self.Go !== 'function') self.importScripts(GO_RUNTIME_PATH);
-      // 디스크 함수는 self에서 바로 불러 씀 (diskOpenFunc 등)
-      await this.runGoWasm(path, [
-        'diskOpenFunc',
-        'diskListFunc',
-        'diskExtentsFunc',
-        'diskReadFunc',
-        'diskCloseFunc',
-      ]);
+      this.disks = new DiskSessions(await this.loadDiskEngine(path));
     } else {
       await this.runGoWasm(path, ['peFunc']);
       this.wasmPeFunc = self.peFunc!;
     }
     this.engineReady[engineType] = true;
+  }
+
+  /** 디스크 엔진 (The Sleuth Kit + libewf, engine/disk) */
+  private async loadDiskEngine(path: string): Promise<Engine> {
+    try {
+      self.importScripts(path.replace(/wasm$/, 'js'));
+    } catch (error) {
+      // 배포로 파일이 바뀐 것과 연결이 끊긴 것을 구별하게, 같은 자리의 wasm을 받아 봄
+      await fetchWasmWithCache(path);
+      throw error;
+    }
+    const create = (self as unknown as { createDiskEngine: EngineFactory })
+      .createDiskEngine;
+    return new Promise((resolve, reject) => {
+      Engine.load(create, {
+        instantiateWasm: (
+          imports: WebAssembly.Imports,
+          done: (instance: WebAssembly.Instance) => void
+        ) => {
+          instantiateWasmWithCache(path, imports).then(
+            ({ instance }) => done(instance),
+            reject
+          );
+          return {};
+        },
+      }).then(resolve, reject);
+    });
   }
 
   /**
@@ -448,6 +500,7 @@ class AnalysisWorker {
   ) {
     let exifInfo = undefined;
     let textChunkData = undefined;
+    let failed = false;
 
     const imageOpts = options?.image;
 
@@ -455,10 +508,12 @@ class AnalysisWorker {
     if (imageOpts?.exif !== false && this.wasmExifFunc) {
       try {
         const wasmResult = this.wasmExifFunc(file, mimeType, extension);
+        failed ||= !wasmResult?.success;
         if (wasmResult?.success && wasmResult.found) {
           exifInfo = parseExifDataInWorker(wasmResult.data || '{}');
         }
       } catch (e) {
+        failed = true;
         console.warn('[Worker] EXIF analysis failed:', e);
       }
     }
@@ -470,15 +525,17 @@ class AnalysisWorker {
     ) {
       try {
         const pngResponse = this.wasmTextChunkFunc(file, mimeType, extension);
+        failed ||= !pngResponse?.success;
         if (pngResponse?.success && pngResponse.found) {
           textChunkData = this.parseJsonData(pngResponse.data);
         }
       } catch (e) {
+        failed = true;
         console.warn('[Worker] TextChunk analysis failed:', e);
       }
     }
 
-    return { exifInfo, textChunkData };
+    return { found: { exifInfo, textChunkData }, failed };
   }
 
   /**
@@ -486,17 +543,20 @@ class AnalysisWorker {
    */
   private analyzePe(file: File, mimeType: string, extension: string) {
     let peData = undefined;
+    let failed = false;
 
     try {
       const wasmResult = this.wasmPeFunc!(file, mimeType, extension);
+      failed = !wasmResult?.success;
       if (wasmResult && wasmResult.success && wasmResult.found) {
         peData = this.parseJsonData(wasmResult.data);
       }
     } catch (e) {
+      failed = true;
       console.warn('[Worker] PE engine analysis failed:', e);
     }
 
-    return { peData };
+    return { found: { peData }, failed };
   }
 
   /**
@@ -554,12 +614,17 @@ class AnalysisWorker {
               analysis = 'loading';
               break;
             }
-            analysisResult = {
-              ...analysisResult,
-              ...this.analyzeImage(file, mimeType, extension, options),
-            };
-            engines.image = true;
-            analysis = 'done';
+            {
+              const { found, failed } = this.analyzeImage(
+                file,
+                mimeType,
+                extension,
+                options
+              );
+              analysisResult = { ...analysisResult, ...found };
+              engines.image = true;
+              analysis = failed ? 'failed' : 'done';
+            }
             break;
 
           case FILE_CATEGORY.PE:
@@ -572,12 +637,16 @@ class AnalysisWorker {
               analysis = 'loading';
               break;
             }
-            analysisResult = {
-              ...analysisResult,
-              ...this.analyzePe(file, mimeType, extension),
-            };
-            engines.pe = true;
-            analysis = 'done';
+            {
+              const { found, failed } = this.analyzePe(
+                file,
+                mimeType,
+                extension
+              );
+              analysisResult = { ...analysisResult, ...found };
+              engines.pe = true;
+              analysis = failed ? 'failed' : 'done';
+            }
             break;
 
           default:
@@ -623,79 +692,54 @@ class AnalysisWorker {
   }
 
   /**
-   * WASM 기반 검색 (스트리밍)
+   * 파일 전체에서 패턴 찾기
    */
-  async search(
+  search(
     id: string,
     file: File,
-    pattern: Uint8Array,
-    type: 'HEX' | 'ASCII',
-    ignoreCase: boolean = false
-  ): Promise<void> {
+    patterns: BytePattern[],
+    from?: SearchCursor
+  ): void {
     this.initProgress(file.size, id, file.name);
-
-    if (!this.coreReady || !this.wasmSearchFunc) {
-      self.postMessage({
-        id,
-        status: 'ERROR',
-        taskType: type === 'HEX' ? 'SEARCH_HEX' : 'SEARCH_ASCII',
-        errorCode: 'WASM_NOT_READY',
-      });
-      return;
-    }
-
+    const started = performance.now();
     try {
-      const perfStart = performance.now();
-      const searchOptions: SearchOptions = {
-        ignoreCase: type === 'ASCII' ? ignoreCase : false,
-        maxResults: 1000,
-      };
-
-      const result = this.wasmSearchFunc(file, pattern, searchOptions);
-      const duration = performance.now() - perfStart;
-
-      if (!result.success) {
-        throw new Error('SEARCH_WASM_ERROR');
-      }
-
-      const parsedIndices: number[] =
-        this.parseJsonData<number[]>(result.data) || [];
-      const results = parsedIndices.map((idx: number) => ({
-        index: idx,
-        offset: pattern.length,
-      }));
-
+      const data = searchBytes(
+        (offset, length) => {
+          const bytes = this.readBlock(file, offset, length);
+          if (!bytes) throw new Error('SEARCH_READ_FAILED');
+          return bytes;
+        },
+        file.size,
+        patterns,
+        { from }
+      );
       self.postMessage({
         id,
         status: 'SUCCESS',
-        taskType: type === 'HEX' ? 'SEARCH_HEX' : 'SEARCH_ASCII',
+        taskType: 'SEARCH',
         stats: createStats(
           id,
-          duration,
+          performance.now() - started,
           this.totalReadBytes,
           this.currentFileSize,
           file.name
         ),
-        data: {
-          indices: results,
-        },
+        data,
       });
-    } catch (error: any) {
+    } catch (error) {
+      console.error('[Worker] search failed:', error);
       self.postMessage({
         id,
         status: 'ERROR',
-        taskType: type === 'HEX' ? 'SEARCH_HEX' : 'SEARCH_ASCII',
-        errorCode:
-          error.message === 'SEARCH_WASM_ERROR'
-            ? 'SEARCH_WASM_ERROR'
-            : 'SEARCH_ERROR',
+        taskType: 'SEARCH',
+        errorCode: 'SEARCH_ERROR',
       });
     }
   }
 
   /**
-   * 디스크 이미지 탐색 (ice_disk.wasm)
-   * 엔진은 탐색기를 처음 열 때 받아 오고, 열린 이미지는 Go 쪽 세션으로 보관됨
+   * 디스크 이미지 탐색
+   * 엔진은 탐색기를 처음 열 때 받아 오고, 열린 이미지는 DiskSessions에 번호로 보관됨
    * (워커가 재시작되면 세션이 사라지므로 DISK_SESSION_LOST를 받은 화면이 이미지를 다시 엶)
    */
   private async disk(data: AnalysisWorkerRequest): Promise<void> {
@@ -709,6 +753,15 @@ class AnalysisWorker {
       diskPath,
       offset,
       length,
+      step,
+      check,
+      query,
+      patterns,
+      from,
+      max,
+      offsets,
+      size,
+      restart,
     } = data;
     const fail = (errorCode: string) =>
       self.postMessage({ id, status: 'ERROR', taskType: type, errorCode });
@@ -717,14 +770,27 @@ class AnalysisWorker {
         { id, status: 'SUCCESS', taskType: type, data: result },
         transfer
       );
-    // Go가 돌려준 { success, data, error } (실패 이유는 개발 중에만 콘솔에)
-    // 세션이 없다는 오류면 화면이 이미지를 다시 열도록 따로 알림
+    // 실패 이유는 콘솔에만, 세션이 없다는 오류면 화면이 이미지를 다시 열도록 따로 알림
     let lost = false;
-    const unwrap = <T>(res: WasmResponse<T> | undefined): T | undefined => {
-      if (res?.success) return res.data;
-      lost = res?.error === DISK_NO_SESSION;
-      console.warn(`[Worker] ${type} failed:`, res?.error);
-      return undefined;
+    let reason = '';
+    const onDisk = <T>(work: (disks: DiskSessions) => T): T | undefined => {
+      try {
+        return work(this.disks!);
+      } catch (error) {
+        lost = error instanceof NoSession;
+        reason = error instanceof Error ? error.message : '';
+        console.warn(`[Worker] ${type} failed:`, error);
+        // 엔진이 멈춤 (메모리가 모자라거나 조작된 이미지): 다음 요청부터 새로 띄움
+        // (스택이 넘치면 RangeError로 나옴)
+        if (
+          error instanceof WebAssembly.RuntimeError ||
+          error instanceof RangeError
+        ) {
+          this.disks = null;
+          this.engineReady.disk = false;
+        }
+        return undefined;
+      }
     };
     const failRead = (errorCode: string) =>
       fail(lost ? 'DISK_SESSION_LOST' : errorCode);
@@ -743,50 +809,241 @@ class AnalysisWorker {
         if (!this.engineReady.disk)
           return fail(notFound ? 'APP_UPDATED' : 'DISK_ENGINE_FAILED');
       }
-      let missing = false;
-      const res = self.diskOpenFunc!(files?.length ? files : file!);
-      if (!res?.success) missing = res?.error === DISK_EWF_MISSING;
-      const json = unwrap(res);
-      if (!json)
-        return fail(missing ? 'DISK_EWF_SEGMENTS' : 'DISK_OPEN_FAILED');
-      const { id: sessionId, ...info } = JSON.parse(json);
-      return ok({ session: sessionId, ...info } satisfies DiskImageInfo);
+      const sources = (files?.length ? files : [file!]).map(blobSource);
+      const info = onDisk((disks) => disks.open(sources));
+      if (!info)
+        return fail(
+          {
+            [EWF_MISSING]: 'DISK_EWF_SEGMENTS',
+            [EWF_MIXED]: 'DISK_EWF_MIXED',
+            [EWF_TOO_LARGE]: 'DISK_EWF_TOO_LARGE',
+          }[reason] ?? 'DISK_OPEN_FAILED'
+        );
+      return ok(info);
     }
     // 닫기는 늘 성공 (워커가 다시 시작돼 세션이 이미 없어도 알림을 띄우지 않게)
     if (type === 'DISK_CLOSE') {
-      if (this.engineReady.disk) self.diskCloseFunc!(session!);
+      onDisk((disks) => disks?.close(session!));
+      this.diskHashing.delete(session!);
+      this.diskIndexes.delete(session!);
+      this.diskFinders.delete(session!);
       return ok(undefined);
     }
     if (!this.engineReady.disk) return fail('DISK_SESSION_LOST');
 
     switch (type) {
       case 'DISK_LIST': {
-        const json = unwrap(
-          self.diskListFunc!(session!, partition!, diskPath ?? '/')
+        const listing = onDisk((disks) =>
+          disks.list(session!, partition!, diskPath ?? '/')
         );
-        if (json === undefined) return failRead('DISK_LIST_FAILED');
-        return ok(JSON.parse(json) as DiskEntry[]);
+        return listing ? ok(listing) : failRead('DISK_LIST_FAILED');
+      }
+      case 'DISK_SCAN': {
+        if (step === 'stop') {
+          this.diskIndexes.delete(session!);
+          return ok({
+            done: false,
+            entries: 0,
+            folders: 0,
+            failed: 0,
+            capped: false,
+            unchecked: 0,
+          } satisfies DiskScanStep);
+        }
+        if (step === 'start')
+          this.diskIndexes.set(session!, {
+            index: new DiskIndex(),
+            ready: false,
+            checked: !!check,
+          });
+        const building = this.diskIndexes.get(session!);
+        const fresh = step === 'start' || !!building?.restart;
+        if (building?.restart) {
+          building.index = new DiskIndex();
+          building.restart = false;
+        }
+        const read =
+          building &&
+          onDisk((disks) =>
+            disks.scan(
+              session!,
+              fresh,
+              DISK_SCAN_COUNT,
+              DISK_SCAN_MS,
+              building.checked
+            )
+          );
+        if (!read) {
+          this.diskIndexes.delete(session!);
+          return failRead('DISK_SCAN_FAILED');
+        }
+        const { index } = building;
+        for (const { partition, entries } of read.folders)
+          index.add(partition, entries);
+        index.unread = read.failed;
+        index.unchecked = read.unchecked;
+        building.ready = read.done || index.capped;
+        return ok({
+          done: building.ready,
+          entries: index.size,
+          folders: read.read,
+          failed: read.failed,
+          capped: index.capped,
+          unchecked: read.unchecked,
+        } satisfies DiskScanStep);
+      }
+      case 'DISK_QUERY': {
+        const found = this.diskIndexes.get(session!);
+        if (!found?.ready || (query!.kind === 'mismatch' && !found.checked))
+          return fail('DISK_NOT_SCANNED');
+        return ok(found.index.query(query!, offset ?? 0, length ?? 0));
       }
       case 'DISK_EXTENTS': {
-        const json = unwrap(
-          self.diskExtentsFunc!(session!, partition!, diskPath ?? '/')
+        const extents = onDisk((disks) =>
+          disks.extents(session!, partition!, diskPath ?? '/')
         );
-        if (json === undefined) return failRead('DISK_READ_FAILED');
-        return ok(JSON.parse(json));
+        return extents ? ok(extents) : failRead('DISK_READ_FAILED');
       }
       case 'DISK_READ': {
-        const bytes = unwrap(
-          self.diskReadFunc!(
-            session!,
-            partition!,
-            diskPath!,
-            offset ?? 0,
-            length ?? 0
-          )
+        const bytes = onDisk((disks) =>
+          disks.read(session!, partition!, diskPath!, offset ?? 0, length ?? 0)
         );
         if (!bytes) return failRead('DISK_READ_FAILED');
         // 큰 조각은 복사하지 않고 넘김
         return ok(bytes, [bytes.buffer]);
+      }
+      case 'DISK_PEEK': {
+        const bytes = new Uint8Array(length!);
+        const res = onDisk((disks) => disks.raw(session!, offset!, bytes));
+        if (!res) return failRead('DISK_READ_FAILED');
+        const { read, damaged } = res;
+        return ok({ bytes: bytes.slice(0, read), damaged });
+      }
+      case 'DISK_FIND': {
+        const end = Math.min(...from!) + length!;
+        let failed = false;
+        const disk = readAround((at, target) => {
+          const res = onDisk((disks) => disks.raw(session!, at, target));
+          if (res) return res;
+          failed = true;
+          throw new Error('DISK_READ_FAILED');
+        });
+        try {
+          const found = searchBytes(disk.read, size!, patterns!, {
+            from,
+            end,
+            max,
+            // 읽지 못한 곳(0으로 채워짐)에 걸친 것은 찾은 것이 아님
+            skip: disk.pastDamage,
+          });
+          return ok({
+            ...found,
+            // 최대 개수에서 멈췄으면 거기까지만 (나머지는 이어 찾을 때 셈)
+            damaged: disk.damagedIn(
+              Math.min(...from!),
+              Math.min(end, ...(found.next ?? []))
+            ),
+          } satisfies DiskFindStep);
+        } catch (error) {
+          if (failed) return failRead('DISK_READ_FAILED');
+          throw error;
+        }
+      }
+      case 'DISK_LOST': {
+        const step = onDisk((disks) =>
+          disks.lost(session!, partition!, !!restart, DISK_SCAN_MS)
+        );
+        if (!step) return failRead('DISK_READ_FAILED');
+        // 찾은 폴더가 더해졌으므로 앞서 만든 전체 색인은 버림 (다음에 찾을 때 다시)
+        // (만드는 중이면 처음부터 다시 만들게)
+        const made = this.diskIndexes.get(session!);
+        if (step.done && step.folders > 0 && made) {
+          if (made.ready) this.diskIndexes.delete(session!);
+          else made.restart = true;
+        }
+        return ok(step satisfies DiskLostStep);
+      }
+      case 'DISK_LOCATE': {
+        if (offsets)
+          this.diskFinders.set(session!, new FileFinder(patterns ?? []));
+        const finder = this.diskFinders.get(session!);
+        const step: Partial<ReturnType<DiskSessions['locate']>> | undefined =
+          finder &&
+          (finder.waiting
+            ? {}
+            : onDisk((disks) =>
+                disks.locate(
+                  session!,
+                  offsets ?? null,
+                  finder.wanted,
+                  DISK_LOCATE_MS
+                )
+              ));
+        if (!finder || !step) {
+          this.diskFinders.delete(session!);
+          return failRead('DISK_READ_FAILED');
+        }
+        if (step.done !== undefined) finder.engine = step;
+        finder.add(step.hard ?? []);
+        const matches = finder.run(DISK_SCAN_MS, (f, at, size) =>
+          onDisk((disks) =>
+            disks.read(session!, f.partition, f.entry.path, at, size)
+          )
+        );
+        if (lost) return failRead('DISK_READ_FAILED');
+        const done = !!finder.engine.done && !finder.waiting;
+        if (done) this.diskFinders.delete(session!);
+        return ok({
+          spots: step.spots ?? null,
+          owners: step.owners ?? [],
+          matches,
+          failed: finder.engine.failed ?? 0,
+          unread: (finder.engine.unread ?? 0) + finder.unread,
+          capped: finder.capped,
+          done,
+        } satisfies DiskLocateStep);
+      }
+      case 'DISK_HASH': {
+        // 한 토막만 계산하고 돌려줘, 큰 이미지도 시간 제한에 걸리지 않고 그사이 폴더 읽기도 됨
+        const from = offset ?? 0;
+        if (from === 0) {
+          const [md5, sha1] = await Promise.all([createMD5(), createSHA1()]);
+          this.diskHashing.set(session!, {
+            next: 0,
+            md5: md5.init(),
+            sha1: sha1.init(),
+          });
+        }
+        const state = this.diskHashing.get(session!);
+        // 순서가 어긋나면 틀린 해시가 되므로 계산하지 않음
+        if (!state || state.next !== from) return fail('DISK_READ_FAILED');
+        const end = from + (length ?? 0);
+        const buffer = (this.diskHashBuffer ??= new Uint8Array(DISK_HASH_READ));
+        let finished = false;
+        while (state.next < end && !finished) {
+          const want = Math.min(DISK_HASH_READ, end - state.next);
+          const read = onDisk((disks) =>
+            disks.raw(session!, state.next, buffer.subarray(0, want))
+          )?.read;
+          if (read === undefined) {
+            this.diskHashing.delete(session!);
+            return failRead('DISK_READ_FAILED');
+          }
+          const bytes = buffer.subarray(0, read);
+          state.md5.update(bytes);
+          state.sha1.update(bytes);
+          state.next += read;
+          finished = read < want;
+        }
+        const step: DiskHashStep = { next: state.next };
+        if (finished) {
+          this.diskHashing.delete(session!);
+          step.hashes = {
+            md5: state.md5.digest(),
+            sha1: state.sha1.digest(),
+          };
+        }
+        return ok(step);
       }
     }
   }
@@ -795,8 +1052,7 @@ class AnalysisWorker {
    * 메시지 핸들러
    */
   async handle(data: AnalysisWorkerRequest): Promise<void> {
-    const { type, id, file, pattern, ignoreCase, engineType, path, options } =
-      data;
+    const { type, id, file, patterns, from, engineType, path, options } = data;
 
     switch (type) {
       case 'LOAD_ENGINE':
@@ -805,17 +1061,8 @@ class AnalysisWorker {
         }
         break;
 
-      case 'SEARCH_HEX':
-      case 'SEARCH_ASCII':
-        if (file && pattern) {
-          await this.search(
-            id,
-            file,
-            pattern,
-            type === 'SEARCH_HEX' ? 'HEX' : 'ASCII',
-            ignoreCase
-          );
-        }
+      case 'SEARCH':
+        if (file && patterns) this.search(id, file, patterns, from);
         break;
 
       case 'PROCESS_ANALYSIS':
@@ -826,8 +1073,15 @@ class AnalysisWorker {
 
       case 'DISK_OPEN':
       case 'DISK_LIST':
+      case 'DISK_SCAN':
+      case 'DISK_QUERY':
       case 'DISK_EXTENTS':
       case 'DISK_READ':
+      case 'DISK_HASH':
+      case 'DISK_FIND':
+      case 'DISK_LOCATE':
+      case 'DISK_PEEK':
+      case 'DISK_LOST':
       case 'DISK_CLOSE':
         await this.disk(data);
         break;
@@ -835,20 +1089,7 @@ class AnalysisWorker {
   }
 }
 
-// 전역 에러 핸들러 (StandardWorkerResponse 형식)
-self.addEventListener('error', (event) => {
-  self.postMessage({
-    status: 'ERROR',
-    errorCode: 'WORKER_ERROR',
-  });
-});
-
-self.addEventListener('unhandledrejection', (event) => {
-  self.postMessage({
-    status: 'ERROR',
-    errorCode: 'WORKER_ERROR',
-  });
-});
+reportUncaught(self);
 
 // 워커 인스턴스 생성 및 메시지 리스너 등록
 const analysisWorker = new AnalysisWorker();

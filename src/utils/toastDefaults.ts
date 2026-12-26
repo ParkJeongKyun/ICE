@@ -18,14 +18,28 @@ export const TOAST_DEFAULTS: Record<
 
   // 파일
   FILE_PROCESSING_FAILED: { type: 'error', duration: 10000 },
+  OPEN_TOO_MANY: { type: 'warning', duration: 8000 },
 
   // 디스크 이미지 탐색
   DISK_ENGINE_FAILED: { type: 'error', duration: 10000 },
   DISK_OPEN_FAILED: { type: 'warning', duration: 8000 },
+  DISK_FILE_TRUNCATED: { type: 'warning', duration: 8000 },
   DISK_LIST_FAILED: { type: 'error', duration: 8000 },
+  DISK_SCAN_FAILED: { type: 'error', duration: 8000 },
   DISK_READ_FAILED: { type: 'error', duration: 8000 },
   DISK_FILE_TOO_LARGE: { type: 'warning', duration: 8000 },
   DISK_EWF_SEGMENTS: { type: 'warning', duration: 10000 },
+  DISK_FILE_ELSEWHERE: { type: 'warning', duration: 8000 },
+  DISK_EWF_MIXED: { type: 'error', duration: 10000 },
+  DISK_EWF_TOO_LARGE: { type: 'error', duration: 10000 },
+
+  // 북마크
+  CASE_NOT_RESUMED: { type: 'warning', duration: 8000 },
+  BOOKMARK_NOT_OPEN: { type: 'warning', duration: 8000 },
+  BOOKMARK_CHANGED: { type: 'warning', duration: 10000 },
+  BOOKMARK_READ_FAILED: { type: 'error', duration: 8000 },
+  BOOKMARKS_LOADED: { type: 'success', duration: 4000 },
+  BOOKMARKS_INVALID: { type: 'error', duration: 8000 },
 
   // 분석
   ANALYSIS_ERROR: { type: 'error', duration: 10000 },
@@ -34,10 +48,6 @@ export const TOAST_DEFAULTS: Record<
 
   // 검색
   SEARCH_TIMEOUT: { type: 'error', duration: 10000 },
-  SEARCH_WASM_ERROR: { type: 'error', duration: 10000 },
-  SEARCH_NO_RESULTS: { type: 'info', duration: 6000 },
-  SEARCH_SUCCESS: { type: 'success', duration: 4000 },
-  SEARCH_NO_INPUT: { type: 'warning', duration: 4000 },
   SEARCH_OFFSET_OUT_OF_RANGE: { type: 'warning', duration: 4000 },
   SEARCH_ERROR: { type: 'error', duration: 10000 },
   SEARCH_CANCELLED: { type: 'info', duration: 4000 },

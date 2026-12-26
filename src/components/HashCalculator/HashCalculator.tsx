@@ -168,7 +168,7 @@ const HashCalculator: React.FC = () => {
   }, []);
 
   return (
-    <Collapse title={t('calculateHash.title')} open={false}>
+    <Collapse title={t('calculateHash.title')} open>
       <HashDiv>
         <HashButtonContainer>
           {HASH_TYPES.map((hashType) => (

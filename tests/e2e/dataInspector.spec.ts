@@ -39,3 +39,25 @@ test('날짜 형식을 바꾸면 선택한 값의 시간 표시가 바로 바뀜
 
   await expect.poll(() => inspectedTimeT32(page)).toMatch(/^01\/01\/1970 /);
 });
+
+test('시간대를 UTC로 바꾸면 UTC 시각과 차이(+00:00)를 바로 보여 줌', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, patternFile(1024 * 1024));
+  await expect(page.getByTestId('hex-canvas')).toBeVisible();
+  const input = page.getByPlaceholder(ko.offsetNavigator.hexPlaceholder);
+  await input.fill('1000');
+  await input.press('Enter');
+
+  await page.getByRole('button', { name: ko.settings.title }).click();
+  await page
+    .locator('select')
+    .filter({ has: page.locator('option[value="utc"]') })
+    .selectOption('utc');
+  await page.keyboard.press('Escape');
+
+  await expect
+    .poll(() => inspectedTimeT32(page))
+    .toBe('1970-01-01 01:08:16 +00:00');
+});

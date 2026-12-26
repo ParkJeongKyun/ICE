@@ -1,6 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { EXIF_MAKE, FIXTURES, openFile, presetConfig } from './helpers';
+import {
+  EXIF_MAKE,
+  FIXTURES,
+  openFile,
+  presetConfig,
+  selectedOffset,
+} from './helpers';
 import ko from '../../src/locales/ko/translation.json';
 import en from '../../src/locales/en/translation.json';
 import messages from '../../src/locales/ko/messages/messages.json';
@@ -9,6 +15,23 @@ const t = ko.diskExplorer;
 const tree = (page: Page) => page.getByRole('tree', { name: t.title });
 const node = (page: Page, name: string) =>
   tree(page).getByRole('treeitem', { name, exact: true });
+/** 가운데 파일 탭들 (오른쪽 도구의 탭은 빼고, 어느 언어든) */
+const fileTabs = (page: Page) =>
+  page
+    .getByRole('tablist', {
+      name: new RegExp(`${ko.common.openFiles}|${en.common.openFiles}`),
+    })
+    .getByRole('tab');
+
+function adler32(b: Buffer) {
+  let low = 1;
+  let high = 0;
+  for (const v of b) {
+    low = (low + v) % 65521;
+    high = (high + low) % 65521;
+  }
+  return high * 65536 + low;
+}
 
 test.describe('디스크 이미지 탐색기', () => {
   test('디스크 이미지를 열면 탐색기에 자동으로 들어가고, 안의 사진을 탭으로 열어 분석', async ({
@@ -58,7 +81,7 @@ test.describe('디스크 이미지 탐색기', () => {
     // 같은 파일을 다시 누르면 새 탭 대신 그 탭으로
     await page.getByRole('tab', { name: /disk\.img/ }).click();
     await node(page, 'IMG_0001.JPG').click();
-    await expect(page.getByRole('tab')).toHaveCount(2);
+    await expect(fileTabs(page)).toHaveCount(2);
     await expect(
       page.getByRole('tab', { name: /IMG_0001\.JPG/ })
     ).toHaveAttribute('aria-selected', 'true');
@@ -159,7 +182,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await page.goto('/ko');
     await openFile(page, FIXTURES.ewf);
 
-    await expect(node(page, `${t.volume} · NTFS`)).toBeVisible({
+    await expect(node(page, 'Test Volume · NTFS')).toBeVisible({
       timeout: 60_000,
     });
     await expect(tree(page)).toContainText(`${t.ewf} · `);
@@ -172,6 +195,94 @@ test.describe('디스크 이미지 탐색기', () => {
     await node(page, 'ones.bin').click();
     await expect(page.getByRole('tab', { name: /ones\.bin/ })).toBeVisible();
     await expect(page.getByText(/2,949,120 Byte/)).toBeVisible();
+    // NTFS가 적는 시각 모두 (기록 넷, 이름 속성 넷)
+    for (const key of [
+      'created',
+      'changed',
+      'accessed',
+      'nameCreated',
+      'nameModified',
+      'nameChanged',
+      'nameAccessed',
+    ] as const)
+      await expect(
+        page
+          .getByText(t[key], { exact: true })
+          .filter({ visible: true })
+          .first()
+      ).toBeVisible();
+  });
+
+  test('BitLocker 파티션: 암호화된 볼륨이라고 알리고 펼칠 수 없음', async ({
+    page,
+  }, testInfo) => {
+    const bytes = readFileSync(FIXTURES.disk);
+    const at = bytes.indexOf('EXFAT   ');
+    expect(at).toBeGreaterThan(0);
+    bytes.write('-FVE-FS-', at, 'latin1');
+    const image = testInfo.outputPath('bitlocker.img');
+    writeFileSync(image, bytes);
+
+    await page.goto('/ko');
+    await openFile(page, image);
+    await expect(
+      node(
+        page,
+        `${t.partition.replace('{index}', '2')} · ${t.encryptedVolume} (BitLocker)`
+      )
+    ).toHaveAttribute('aria-disabled', 'true', { timeout: 60_000 });
+  });
+
+  test('지워진 파일의 자리를 다른 파일이 쓰면 덮어써짐을 알림', async ({
+    page,
+  }, testInfo) => {
+    // disk.img의 지워진 파일이 가리키는 클러스터를 readme.txt의 것으로 바꿈
+    const bytes = readFileSync(FIXTURES.disk);
+    const entry = (name: string) => {
+      const at = bytes.indexOf(Buffer.from(name, 'latin1'));
+      expect(at).toBeGreaterThan(0);
+      return at;
+    };
+    const readme = bytes.readUInt16LE(entry('README  TXT') + 26);
+    bytes.writeUInt16LE(readme, entry('\xE5LD     TXT') + 26);
+    const image = testInfo.outputPath('overwritten.img');
+    writeFileSync(image, bytes);
+
+    await page.goto('/ko');
+    await openFile(page, image);
+    const deleted = node(page, `_LD.TXT (${t.deleted}, ${t.overwritten})`);
+    await expect(deleted).toBeVisible();
+    await deleted.click();
+    await expect(page.getByText(t.recovery, { exact: true })).toBeVisible();
+    await expect(page.getByText(t.overwrittenHint)).toBeVisible();
+  });
+
+  test('E01 무결성 검증: 온전하면 일치, 기록된 해시와 다르면 불일치', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/ko');
+    await openFile(page, FIXTURES.ewf);
+    await page.getByRole('button', { name: t.verifyRun }).click();
+    await expect(
+      page.getByText(t.verifyMatch.replace('{hashes}', 'MD5'))
+    ).toBeVisible();
+    // 취득할 때 기록한 MD5와 지금 계산한 MD5가 함께 보임
+    await expect(page.getByText(t.md5Now)).toBeVisible();
+
+    // 기록된 MD5의 첫 바이트를 바꾼 이미지 (hash 섹션 머리 76바이트 뒤)
+    const bytes = readFileSync(FIXTURES.ewf);
+    const at = bytes.lastIndexOf(Buffer.from('hash\0\0\0\0\0\0\0\0'));
+    expect(at).toBeGreaterThan(0);
+    bytes[at + 76] ^= 0xff;
+    // 섹션의 검사값도 맞춤 (맞지 않으면 망가진 E01이라 열지 않음)
+    bytes.writeUInt32LE(adler32(bytes.subarray(at + 76, at + 108)), at + 108);
+    const tampered = testInfo.outputPath('tampered.E01');
+    writeFileSync(tampered, bytes);
+    await openFile(page, tampered);
+    await page.getByRole('button', { name: t.verifyRun }).click();
+    await expect(
+      page.getByText(t.verifyMismatch.replace('{hashes}', 'MD5'))
+    ).toBeVisible();
   });
 
   test('내려받기, 큰 폴더 더 보기, 지원하지 않는 파티션', async ({ page }) => {
@@ -201,7 +312,7 @@ test.describe('디스크 이미지 탐색기', () => {
     // exFAT 파티션: 종류를 알려 주고 펼칠 수 없음
     const exfat = node(
       page,
-      `${t.partition.replace('{index}', '2')} · ${t.unknownFs} (exFAT)`
+      `${t.partition.replace('{index}', '2')} · ${t.damagedFs} (exFAT)`
     );
     await expect(exfat).toHaveAttribute('aria-disabled', 'true');
   });
@@ -280,7 +391,7 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(enTree).toBeVisible();
     await expect(
       enTree.getByRole('treeitem', {
-        name: `${en.diskExplorer.partition.replace('{index}', '2')} · ${en.diskExplorer.unknownFs} (exFAT)`,
+        name: `${en.diskExplorer.partition.replace('{index}', '2')} · ${en.diskExplorer.damagedFs} (exFAT)`,
       })
     ).toBeVisible();
     // 연 파일 탭도 그 이미지의 파일로 이어짐 (트리에서 강조, 다시 눌러도 새 탭이 아님)
@@ -290,7 +401,7 @@ test.describe('디스크 이미지 탐색기', () => {
     });
     await expect(photo).toHaveAttribute('aria-selected', 'true');
     await photo.click();
-    await expect(page.getByRole('tab')).toHaveCount(2);
+    await expect(fileTabs(page)).toHaveCount(2);
     await expect(
       page.getByRole('button', { name: en.diskExplorer.open })
     ).toHaveCount(0);
@@ -310,6 +421,46 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(bar).toHaveCount(0);
   });
 
+  test('가운데 나누기: 이미지는 목록만, 연 파일은 나란히, 헥스만 보다가 폴더를 고르면 다시 목록', async ({
+    page,
+  }) => {
+    await page.goto('/ko');
+    await openFile(page, FIXTURES.disk);
+    const list = page.getByRole('grid', { name: t.fileList });
+    const hex = page.getByTestId('hex-viewer');
+    const view = (name: string) =>
+      page.getByRole('button', { name, exact: true });
+    // 이미지를 열면 바로 맨 위 폴더의 목록
+    await expect(
+      list.getByRole('row', { name: 'readme.txt', exact: true })
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(hex).toBeHidden();
+    // 위치로 이동하면 헥스 뷰어도 보임
+    const offset = page.getByPlaceholder(ko.offsetNavigator.hexPlaceholder);
+    await offset.fill('1FE');
+    await offset.press('Enter');
+    await expect(hex).toBeVisible();
+    await expect.poll(() => selectedOffset(page)).toBe(0x1fe);
+    await expect(list).toBeVisible();
+    await view(ko.centerView.list).click();
+    await expect(hex).toBeHidden();
+
+    await list.getByRole('row', { name: 'readme.txt', exact: true }).dblclick();
+    await expect(hex).toBeVisible();
+    await expect(list).toBeVisible();
+    await view(ko.centerView.hex).click();
+    await expect(list).toHaveCount(0);
+    // 저절로 골라진 파티션을 처음 누르면 접지 않고 목록을 보임
+    await node(page, 'ICETEST · FAT12').click();
+    await expect(list).toBeVisible();
+    await expect(node(page, 'DCIM')).toBeVisible();
+
+    // 디스크와 상관없는 파일에는 나누기가 없음
+    await openFile(page, FIXTURES.png);
+    await expect(page.getByRole('tab', { name: /sample\.png/ })).toBeVisible();
+    await expect(view(ko.centerView.list)).toHaveCount(0);
+  });
+
   test('이미지 두 개: 다른 이미지의 폴더를 골라도 목록, 탐색기 접힘은 탭을 바꿔도 그대로', async ({
     page,
   }) => {
@@ -319,7 +470,7 @@ test.describe('디스크 이미지 탐색기', () => {
       timeout: 60_000,
     });
     await openFile(page, FIXTURES.ewf);
-    await expect(node(page, `${t.volume} · NTFS`)).toBeVisible({
+    await expect(node(page, 'Test Volume · NTFS')).toBeVisible({
       timeout: 60_000,
     });
 
@@ -349,15 +500,20 @@ test.describe('디스크 이미지 탐색기', () => {
     await node(page, 'MANY').click();
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(list).toBeVisible();
-    // 탭과 헥스 뷰어가 보이고, 탭을 누를 수 있음
+    await page.getByRole('button', { name: ko.centerView.split }).click();
+    // 탭, 목록, 헥스 뷰어가 위에서부터 겹치지 않고 보임
     const tab = page.getByRole('tab', { name: /disk\.img/ });
-    await expect(tab).toBeInViewport();
     await tab.click();
-    const listBox = await list.boundingBox();
-    const tabBox = await tab.boundingBox();
-    expect(
-      listBox && tabBox && listBox.y + listBox.height <= tabBox.y + 1
-    ).toBe(true);
+    const hex = page.getByTestId('hex-viewer');
+    await expect(hex).toBeInViewport();
+    const boxes = await Promise.all(
+      [tab, list, hex].map((l) => l.boundingBox())
+    );
+    for (const [above, below] of [
+      [boxes[0]!, boxes[1]!],
+      [boxes[1]!, boxes[2]!],
+    ])
+      expect(above.y + above.height).toBeLessThanOrEqual(below.y + 1);
   });
 
   test('탐색기와 파일 목록은 항목 수와 상관없이 정한 높이, 끌어서 늘리고 줄임', async ({
@@ -389,11 +545,12 @@ test.describe('디스크 이미지 탐색기', () => {
 
     // 파일 목록: 항목이 하나뿐인 폴더도 정한 높이, 끌어서 늘림
     await node(page, 'DCIM').click();
+    await page.getByRole('button', { name: ko.centerView.split }).click();
     const list = page.getByRole('grid', { name: t.fileList });
     await expect(
       list.getByRole('row', { name: 'IMG_0001.JPG', exact: true })
     ).toBeVisible();
-    // 선이 맞음: 경로 줄은 '탐색기' 제목 줄과, 열 머리 줄은 찾기 칸 줄과 같은 높이에서 끝남
+    // 선이 맞음: 탭 줄은 '탐색기' 제목 줄과, 메뉴 줄은 찾기 칸 줄과 같은 높이에서 끝남
     const lines = () =>
       page.evaluate(() => {
         const bottom = (el: Element | null) =>
@@ -402,15 +559,15 @@ test.describe('디스크 이미지 탐색기', () => {
         const section = document.querySelector('[role=grid]')!.parentElement!;
         return [
           bottom(treeEl.parentElement!.previousElementSibling),
-          bottom(section.firstElementChild),
+          bottom(section.previousElementSibling),
           bottom(treeEl.previousElementSibling),
-          bottom(document.querySelector('[role=grid] [role=row]')),
+          bottom(section.firstElementChild),
         ];
       });
     await expect
       .poll(async () => {
-        const [title, path, filter, head] = await lines();
-        return [path - title, head - filter];
+        const [title, tabs, filter, menu] = await lines();
+        return [tabs - title, menu - filter];
       })
       .toEqual([0, 0]);
     // 왼쪽 칸 크기 조절 막대에 마우스를 올리면 두꺼워진 막대가 열 머리 줄 위에 보임 (머리 줄이 덮지 않음)
@@ -431,9 +588,13 @@ test.describe('디스크 이미지 탐색기', () => {
   test('양쪽 칸 사이가 좁으면 파일 목록은 이름·크기만, 긴 경로는 끝(지금 폴더)이 보임', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.setViewportSize({ width: 1040, height: 720 });
     await page.goto('/ko');
-    await openFile(page, FIXTURES.disk);
+    await openFile(page, {
+      name: `${'사건-자료-'.repeat(12)}.img`,
+      mimeType: '',
+      buffer: readFileSync(FIXTURES.disk),
+    });
     await node(page, 'ICETEST · FAT12').click({ timeout: 60_000 });
     await node(page, 'MANY').click();
     const list = page.getByRole('grid', { name: t.fileList });
@@ -454,6 +615,53 @@ test.describe('디스크 이미지 탐색기', () => {
         );
       });
     await expect.poll(atEnd).toBe(true);
+  });
+
+  test('여러 파일을 함께 열기: 나뉜 E01은 이미지 하나로, 나머지는 탭으로', async ({
+    page,
+  }) => {
+    await page.goto('/ko');
+    // 고른 순서와 상관없이
+    await openFile(page, [FIXTURES.splitE02, FIXTURES.png, FIXTURES.splitE01]);
+    await expect(node(page, 'ICETEST · FAT12')).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(tree(page).getByRole('treeitem', { level: 1 })).toHaveCount(1);
+    await expect(
+      page.getByRole('tab', { name: /split\.E01|sample\.png/ })
+    ).toHaveCount(2);
+    await expect(page.getByRole('tab', { name: /split\.E02/ })).toHaveCount(0);
+    // 처음 고른 단위(나뉜 이미지)를 보고 있음
+    await expect(page.getByRole('tab', { name: /split\.E01/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    // 부족하다는 알림이 잠깐도 나오지 않음 (지난 알림에도 없음)
+    await expect(page.getByText(messages.DISK_EWF_SEGMENTS.title)).toHaveCount(
+      0
+    );
+    // 메뉴의 파일 열기에서도 여러 개
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page
+        .locator('[data-wasm-ready="true"]')
+        .locator('button', { hasText: ko.menu.open })
+        .click(),
+    ]);
+    expect(chooser.isMultiple()).toBe(true);
+  });
+
+  test('파일이 하나도 없는 디스크: 빈 이유와 할 수 있는 일을 알림', async ({
+    page,
+  }) => {
+    // 첫 파티션(FAT12)의 루트 폴더를 비움
+    const image = Buffer.from(readFileSync(FIXTURES.disk));
+    const at = image.indexOf('README  TXT');
+    const start = at - (at % 512);
+    image.fill(0, start, start + 512);
+    await page.goto('/ko');
+    await openFile(page, { name: 'empty.img', mimeType: '', buffer: image });
+    await expect(page.getByText(t.emptyRoot)).toBeVisible({ timeout: 60_000 });
   });
 
   test('나뉜 E01: E01 다음에 E02를 열면 같은 이미지에 자동으로 붙음', async ({
@@ -477,6 +685,41 @@ test.describe('디스크 이미지 탐색기', () => {
     await expect(tree(page).getByRole('treeitem', { level: 1 })).toHaveCount(1);
     // 다 모여 열렸으면 '파일이 더 필요함' 알림은 닫힘 (10초 동안 남아 있지 않음)
     await expect(missing).toHaveCount(0, { timeout: 3_000 });
+  });
+
+  test('확장 파티션 표의 둘째 항목에 있는 드라이브도 보이고, 이미지가 잘렸으면 알림', async ({
+    page,
+  }, info) => {
+    // disk.img의 첫 파티션 (FAT12)
+    const volume = readFileSync(FIXTURES.disk).subarray(32768, 32768 + 2097152);
+    const sectors = Math.ceil(volume.length / 512);
+    const disk = Buffer.alloc((4 + 2 * sectors) * 512);
+    const entry = (
+      sector: number,
+      i: number,
+      type: number,
+      start: number,
+      size: number
+    ) => {
+      const at = sector * 512 + 446 + 16 * i;
+      disk[at + 4] = type;
+      disk.writeUInt32LE(start, at + 8);
+      disk.writeUInt32LE(size, at + 12);
+      disk.writeUInt16LE(0xaa55, sector * 512 + 510);
+    };
+    entry(0, 0, 0x05, 1, 2 * sectors + 3);
+    entry(1, 0, 0x01, 1, sectors);
+    entry(1, 1, 0x01, 1 + sectors, sectors + 100); // 끝이 이미지를 넘음
+    volume.copy(disk, 2 * 512);
+    volume.copy(disk, (2 + sectors) * 512);
+    const path = info.outputPath('extended.dd');
+    writeFileSync(path, disk);
+    await page.goto('/ko');
+    await openFile(page, path);
+    await expect(
+      tree(page).getByRole('treeitem', { name: /ICETEST/ })
+    ).toHaveCount(2, { timeout: 60_000 });
+    await expect(page.getByText(t.partitionNotes.partitionCut)).toBeVisible();
   });
 
   test('디스크 이미지가 아닌 파일에는 추가 단추가 없음', async ({ page }) => {

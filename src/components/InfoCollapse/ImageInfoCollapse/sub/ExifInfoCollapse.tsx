@@ -4,7 +4,7 @@ import React, { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
@@ -21,7 +21,7 @@ const ExifInfoCollapse: React.FC = () => {
   const t = useTranslations();
   const { config } = useConfig();
   const { activeData } = useTab();
-  const { searcherRef } = useRefs();
+  const jump = useJumpToOffset();
   const exifInfo = activeData?.exifInfo;
   const baseOffset = activeData?.exifInfo?.baseOffset;
 
@@ -42,64 +42,13 @@ const ExifInfoCollapse: React.FC = () => {
     [t]
   );
 
-  const onJumpToBaseOffset = useCallback(
-    async (isByteOrder: boolean = false) => {
-      if (
-        !searcherRef?.current ||
-        !activeData?.file ||
-        baseOffset === undefined
-      )
-        return;
-      const absolute = Number(baseOffset);
-      const length = isByteOrder ? 2 : 1;
-      if (
-        Number.isNaN(absolute) ||
-        absolute < 0 ||
-        absolute + length > activeData.file.size
-      )
-        return;
-
-      try {
-        await searcherRef.current.findByOffset(absolute, length);
-      } catch (e) {
-        // ignore
-      }
-    },
-    [searcherRef, baseOffset, activeData]
-  );
-
-  const onJumpToFirstIfdOffset = useCallback(async () => {
-    if (!searcherRef?.current || !activeData?.file) return;
-    const rel = Number(activeData?.exifInfo?.firstIfdOffset ?? NaN);
-    const base = Number(baseOffset ?? NaN);
-    if (Number.isNaN(rel) || Number.isNaN(base)) return;
-
-    const absolute = base + rel;
-    if (absolute < 0 || absolute >= activeData.file.size) return;
-
-    try {
-      await searcherRef.current.findByOffset(absolute, 0);
-    } catch (e) {
-      // ignore
-    }
-  }, [searcherRef, baseOffset, activeData]);
-
-  const onJumpToEndOffset = useCallback(async () => {
-    if (!searcherRef?.current || !activeData?.file) return;
-    const endOffset = Number(activeData?.exifInfo?.endOffset ?? NaN);
-    if (
-      Number.isNaN(endOffset) ||
-      endOffset < 0 ||
-      endOffset >= activeData.file.size
-    )
-      return;
-
-    try {
-      await searcherRef.current.findByOffset(endOffset, 0);
-    } catch (e) {
-      // ignore
-    }
-  }, [searcherRef, activeData]);
+  // 값이 없거나 숫자가 아니면 NaN: 파일 밖으로 보고 알림
+  const base = Number(baseOffset ?? NaN);
+  const onJumpToBaseOffset = (isByteOrder = false) =>
+    jump(base, isByteOrder ? 2 : 1);
+  const onJumpToFirstIfdOffset = () =>
+    jump(base + Number(exifInfo?.firstIfdOffset ?? NaN));
+  const onJumpToEndOffset = () => jump(Number(exifInfo?.endOffset ?? NaN));
 
   return (
     <Collapse

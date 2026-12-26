@@ -1,9 +1,9 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
 import {
   CellBodyDiv,
@@ -20,21 +20,8 @@ const TextChunksCollapse: React.FC = () => {
   const t = useTranslations();
   const { config } = useConfig();
   const { activeData } = useTab();
-  const { searcherRef } = useRefs();
+  const onJumpToChunkOffset = useJumpToOffset();
   const textChunkData = activeData?.textChunkData;
-
-  // 오프셋 점프 함수
-  const onJumpToChunkOffset = useCallback(
-    async (offset: number, length: number) => {
-      if (!searcherRef?.current) return;
-      try {
-        await searcherRef.current.findByOffset(offset, length);
-      } catch (e) {
-        // ignore
-      }
-    },
-    [searcherRef]
-  );
 
   // exifExamples 방식과 동일하게, 번역된 값과 원본을 툴팁으로 출력하는 함수
   const renderIHDRExample = (

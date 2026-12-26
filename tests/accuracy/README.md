@@ -1,0 +1,30 @@
+# 정확도 시험
+
+정답이 공개된 자료로 ICE의 결과를 채점합니다. 자료가 커서(풀면 약 6GB) 저장소에는 없고 CI에서도 돌지 않습니다.
+해석 코드나 디스크 엔진을 고쳤으면 배포하기 전에 돌립니다.
+
+## 디스크 이미지
+
+```sh
+node tests/accuracy/answers.mjs <이미지가 든 폴더>
+```
+
+[DFTT](https://dftt.sourceforge.net/)의 1, 6, 7, 9, 10번 이미지와 [NIST Hacking Case](https://cfreds-archive.nist.gov/Hacking_Case.html)의
+출제자가 공개한 MD5·파티션 위치와 비교합니다. (압축을 풀어 한 폴더에 두면 됨, 없는 것은 건너뜀)
+
+엔진(`engine/disk`)을 고치거나 라이브러리를 올렸으면 앞뒤의 결과를 비교합니다.
+
+```sh
+node tests/accuracy/disk.mjs --md5 case.E01 case.E02 > new.jsonl   # 모든 항목과 내용의 MD5
+node tests/accuracy/disk.mjs --lost usb.dd > lost.jsonl            # 빈 자리에서 지워진 폴더까지 찾아서
+```
+
+찾기 창에서 저장한 CSV의 NTFS 시각 8가지는 디스크의 원본 바이트와 비교합니다. (설정의 시간대를 UTC로 두고 저장)
+
+```sh
+python3 tests/accuracy/mft_times.py case.E01 63 case.E01-search.csv '파티션 1 · NTFS'
+```
+
+## Windows 11
+
+공개된 [Magnet Virtual Summit 2023 CTF](https://www.stark4n6.com/2023/03/magnet-virtual-summit-2023-ctf-windows.html)의 `PC-MUS-001.E01`(52.6GB, 22H2)은 앞 엔진으로 모두 확인했고, 지금 엔진으로는 폴더 몇 개만 확인했습니다.

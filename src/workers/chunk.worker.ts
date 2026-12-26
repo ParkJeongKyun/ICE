@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { reportUncaught } from './reportUncaught';
 import {
   ChunkWorkerRequest,
   ReadChunkRequest,
@@ -49,7 +50,7 @@ class ChunkWorker {
    */
   private async processChunk(request: ReadChunkRequest): Promise<void> {
     try {
-      const { file, offset, length } = request;
+      const { source, file, offset, length } = request;
       const blob = file.slice(offset, offset + length);
       const buffer = await blob.arrayBuffer();
       const uint8 = new Uint8Array(buffer);
@@ -58,6 +59,7 @@ class ChunkWorker {
         {
           status: 'SUCCESS',
           data: {
+            source,
             offset,
             buffer: uint8.buffer,
           },
@@ -68,6 +70,7 @@ class ChunkWorker {
       self.postMessage({
         status: 'ERROR',
         data: {
+          source: request.source,
           offset: request.offset,
         },
         errorCode: 'CHUNK_READ_ERROR',
@@ -96,20 +99,7 @@ class ChunkWorker {
   }
 }
 
-// 전역 에러 핸들러 (StandardWorkerResponse 형식)
-self.addEventListener('error', (event) => {
-  self.postMessage({
-    status: 'ERROR',
-    errorCode: 'WORKER_ERROR',
-  });
-});
-
-self.addEventListener('unhandledrejection', (event) => {
-  self.postMessage({
-    status: 'ERROR',
-    errorCode: 'WORKER_ERROR',
-  });
-});
+reportUncaught(self);
 
 // 워커 인스턴스 생성 및 메시지 리스너 등록
 const chunkWorker = new ChunkWorker();

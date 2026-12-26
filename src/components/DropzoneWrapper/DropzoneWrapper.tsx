@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useTranslations } from 'next-intl';
-import { useFileProcessor } from '@/hooks/useFileProcessor';
+import { useOpenFiles } from '@/hooks/useOpenFiles';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
 import PaperclipIcon from '@/components/common/Icons/PaperclipIcon';
 import {
@@ -19,7 +19,7 @@ interface DropzoneWrapperProps {
 
 const DropzoneWrapper: React.FC<DropzoneWrapperProps> = ({ children }) => {
   const t = useTranslations();
-  const { processFile } = useFileProcessor();
+  const openFiles = useOpenFiles();
   const { isAnalysisProcessing } = useProcess();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDropping, setIsDropping] = useState(false);
@@ -37,7 +37,7 @@ const DropzoneWrapper: React.FC<DropzoneWrapperProps> = ({ children }) => {
     setTimeout(() => setForceHide(false), 100);
   };
 
-  // 🎯 Dropzone 설정: 파일 드롭 시 useFileProcessor로 처리
+  // 🎯 Dropzone 설정: 파일 드롭 시 useOpenFiles로 처리
   // ⚠️ 분석 중일 때는 드롭 비활성화 (WASM 워커는 순차 실행만 가능)
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: async (acceptedFiles) => {
@@ -45,10 +45,7 @@ const DropzoneWrapper: React.FC<DropzoneWrapperProps> = ({ children }) => {
 
       setIsDropping(true);
       try {
-        // 여러 파일 드롭해도 첫 번째 파일만 처리 (WASM 충돌 방지)
-        if (acceptedFiles.length > 0) {
-          await processFile(acceptedFiles[0]);
-        }
+        await openFiles(acceptedFiles);
       } catch (error) {
         console.error('[DropzoneWrapper] File processing error:', error);
       } finally {

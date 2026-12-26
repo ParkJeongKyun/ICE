@@ -4,13 +4,17 @@ import React, { useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter, usePathname } from '@/locales/routing';
 import { useProcess } from '@/contexts/ProcessContext/ProcessContext';
-import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
+import {
+  useConfig,
+  type IceConfig,
+} from '@/contexts/ConfigContext/ConfigContext';
 import { encodingOptions } from '@/components/HexViewer/hexViewerConstants';
 import USFlagIcon from '../common/Icons/USFlagIcon';
 import KRFlagIcon from '../common/Icons/KRFlagIcon';
 import HeartIcon from '../common/Icons/HeartIcon';
 import CoffeeIcon from '../common/Icons/CoffeeIcon';
 import IssueIcon from '../common/Icons/IssueIcon';
+import { CloseBtn } from '@/components/common/Modal/Modal.styles';
 import XIcon from '../common/Icons/XIcon';
 import TrashIcon from '../common/Icons/TrashIcon';
 import {
@@ -20,7 +24,6 @@ import {
   SettingsPanel,
   SettingsHeader,
   SettingsTitle,
-  CloseBtn,
   SettingsContent,
   SettingsSection,
   SettingsSectionLabel,
@@ -60,6 +63,69 @@ import {
   FloatingOverlay,
 } from '@floating-ui/react';
 import SettingsIcon from '@/components/common/Icons/SettingsIcon';
+
+/** 켜고 끄는 스위치 (컴포넌트 안에서 만들면 누를 때마다 새로 그려져 키보드 초점을 잃음) */
+const ToggleSwitch: React.FC<{
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}> = ({ label, checked, onChange }) => (
+  <ToggleTrack
+    $on={checked}
+    onClick={onChange}
+    role="switch"
+    aria-label={label}
+    aria-checked={checked}
+  >
+    <ToggleThumb $on={checked} />
+  </ToggleTrack>
+);
+
+type Panels = IceConfig['ui']['panelVisibility'];
+
+/** 칸 하나를 켜고 끔, 켰으면 그 안의 묶음마다 */
+const PanelToggles = <P extends keyof Panels>({
+  panel,
+  parts,
+}: {
+  panel: P;
+  parts: Exclude<keyof Panels[P] & string, 'enabled'>[];
+}) => {
+  const t = useTranslations('settings.ui.panelVisibility');
+  const { config, updateConfig } = useConfig();
+  const shown = config.ui.panelVisibility[panel] as Record<string, boolean>;
+  const row = (key: string, name: string) => (
+    <SettingsRow key={key} style={key === 'enabled' ? {} : { opacity: 0.8 }}>
+      <SettingsLabel>{name}</SettingsLabel>
+      <ToggleSwitch
+        label={name}
+        checked={shown[key]}
+        onChange={() =>
+          updateConfig({
+            ui: { panelVisibility: { [panel]: { [key]: !shown[key] } } },
+          })
+        }
+      />
+    </SettingsRow>
+  );
+  return (
+    <div style={{ marginBottom: 8 }}>
+      {row('enabled', t(panel === 'info' ? 'infoPanel' : 'toolsPanel'))}
+      {shown.enabled && (
+        <div
+          style={{
+            marginLeft: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          {parts.map((key) => row(key, t(key as 'fileInfo')))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const SettingsModal: React.FC = () => {
   const t = useTranslations('settings');
@@ -140,9 +206,9 @@ const SettingsModal: React.FC = () => {
     });
   };
 
-  const handleToggleLocationTracking = () => {
+  const handleToggleMapAutoLoad = () => {
     updateConfig({
-      analysis: { locationTracking: !config.analysis.locationTracking },
+      analysis: { mapAutoLoad: !config.analysis.mapAutoLoad },
     });
   };
 
@@ -194,42 +260,6 @@ const SettingsModal: React.FC = () => {
       },
     });
   };
-
-  const handlePanelVisibilityChange = (
-    panel: 'info' | 'tools',
-    subKey: string
-  ) => {
-    const currentPanel = config.ui.panelVisibility[panel];
-    updateConfig({
-      ui: {
-        ...config.ui,
-        panelVisibility: {
-          ...config.ui.panelVisibility,
-          [panel]: {
-            ...currentPanel,
-            [subKey]: !currentPanel[subKey as keyof typeof currentPanel],
-          },
-        },
-      },
-    });
-  };
-
-  const ToggleSwitch = ({
-    checked,
-    onChange,
-  }: {
-    checked: boolean;
-    onChange: () => void;
-  }) => (
-    <ToggleTrack
-      $on={checked}
-      onClick={onChange}
-      role="switch"
-      aria-checked={checked}
-    >
-      <ToggleThumb $on={checked} />
-    </ToggleTrack>
-  );
 
   return (
     <SettingsWrapper>
@@ -327,6 +357,7 @@ const SettingsModal: React.FC = () => {
                           {t('notifications.enable')}
                         </SettingsLabel>
                         <ToggleSwitch
+                          label={t('notifications.enable')}
                           checked={config.notifications.enabled}
                           onChange={() => handleToggleNotification()}
                         />
@@ -344,6 +375,7 @@ const SettingsModal: React.FC = () => {
                         <SettingsLabel>{t('analysis.enable')}</SettingsLabel>
                         <EngineControls>
                           <ToggleSwitch
+                            label={t('analysis.enable')}
                             checked={config.analysis.enabled}
                             onChange={handleToggleAnalysisMaster}
                           />
@@ -358,6 +390,7 @@ const SettingsModal: React.FC = () => {
                             <SettingsLabel>{t('engines.image')}</SettingsLabel>
                             <EngineControls>
                               <ToggleSwitch
+                                label={t('engines.image')}
                                 checked={config.engines.image.enabled}
                                 onChange={() => handleToggleEngine('image')}
                               />
@@ -371,6 +404,7 @@ const SettingsModal: React.FC = () => {
                                   {t('analysis.imageMetadata')}
                                 </SettingsLabel>
                                 <ToggleSwitch
+                                  label={t('analysis.imageMetadata')}
                                   checked={config.engines.image.exif}
                                   onChange={() =>
                                     handleToggleImageOption('exif')
@@ -382,6 +416,7 @@ const SettingsModal: React.FC = () => {
                                   {t('analysis.textChunks')}
                                 </SettingsLabel>
                                 <ToggleSwitch
+                                  label={t('analysis.textChunks')}
                                   checked={config.engines.image.textChunk}
                                   onChange={() =>
                                     handleToggleImageOption('textChunk')
@@ -390,11 +425,12 @@ const SettingsModal: React.FC = () => {
                               </SettingsRow>
                               <SettingsRow style={{ opacity: 0.8 }}>
                                 <SettingsLabel>
-                                  {t('analysis.locationTracking')}
+                                  {t('analysis.mapAutoLoad')}
                                 </SettingsLabel>
                                 <ToggleSwitch
-                                  checked={config.analysis.locationTracking}
-                                  onChange={handleToggleLocationTracking}
+                                  label={t('analysis.mapAutoLoad')}
+                                  checked={config.analysis.mapAutoLoad}
+                                  onChange={handleToggleMapAutoLoad}
                                 />
                               </SettingsRow>
                             </div>
@@ -405,6 +441,7 @@ const SettingsModal: React.FC = () => {
                             <SettingsLabel>{t('engines.pe')}</SettingsLabel>
                             <EngineControls>
                               <ToggleSwitch
+                                label={t('engines.pe')}
                                 checked={config.engines.pe}
                                 onChange={() => handleToggleEngine('pe')}
                               />
@@ -420,12 +457,25 @@ const SettingsModal: React.FC = () => {
                           {t('analysis.diskExplorer')}
                         </SettingsLabel>
                         <ToggleSwitch
+                          label={t('analysis.diskExplorer')}
                           checked={config.analysis.diskExplorer}
                           onChange={() =>
                             updateConfig({
                               analysis: {
                                 diskExplorer: !config.analysis.diskExplorer,
                               },
+                            })
+                          }
+                        />
+                      </SettingsRow>
+                      <SettingsRow>
+                        <SettingsLabel>{t('analysis.saveNotes')}</SettingsLabel>
+                        <ToggleSwitch
+                          label={t('analysis.saveNotes')}
+                          checked={config.notes.autoSave}
+                          onChange={() =>
+                            updateConfig({
+                              notes: { autoSave: !config.notes.autoSave },
                             })
                           }
                         />
@@ -522,6 +572,24 @@ const SettingsModal: React.FC = () => {
                           </StyledSelect>
                         </SelectWrapper>
                       </SettingsRow>
+                      <SettingsRow>
+                        <SettingsLabel>{t('ui.timeZone')}</SettingsLabel>
+                        <SelectWrapper>
+                          <StyledSelect
+                            value={config.ui.timeZone}
+                            onChange={(e) =>
+                              handleUIChange('timeZone', e.target.value)
+                            }
+                          >
+                            <option value="local">
+                              {t('ui.timeZoneOptions.local')}
+                            </option>
+                            <option value="utc">
+                              {t('ui.timeZoneOptions.utc')}
+                            </option>
+                          </StyledSelect>
+                        </SelectWrapper>
+                      </SettingsRow>
                     </SettingsSection>
 
                     {/* 패널 설정 */}
@@ -529,127 +597,21 @@ const SettingsModal: React.FC = () => {
                       <SettingsSectionLabel>
                         {t('ui.panelVisibility.title')}
                       </SettingsSectionLabel>
-                      {/* Info Panel visibility */}
-                      <SettingsRow>
-                        <SettingsLabel>
-                          {t('ui.panelVisibility.infoPanel')}
-                        </SettingsLabel>
-                        <ToggleSwitch
-                          checked={config.ui.panelVisibility.info.enabled}
-                          onChange={() =>
-                            handlePanelVisibilityChange('info', 'enabled')
-                          }
-                        />
-                      </SettingsRow>
-                      {config.ui.panelVisibility.info.enabled && (
-                        <div
-                          style={{
-                            marginLeft: '12px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px',
-                          }}
-                        >
-                          {(['fileInfo', 'imageInfo', 'peInfo'] as const).map(
-                            (key) => (
-                              <SettingsRow key={key} style={{ opacity: 0.8 }}>
-                                <SettingsLabel>
-                                  {t(`ui.panelVisibility.${key}`)}
-                                </SettingsLabel>
-                                <ToggleSwitch
-                                  checked={config.ui.panelVisibility.info[key]}
-                                  onChange={() =>
-                                    handlePanelVisibilityChange('info', key)
-                                  }
-                                />
-                              </SettingsRow>
-                            )
-                          )}
-                        </div>
-                      )}
-
-                      {/* Tools Panel visibility */}
-                      <SettingsRow style={{ marginTop: '8px' }}>
-                        <SettingsLabel>
-                          {t('ui.panelVisibility.toolsPanel')}
-                        </SettingsLabel>
-                        <ToggleSwitch
-                          checked={config.ui.panelVisibility.tools.enabled}
-                          onChange={() =>
-                            handlePanelVisibilityChange('tools', 'enabled')
-                          }
-                        />
-                      </SettingsRow>
-                      {config.ui.panelVisibility.tools.enabled && (
-                        <div
-                          style={{
-                            marginLeft: '12px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px',
-                          }}
-                        >
-                          <SettingsRow style={{ opacity: 0.8 }}>
-                            <SettingsLabel>
-                              {t('ui.panelVisibility.searcher')}
-                            </SettingsLabel>
-                            <ToggleSwitch
-                              checked={config.ui.panelVisibility.tools.searcher}
-                              onChange={() =>
-                                handlePanelVisibilityChange('tools', 'searcher')
-                              }
-                            />
-                          </SettingsRow>
-                          <SettingsRow style={{ opacity: 0.8 }}>
-                            <SettingsLabel>
-                              {t('ui.panelVisibility.hashCalculator')}
-                            </SettingsLabel>
-                            <ToggleSwitch
-                              checked={
-                                config.ui.panelVisibility.tools.hashCalculator
-                              }
-                              onChange={() =>
-                                handlePanelVisibilityChange(
-                                  'tools',
-                                  'hashCalculator'
-                                )
-                              }
-                            />
-                          </SettingsRow>
-                          <SettingsRow style={{ opacity: 0.8 }}>
-                            <SettingsLabel>
-                              {t('ui.panelVisibility.dataConverter')}
-                            </SettingsLabel>
-                            <ToggleSwitch
-                              checked={
-                                config.ui.panelVisibility.tools.dataConverter
-                              }
-                              onChange={() =>
-                                handlePanelVisibilityChange(
-                                  'tools',
-                                  'dataConverter'
-                                )
-                              }
-                            />
-                          </SettingsRow>
-                          <SettingsRow style={{ opacity: 0.8 }}>
-                            <SettingsLabel>
-                              {t('ui.panelVisibility.dataInspector')}
-                            </SettingsLabel>
-                            <ToggleSwitch
-                              checked={
-                                config.ui.panelVisibility.tools.dataInspector
-                              }
-                              onChange={() =>
-                                handlePanelVisibilityChange(
-                                  'tools',
-                                  'dataInspector'
-                                )
-                              }
-                            />
-                          </SettingsRow>
-                        </div>
-                      )}
+                      <PanelToggles
+                        panel="info"
+                        parts={['fileInfo', 'imageInfo', 'peInfo']}
+                      />
+                      <PanelToggles
+                        panel="tools"
+                        parts={[
+                          'searcher',
+                          'hashCalculator',
+                          'dataConverter',
+                          'dataInspector',
+                          'yara',
+                          'bookmarks',
+                        ]}
+                      />
                     </SettingsSection>
                   </div>
                 </SettingsGrid>

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import Collapse from '@/components/common/Collapse/Collapse';
 import Tooltip from '@/components/common/Tooltip/Tooltip';
 import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
@@ -22,7 +22,7 @@ const IfdInfoCollapse: React.FC = () => {
   const t = useTranslations();
   const { config } = useConfig();
   const { activeData } = useTab();
-  const { searcherRef } = useRefs();
+  const jump = useJumpToOffset();
   const baseOffset = activeData?.exifInfo?.baseOffset;
 
   const ifdInfos = useMemo(() => {
@@ -38,26 +38,8 @@ const IfdInfoCollapse: React.FC = () => {
     });
   }, [activeData?.exifInfo]);
 
-  const onJumpToIfdOffset = useCallback(
-    async (ifdOffset?: number) => {
-      if (!searcherRef?.current || ifdOffset === undefined || !activeData?.file)
-        return;
-      const absolute = Number(baseOffset ?? 0) + Number(ifdOffset || 0);
-      if (
-        Number.isNaN(absolute) ||
-        absolute < 0 ||
-        absolute >= activeData.file.size
-      )
-        return;
-
-      try {
-        await searcherRef.current.findByOffset(absolute, 0);
-      } catch (e) {
-        // ignore
-      }
-    },
-    [searcherRef, baseOffset, activeData]
-  );
+  const onJumpToIfdOffset = (ifdOffset?: number) =>
+    jump(Number(baseOffset ?? 0) + Number(ifdOffset ?? NaN));
   const hasData = ifdInfos && ifdInfos.length > 0;
 
   return (

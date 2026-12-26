@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { PlainIconButton } from '@/components/common/Btn/IconButton';
 
 export const SearchSelect = styled.select`
   width: 100%;
@@ -54,30 +55,28 @@ export const SearchInput = styled.input`
   }
 `;
 
-export const Result = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 0.65rem;
-  font-weight: 500;
-  color: var(--main-color);
-  opacity: 0.8;
-`;
+export const CaseButton = styled(PlainIconButton)`
+  padding: 2px 5px;
 
-export const ButtonDiv = styled.div<{ $disabled?: boolean }>`
-  display: ${(props) => (props.$disabled ? 'none' : 'inline-flex')};
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border-radius: 2px;
-  color: var(--main-color);
-  cursor: pointer;
-  opacity: 0.6;
-  font-size: 0.65rem;
-  transition: opacity 0.2s ease;
-  &:hover {
+  &[aria-pressed='true'] {
     opacity: 1;
     color: var(--ice-main-color);
+    background-color: var(--main-hover-color);
+    font-weight: 700;
+  }
+`;
+
+/** 검색어 칸 아래의 안내나 잘못 쓴 이유 */
+export const Hint = styled.div<{ $bad: boolean }>`
+  padding: 2px 0 2px calc(20% + 5px);
+  font-size: 0.65rem;
+  text-align: left;
+  color: ${({ $bad }) =>
+    $bad ? 'var(--ice-main-color-warning)' : 'var(--main-color)'};
+  opacity: ${({ $bad }) => ($bad ? 1 : 0.6)};
+
+  &:empty {
+    display: none;
   }
 `;
 
@@ -86,14 +85,79 @@ export const SearchResultBar = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 0;
-  min-height: 20px;
-  flex-wrap: wrap;
+  padding: 4px 0 2px;
+  font-size: 0.7rem;
+  text-align: left;
+
+  > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  > div {
+    display: flex;
+    flex-shrink: 0;
+  }
 `;
 
-export const NavigationButtons = styled.div`
+/** 찾은 곳의 목록 */
+export const Rows = styled.ul`
+  max-height: 220px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--main-line-color);
+  border-radius: 3px;
+
+  li {
+    /* 결과가 수천 개여도 보이는 줄만 그림 */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 22px;
+  }
+`;
+
+export const Row = styled.button.attrs({ type: 'button' })`
   display: flex;
-  gap: 0px;
   align-items: center;
-  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--main-color);
+  font-family: monospace;
+  font-size: 0.7rem;
+  text-align: left;
+  cursor: pointer;
+
+  > :first-child {
+    flex-shrink: 0;
+    color: var(--ice-main-color);
+  }
+  > :nth-child(2) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+  }
+  small {
+    flex-shrink: 0;
+    opacity: 0.6;
+  }
+  mark {
+    color: inherit;
+    background-color: var(--ice-border-primary);
+    font-weight: 700;
+  }
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background-color: var(--main-hover-color);
+  }
+  &[aria-current='true'] {
+    background-color: var(--main-hover-color);
+    box-shadow: inset 2px 0 0 var(--ice-main-color);
+  }
 `;

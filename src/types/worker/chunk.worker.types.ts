@@ -10,6 +10,8 @@ export type ChunkWorkerRequestType = 'READ_CHUNK' | 'CANCEL_ALL';
 
 export interface ReadChunkRequest {
   type: 'READ_CHUNK';
+  /** 어느 파일의 요청인지 (응답에 그대로 돌아옴) */
+  source: number;
   file: File;
   offset: number;
   length: number;
@@ -32,10 +34,12 @@ export type ChunkWorkerRequest = ReadChunkRequest | CancelAllRequest;
  * status: 'ERROR' -> data: ChunkErrorData
  */
 export interface ChunkSuccessData {
+  source: number;
   offset: number;
   buffer: ArrayBuffer;
 }
 
 export interface ChunkErrorData {
+  source: number;
   offset: number;
 }

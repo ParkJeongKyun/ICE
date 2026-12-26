@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { trackDrag } from '@/utils/trackDrag';
 
 const STORAGE_KEY = 'ice_mobile_panel_share';
 // 지금까지의 고정 높이 (가운데 영역의 65%)
@@ -52,27 +53,13 @@ export function useMobilePanelShare() {
       const total = layout.getBoundingClientRect().height;
       const start = shareRef.current;
       let last = start;
-      // 실제로 끌었을 때만 저장 (누르기만 하면 그대로)
-      let moved = false;
-      const move = (ev: PointerEvent) => {
-        moved = true;
-        last = clamp(start + (startY - ev.clientY) / total);
-        setShare(last);
-      };
-      const stop = () => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', end);
-        window.removeEventListener('pointercancel', end);
-        stopDrag.current = null;
-      };
-      const end = () => {
-        stop();
-        if (moved) save(last);
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', end);
-      window.addEventListener('pointercancel', end);
-      stopDrag.current = stop;
+      stopDrag.current = trackDrag(
+        (ev) => {
+          last = clamp(start + (startY - ev.clientY) / total);
+          setShare(last);
+        },
+        () => save(last)
+      );
     },
     [setShare]
   );

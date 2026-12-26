@@ -10,6 +10,8 @@
 
 - 브라우저에서 동작하는 서버리스 정적 웹앱입니다. ❄️
 - 파일을 열어도 서버에 저장되거나 업로드되지 않습니다.
+- 헥스 뷰어, EXIF·PE 분석, 디스크 이미지(dd·E01) 탐색과 검색, 야라 규칙 검사, 해시 계산, 메모와 보고서를 지원합니다.
+- 공인된 인증을 받은 도구는 아닙니다. 중요한 결과는 다른 도구로도 확인하세요. ([정확도와 한계](https://docs.ice-forensic.com/ko/ice/guide/accuracy))
 - 꾸준히 업데이트 예정이니 많은 관심 부탁드립니다!
 - 버그 발생시 [dbzoseh84@gmail.com](mailto:dbzoseh84@gmail.com)으로 연락해주시면 감사하겠습니다 :)
 
@@ -31,6 +33,7 @@ Chrome에서는 AI 에이전트가 ICE에 열어 둔 파일을 직접 분석할 
 
 - 열린 파일 목록과 실제 형식, 헥스 보기, 텍스트·헥스 검색, EXIF·PNG·PE 분석 결과, 문자열 추출, 해시, 헥스 뷰어 위치 표시
 - 디스크 이미지(dd·E01) 탐색: 파티션과 폴더 목록(지워진 파일 포함), E01 취득 정보, 안의 파일을 탭으로 열어 분석
+- 이미지 전체에서 이름으로 찾기, 확장자와 내용이 다른 파일, 타임라인
 - 화면 이동, 탐색기 추가, 파일 열기 외에는 모두 읽기 전용이며, 에이전트가 요청한 분석 결과만 연결한 에이전트에 전달됩니다 ([개인정보 처리방침](/ko/privacy))
 
 **Claude Code에서 사용하기**
@@ -91,7 +94,7 @@ Claude Code를 다시 시작한 뒤 "www.ice-forensic.com 열고 사진.jpg 올�
 - [h2non/filetype - 파일 타입 감지 라이브러리 (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
-- [Yara - 악성코드 탐지 도구](https://github.com/VirusTotal/yara)
+- [YARA-X - 야라 규칙 엔진](https://github.com/VirusTotal/yara-x) ([라이선스](/licenses/yara-x.txt))
 - [Leaflet - JavaScript 지도 라이브러리](https://leafletjs.com/)
 - [OpenStreetMap - 지도 데이터](https://www.openstreetmap.org/)
 - [Nominatim - 오픈소스 Geocoding](https://nominatim.org/)

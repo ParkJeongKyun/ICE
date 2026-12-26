@@ -18,6 +18,7 @@ const Svg: React.FC<React.PropsWithChildren<Props & { stroke?: number }>> = ({
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden
+    style={{ flexShrink: 0 }}
   >
     {children}
   </svg>
@@ -36,6 +37,36 @@ export const PartitionIcon: React.FC<Props> = (p) => (
   <Svg {...p}>
     <rect x="3" y="7" width="18" height="10" rx="2" />
     <path d="M7 12h.01M11 12h6" />
+  </Svg>
+);
+
+/** 암호화됨 (좁은 줄에서도 줄어들지 않게) */
+export const LockIcon: React.FC<Props> = (p) => (
+  <Svg {...p}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </Svg>
+);
+
+/** 이미지 전체에서 찾기·타임라인 */
+export const SearchAllIcon: React.FC<Props> = (p) => (
+  <Svg {...p}>
+    <circle cx="10.5" cy="10.5" r="7" />
+    <path d="M16 16l5 5M10.5 7v3.5l2.5 1.5" />
+  </Svg>
+);
+
+/** 여러 파일 내보내기 (상자에 담기) */
+export const ExportIcon: React.FC<Props> = (p) => (
+  <Svg {...p}>
+    <path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M12 4v11M8 11l4 4 4-4M4 9V5h4M20 9V5h-4" />
+  </Svg>
+);
+
+/** 확장자와 내용이 다름 */
+export const MismatchIcon: React.FC<Props> = (p) => (
+  <Svg {...p}>
+    <path d="M12 4L2.5 20h19zM12 10v4M12 17h.01" />
   </Svg>
 );
 

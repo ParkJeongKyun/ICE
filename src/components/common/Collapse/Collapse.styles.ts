@@ -1,12 +1,16 @@
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 
 export const CollapseContainer = styled.div``;
 
-export const CollapseHeader = styled.div`
+export const CollapseHeader = styled.button.attrs({ type: 'button' })`
+  ${buttonReset}
   display: flex;
   align-items: center;
-  height: 25px;
+  box-sizing: border-box;
+  height: 26px;
   padding: 0px 15px 0px 15px;
+  width: 100%;
   cursor: pointer;
   border-bottom: 1px solid var(--main-line-color);
   &:hover {
@@ -15,12 +19,12 @@ export const CollapseHeader = styled.div`
   user-select: none;
 `;
 
-export const CollapsIconDiv = styled.div`
+export const CollapsIconDiv = styled.span`
   display: flex;
   align-items: center;
 `;
 
-export const Title = styled.div`
+export const Title = styled.span`
   font-weight: 600;
   font-size: 0.8rem;
   margin-left: 10px;

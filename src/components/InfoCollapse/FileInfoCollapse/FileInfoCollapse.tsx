@@ -13,10 +13,20 @@ import {
   CellHeaderDiv,
   ContentDiv,
   NoDataMessage,
+  VerifyResult,
 } from '../InfoCollapse.styles';
-import { getBytes, getDate } from '@/utils/formatters';
-import { ewfDetails, mftNumber } from '@/utils/diskImage';
+import { getBytes } from '@/utils/formatters';
+import {
+  accessedDate,
+  createdBeforeName,
+  entryDate,
+  entryTimes,
+  ewfDetails,
+  mftNumber,
+  contentHints,
+} from '@/utils/diskImage';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
+import EwfVerify from './EwfVerify';
 
 const FileInfoCollapse: React.FC = () => {
   const t = useTranslations();
@@ -25,6 +35,9 @@ const FileInfoCollapse: React.FC = () => {
   const fileInfo = activeData?.fileInfo;
   const engines = activeData?.engines;
   const source = activeData?.diskSource;
+  const recovery = source
+    ? contentHints(source.entry, (key) => t(`diskExplorer.${key}`))
+    : [];
   const { imageFor } = useDisk();
   const file = activeData?.file;
 
@@ -33,6 +46,12 @@ const FileInfoCollapse: React.FC = () => {
   // 탐색기에 연 E01이면 취득할 때 기록한 정보 (사건 번호, 조사관, MD5…)
   const evidence = ewfDetails(explorerImage?.info?.info);
 
+  // FAT에서 꺼낸 파일의 시각은 시간대가 없음 (그 밖에는 고른 시간대로)
+  const noZone = !!source?.entry.local;
+  const date = (ms: number, format = entryDate) =>
+    format(ms, config.ui, noZone) +
+    (noZone ? ` (${t('diskExplorer.noTimeZone')})` : '');
+
   // 분석 상태: 완료면 찾은 정보가 있는지까지 (탭을 열 때 알림 대신 여기에 보임)
   const found =
     !!activeData?.exifInfo ||
@@ -40,6 +59,7 @@ const FileInfoCollapse: React.FC = () => {
     !!activeData?.peData;
   const analysisKey = {
     done: found ? 'analysisDone' : 'analysisEmpty',
+    failed: 'analysisFailed',
     unsupported: 'analysisUnsupported',
     off: 'analysisOff',
     engineOff: 'analysisEngineOff',
@@ -68,7 +88,9 @@ const FileInfoCollapse: React.FC = () => {
             <ContentDiv>
               <CellHeaderDiv>{t('fileInfo.lastModified')}</CellHeaderDiv>
               <CellBodyDiv>
-                {getDate(fileInfo.lastModified, config.ui.dateFormat)}
+                {fileInfo.lastModified === undefined
+                  ? '-'
+                  : date(fileInfo.lastModified)}
               </CellBodyDiv>
             </ContentDiv>
             <ContentDiv>
@@ -127,20 +149,44 @@ const FileInfoCollapse: React.FC = () => {
                     {source.entry.deleted && ` (${t('diskExplorer.deleted')})`}
                   </CellBodyDiv>
                 </ContentDiv>
-                {source.entry.created !== undefined && (
+                {recovery.length > 0 && (
                   <ContentDiv>
-                    <CellHeaderDiv>{t('diskExplorer.created')}</CellHeaderDiv>
+                    <CellHeaderDiv>{t('diskExplorer.recovery')}</CellHeaderDiv>
                     <CellBodyDiv>
-                      {getDate(source.entry.created, config.ui.dateFormat)}
+                      <VerifyResult $bad>{recovery.join(' ')}</VerifyResult>
                     </CellBodyDiv>
                   </ContentDiv>
                 )}
-                {source.entry.accessed !== undefined && (
+                {source.entry.encrypted && (
                   <ContentDiv>
-                    <CellHeaderDiv>{t('diskExplorer.accessed')}</CellHeaderDiv>
+                    <CellHeaderDiv>
+                      {t('diskExplorer.encryption')}
+                    </CellHeaderDiv>
                     <CellBodyDiv>
-                      {getDate(source.entry.accessed, config.ui.dateFormat)}
+                      <VerifyResult $bad>
+                        {t('diskExplorer.encryptedHint')}
+                      </VerifyResult>
                     </CellBodyDiv>
+                  </ContentDiv>
+                )}
+                {/* 수정 시각은 위에 이미 있음 */}
+                {entryTimes(source.entry)
+                  .filter(({ key }) => key !== 'modified')
+                  .map(({ key, ms }) => (
+                    <ContentDiv key={key}>
+                      <CellHeaderDiv>{t(`diskExplorer.${key}`)}</CellHeaderDiv>
+                      <CellBodyDiv>
+                        {date(
+                          ms,
+                          key === 'accessed' ? accessedDate : entryDate
+                        )}
+                      </CellBodyDiv>
+                    </ContentDiv>
+                  ))}
+                {createdBeforeName(source.entry) && (
+                  <ContentDiv>
+                    <CellHeaderDiv>{t('diskExplorer.timeCheck')}</CellHeaderDiv>
+                    <CellBodyDiv>{t('diskExplorer.timeCheckHint')}</CellBodyDiv>
                   </ContentDiv>
                 )}
                 {source.entry.id && (
@@ -156,11 +202,14 @@ const FileInfoCollapse: React.FC = () => {
                 <CellHeaderDiv>{t(`diskExplorer.${key}`)}</CellHeaderDiv>
                 <CellBodyDiv>
                   {typeof value === 'number'
-                    ? getDate(value, config.ui.dateFormat)
+                    ? entryDate(value, config.ui)
                     : value}
                 </CellBodyDiv>
               </ContentDiv>
             ))}
+            {explorerImage?.info?.format === 'ewf' && !source && (
+              <EwfVerify imageKey={explorerImage.key} />
+            )}
           </>
         ) : (
           <NoDataMessage>{t('common.noData')}</NoDataMessage>

@@ -12,6 +12,7 @@ import {
 import XIcon from '@/components/common/Icons/XIcon';
 import { useTranslations } from 'next-intl';
 import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useEscape } from '@/hooks/useEscape';
 import ICEMarkDown from '@/components/markdown';
 import Tooltip from '../Tooltip/Tooltip';
 
@@ -67,6 +68,8 @@ const Modal: React.FC<ModalProps> = ({
     setIsOpen(false);
   }, []);
 
+  useEscape(isOpen, close);
+
   // register modal methods into RefContext
   useEffect(() => {
     if (setModalRef) {
@@ -96,7 +99,14 @@ const Modal: React.FC<ModalProps> = ({
 
   return (
     <ModalContainer $isOpen={isOpen} onClick={handleContainerClick}>
-      <ModalContent $top={top} $left={left} onClick={handleContentClick}>
+      <ModalContent
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        $top={top}
+        $left={left}
+        onClick={handleContentClick}
+      >
         <ModalHeader>
           <ModalTitle>{title}</ModalTitle>
           <Tooltip text={t('common.close')}>

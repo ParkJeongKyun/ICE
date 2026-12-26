@@ -4,6 +4,7 @@ import {
   formatOffset,
   getBytes,
   getDate,
+  getZonedDate,
 } from '@/utils/formatters';
 
 describe('formatOffset', () => {
@@ -24,6 +25,7 @@ describe('formatBytes', () => {
     [1024, '1 KB'],
     [1536, '1.5 KB'],
     [5 * 1024 * 1024, '5 MB'],
+    [2 ** 50, '1 PB'],
   ])('%d', (bytes, expected) => {
     expect(formatBytes(bytes)).toBe(expected);
   });
@@ -45,5 +47,22 @@ describe('getDate', () => {
 
   it('잘못된 날짜는 빈 문자열', () => {
     expect(getDate('not a date')).toBe('');
+  });
+});
+
+describe('getZonedDate', () => {
+  it('표준시가 없던 옛날은 UTC로 (시각과 차이 표시가 어긋나지 않게)', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'Asia/Seoul';
+    try {
+      expect(getZonedDate(Date.UTC(1601, 0, 1), 'ISO')).toBe(
+        '1601-01-01 00:00:00 +00:00'
+      );
+      expect(getZonedDate(Date.UTC(2026, 0, 1), 'ISO')).toBe(
+        '2026-01-01 09:00:00 +09:00'
+      );
+    } finally {
+      process.env.TZ = before;
+    }
   });
 });

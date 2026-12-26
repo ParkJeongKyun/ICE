@@ -1,4 +1,10 @@
-import { getDate } from './formatters';
+import {
+  getDate,
+  getUtcWallDate,
+  getZonedDate,
+  type DateFormat,
+  type TimeZoneMode,
+} from './formatters';
 
 // 최소 바이트 수 정의
 export const MIN_BYTE_LENGTHS = {
@@ -143,11 +149,11 @@ export function bytesToSignedInt24(
   return (val << 8) >> 8; // force sign extension to 32bit
 }
 
-// OLE Automation Date (8 bytes)
+// OLE Automation Date (8 bytes), 시간대가 없는 값이라 적힌 그대로 표시
 export function bytesToOLETIME(
   bytes: Uint8Array,
   littleEndian: boolean,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.OLETIME) return '-';
   const buf = new ArrayBuffer(MIN_BYTE_LENGTHS.OLETIME);
@@ -156,14 +162,15 @@ export function bytesToOLETIME(
   if (isNaN(days)) return '-';
   const ms = days * 24 * 60 * 60 * 1000;
   const date = new Date(Date.UTC(1899, 11, 30) + ms);
-  return isNaN(date.getTime()) ? '-' : getDate(date, format);
+  return isNaN(date.getTime()) ? '-' : getUtcWallDate(date, format);
 }
 
 // Windows FILETIME (8 bytes)
 export function bytesToFILETIME(
   bytes: Uint8Array,
   littleEndian: boolean,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO',
+  timeZone: TimeZoneMode = 'local'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.FILETIME) return '-';
   let low = 0,
@@ -192,14 +199,14 @@ export function bytesToFILETIME(
 
   const ms = Number(filetime / 10000n);
   const date = new Date(Date.UTC(1601, 0, 1) + ms);
-  return isNaN(date.getTime()) ? '-' : getDate(date, format);
+  return isNaN(date.getTime()) ? '-' : getZonedDate(date, format, timeZone);
 }
 
 // DOS Date (2 bytes)
 export function bytesToDOSDate(
   bytes: Uint8Array,
   littleEndian: boolean,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.DOSDATE) return '-';
   const val = littleEndian
@@ -234,7 +241,7 @@ export function bytesToDOSTime(
 export function bytesToDOSDateTime(
   bytes: Uint8Array,
   littleEndian: boolean,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.DOSDATETIME) return '-';
   let dateBytes: Uint8Array, timeBytes: Uint8Array;
@@ -258,21 +265,23 @@ export function bytesToDOSDateTime(
 export function bytesToTimeT32(
   bytes: Uint8Array,
   littleEndian: boolean,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO',
+  timeZone: TimeZoneMode = 'local'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.TIMET32) return '-';
   const val = littleEndian
     ? bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24)
     : bytes[3] | (bytes[2] << 8) | (bytes[1] << 16) | (bytes[0] << 24);
   const date = new Date(val * 1000);
-  return isNaN(date.getTime()) ? '-' : getDate(date, format);
+  return isNaN(date.getTime()) ? '-' : getZonedDate(date, format, timeZone);
 }
 
 // time_t 64bit (8 bytes)
 export function bytesToTimeT64(
   bytes: Uint8Array,
   littleEndian: boolean,
-  format: 'ISO' | 'US' | 'KO' = 'ISO'
+  format: DateFormat = 'ISO',
+  timeZone: TimeZoneMode = 'local'
 ): string {
   if (bytes.length < MIN_BYTE_LENGTHS.TIMET64) return '-';
   let val: bigint;
@@ -298,7 +307,7 @@ export function bytesToTimeT64(
       (BigInt(bytes[0]) << 56n);
   }
   const date = new Date(Number(val) * 1000);
-  return isNaN(date.getTime()) ? '-' : getDate(date, format);
+  return isNaN(date.getTime()) ? '-' : getZonedDate(date, format, timeZone);
 }
 
 // GUID (16 bytes)

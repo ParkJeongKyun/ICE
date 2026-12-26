@@ -17,9 +17,6 @@ export const encodingOptions = [
 // 청크 크기 (256KB)
 export const CHUNK_SIZE = 256 * 1024;
 
-// EXIF 읽기 크기 (256KB)
-export const EXIF_READ_SIZE = 256 * 1024;
-
 // 복사 최대 크기 (256KB)
 export const MAX_COPY_SIZE = 256 * 1024;
 

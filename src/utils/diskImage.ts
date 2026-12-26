@@ -1,3 +1,5 @@
+import type { IceConfig } from '@/contexts/ConfigContext/ConfigContext';
+import { getUtcWallDate, getZonedDate } from '@/utils/formatters';
 import type { WorkerManager } from '@/utils/WorkerManager';
 import type {
   DiskEntry,
@@ -7,7 +9,7 @@ import type {
 /** 위치로 열 수 없는 파일(압축 등)을 읽을 때 한 번에 읽는 크기와 가장 큰 파일 */
 const READ_CHUNK = 8 * 1024 * 1024;
 export const DISK_OPEN_LIMIT = 1024 * 1024 * 1024;
-/** 0 구간(sparse)을 채울 조각 크기 (같은 Blob을 되풀이해 넣으므로 메모리는 이만큼만) */
+/** 0 구간(sparse)을 채울 조각의 처음 크기 (같은 Blob을 되풀이해 넣으므로 메모리는 이만큼만) */
 const ZERO_CHUNK = 1024 * 1024;
 
 /** E01(EnCase) 파일 맨 앞 8바이트 */
@@ -26,11 +28,29 @@ export const sameEwfImage = (a: string, b: string) =>
   a.replace(EWF_SEGMENT, '').toLowerCase() ===
     b.replace(EWF_SEGMENT, '').toLowerCase();
 
+/** 함께 고른 파일들을 여는 단위로: 나뉜 E01의 조각은 이름순으로 모으고, 나머지는 하나씩 */
+export function groupFiles(files: File[]): File[][] {
+  const groups: File[][] = [];
+  for (const file of files) {
+    const name = file.name.toLowerCase();
+    // 이름이 겹치는 조각은 다른 폴더의 다른 이미지
+    const group = groups.find(
+      (g) =>
+        sameEwfImage(g[0].name, file.name) &&
+        g.every((f) => f.name.toLowerCase() !== name)
+    );
+    if (group) group.push(file);
+    else groups.push([file]);
+  }
+  for (const g of groups) g.sort((a, b) => a.name.localeCompare(b.name));
+  return groups;
+}
+
 /**
  * 디스크 이미지처럼 보이는지 (앞 1KB만 봄)
  * - E01: 맨 앞에 "EVF" 표시 (나뉜 파일 E02… 도)
  * - GPT: 512번 위치에 "EFI PART"
- * - 볼륨 이미지: NTFS·FAT 부트 섹터
+ * - 볼륨 이미지: NTFS·exFAT·FAT·BitLocker 부트 섹터, LUKS 머리
  * - MBR: 510번 위치 55AA + 파티션 항목 4개가 모두 형식에 맞고 하나 이상 채워짐
  */
 export async function looksLikeDiskImage(file: File): Promise<boolean> {
@@ -40,9 +60,10 @@ export async function looksLikeDiskImage(file: File): Promise<boolean> {
   const text = (from: number, to: number) =>
     String.fromCharCode(...b.subarray(from, to));
 
-  if (text(512, 520) === 'EFI PART') return true;
+  if (text(512, 520) === 'EFI PART' || text(0, 6) === 'LUKS\xba\xbe')
+    return true;
   if (b[510] !== 0x55 || b[511] !== 0xaa) return false;
-  if (text(3, 11) === 'NTFS    ') return true;
+  if (['NTFS    ', 'EXFAT   ', '-FVE-FS-'].includes(text(3, 11))) return true;
   if (text(82, 87) === 'FAT32' || ['FAT12', 'FAT16'].includes(text(54, 59)))
     return true;
 
@@ -59,7 +80,7 @@ export async function looksLikeDiskImage(file: File): Promise<boolean> {
   return used > 0;
 }
 
-/** E01 취득 정보 중 보여 줄 것 (go-ewf가 주는 이름 → 번역 키), 이 순서로 */
+/** E01 취득 정보 중 보여 줄 것 (workers/disk/ewf가 주는 이름 → 번역 키), 이 순서로 */
 const EWF_FIELDS: [string, string][] = [
   ['Case Number', 'caseNumber'],
   ['Evidence number', 'evidenceNumber'],
@@ -69,13 +90,15 @@ const EWF_FIELDS: [string, string][] = [
   ['Model', 'model'],
   ['Serial Number', 'serial'],
   ['Notes', 'notes'],
+  ['read_errors', 'readErrors'],
   ['MD5', 'md5'],
   ['SHA1', 'sha1'],
 ];
 
 /**
  * E01 취득 정보를 보여 줄 줄로 (번역 키, 값)
- * 취득 시각은 유닉스 초로 오면 밀리초 숫자로 바꿔 화면이 날짜 형식으로 보이게 함
+ * 취득 시각은 유닉스 초로 오면 밀리초 숫자로 바꿔 화면이 날짜 형식으로 보이게 하고,
+ * FTK Imager처럼 "2018 4 6 12 50 44"로 적은 것은 시간대가 없으므로 자릿수만 맞춤
  */
 export function ewfDetails(
   info: Record<string, string> | null | undefined
@@ -83,54 +106,147 @@ export function ewfDetails(
   if (!info) return [];
   return EWF_FIELDS.filter(([name]) => info[name]).map(([name, key]) => {
     const value = info[name];
-    return key === 'acquired' && /^\d{9,}$/.test(value)
-      ? { key, value: Number(value) * 1000 }
-      : { key, value };
+    if (key !== 'acquired') return { key, value };
+    if (/^\d{9,}$/.test(value)) return { key, value: Number(value) * 1000 };
+    const parts = /^\d{4}( \d{1,2}){5}$/.test(value) && value.split(' ');
+    if (!parts) return { key, value };
+    const [y, mo, d, h, mi, s] = parts.map((n) => n.padStart(2, '0'));
+    return { key, value: `${y}-${mo}-${d} ${h}:${mi}:${s}` };
   });
 }
 
-/**
- * FAT 시각은 시간대 없는 벽시계 시각이라 Go가 UTC로 넘김 → 브라우저에서도 적힌 그대로 보이도록 바꿈
- * (NTFS는 UTC로 저장되므로 그대로 두어 브라우저 시간대로 보임)
- */
-export function wallClock(entry: DiskEntry): DiskEntry {
-  if (!entry.local) return entry;
-  // 시각 칸(연·월·일·시·분·초)을 그대로 현지 시각으로 다시 만듦
-  // (시간대 차이를 더하는 방식은 서머타임이 바뀌는 날 1시간 어긋남)
-  const shift = (ms?: number) => {
-    if (!ms) return ms;
-    const d = new Date(ms);
-    return new Date(
-      d.getUTCFullYear(),
-      d.getUTCMonth(),
-      d.getUTCDate(),
-      d.getUTCHours(),
-      d.getUTCMinutes(),
-      d.getUTCSeconds(),
-      d.getUTCMilliseconds()
-    ).getTime();
-  };
+/** E01 무결성 검증 상태 (취득할 때 기록한 해시와 지금 디스크 전체의 해시 비교) */
+export type DiskVerification =
+  | { status: 'running'; percent: number }
+  // 디스크를 끝까지 읽지 못함 (불일치와 구별)
+  | { status: 'failed' }
+  | {
+      status: 'match' | 'mismatch' | 'noHash';
+      md5: string;
+      sha1: string;
+      /** 비교한 해시 이름 (E01에 기록된 것만) */
+      compared: string[];
+    };
+
+/** 기록된 해시가 하나라도 다르면 불일치, 기록된 것이 없으면 noHash */
+export function compareEwfHashes(
+  info: Record<string, string> | null | undefined,
+  now: { md5: string; sha1: string }
+): DiskVerification {
+  const stored = [
+    { name: 'MD5', then: info?.MD5, now: now.md5 },
+    { name: 'SHA1', then: info?.SHA1, now: now.sha1 },
+  ].filter((h) => h.then);
+  const same = stored.every((h) => h.then!.toLowerCase() === h.now);
   return {
-    ...entry,
-    modified: shift(entry.modified),
-    created: shift(entry.created),
-    accessed: shift(entry.accessed),
+    status: !stored.length ? 'noHash' : same ? 'match' : 'mismatch',
+    ...now,
+    compared: stored.map((h) => h.name),
   };
 }
 
 /**
- * 에이전트에게 넘길 시각 문자열
- * NTFS는 UTC(Z), FAT은 시간대 없는 벽시계 시각 그대로 (Z 없이, 브라우저 시간대에 따라 달라지지 않게)
+ * 화면에 보일 디스크 이미지의 시각 (항목 시각, E01 취득 시각)
+ * NTFS는 고른 시간대로 바꿔 UTC와의 차이를 붙이고,
+ * FAT은 시간대가 없으므로 적힌 그대로 (엔진이 벽시계 시각을 UTC 자리에 담아 넘김)
  */
-export function isoTime(ms: number, local?: boolean) {
-  if (!local) return new Date(ms).toISOString();
-  const d = new Date(ms);
-  const pad = (n: number, w = 2) => String(n).padStart(w, '0');
-  return (
-    `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+export const entryDate = (
+  ms: number,
+  ui: Pick<IceConfig['ui'], 'dateFormat' | 'timeZone'>,
+  local?: boolean
+) =>
+  local
+    ? getUtcWallDate(ms, ui.dateFormat)
+    : getZonedDate(ms, ui.dateFormat, ui.timeZone);
+
+/** 이름 속성($FILE_NAME)의 시각들 (엔진이 주는 순서) */
+const NAME_TIME_KEYS = [
+  'nameCreated',
+  'nameModified',
+  'nameChanged',
+  'nameAccessed',
+] as const;
+
+/** 항목의 시각 이름 (번역 키이자 북마크의 이름), 화면에 보이는 순서 */
+export const TIME_KEYS = [
+  'modified',
+  'created',
+  'changed',
+  'accessed',
+  ...NAME_TIME_KEYS,
+] as const;
+export type TimeKey = (typeof TIME_KEYS)[number];
+export type EntryTimes = Pick<
+  DiskEntry,
+  'modified' | 'created' | 'changed' | 'accessed' | 'nameTimes'
+>;
+
+/** 기록된 시각만 화면 순서대로 */
+export const entryTimes = (entry: EntryTimes) =>
+  TIME_KEYS.flatMap((key) => {
+    const at = (NAME_TIME_KEYS as readonly string[]).indexOf(key);
+    const ms =
+      at < 0
+        ? entry[key as Exclude<TimeKey, (typeof NAME_TIME_KEYS)[number]>]
+        : entry.nameTimes?.[at] || undefined;
+    return ms === undefined ? [] : [{ key, ms }];
+  });
+
+/**
+ * 만든 시각이 이름 속성에 적힌 것보다 이른지
+ * 이름 속성의 시각은 보통의 프로그램이 바꾸지 못하므로 시각을 옛날로 되돌리면 이렇게 됨
+ * (설치·압축 풀기·복사로 원래 시각을 옮겨 적어도 똑같으므로 조작의 증거는 아님:
+ *  NIST Windows 7 이미지에서 Windows·Program Files는 77~91%, 사용자 폴더는 2%가 이랬음)
+ */
+export const createdBeforeName = (entry: EntryTimes) =>
+  !!entry.created &&
+  !!entry.nameTimes?.[0] &&
+  entry.created < entry.nameTimes[0];
+
+/** FAT은 접근 '날짜'만 기록하므로 00:00:00은 시각이 아님 (기록되지 않은 시각을 만들어 내지 않게) */
+export const isDateOnly = (key: TimeKey, ms: number, local?: boolean) =>
+  key === 'accessed' && !!local && ms % 86_400_000 === 0;
+
+/** 화면에 보일 접근 시각 (FAT은 날짜만) */
+export const accessedDate = (
+  ms: number,
+  ui: Pick<IceConfig['ui'], 'dateFormat' | 'timeZone'>,
+  local?: boolean
+) => {
+  const shown = entryDate(ms, ui, local);
+  return isDateOnly('accessed', ms, local)
+    ? shown.slice(0, shown.lastIndexOf(' '))
+    : shown;
+};
+
+/**
+ * 시각을 문자열로 (에이전트에게 넘길 때, 북마크로 저장할 때)
+ * NTFS는 UTC(Z), FAT은 시간대 없는 벽시계 시각 그대로 (Z 없이)
+ */
+export const isoTime = (ms: number, local?: boolean) => {
+  const iso = new Date(ms).toISOString();
+  return local ? iso.replace(/\.\d+Z$/, '') : iso;
+};
+
+/** 시각 하나를 문자열로 (FAT 접근 시각은 날짜만 기록되므로 날짜만) */
+export const isoEntryTime = (key: TimeKey, ms: number, local?: boolean) => {
+  const iso = isoTime(ms, local);
+  return isDateOnly(key, ms, local) ? iso.slice(0, 10) : iso;
+};
+
+// 파일이 들어가지 않는 파티션 (예약 영역, 부팅 코드, 스왑): 읽지 못해도 빠지는 파일이 없음
+const NO_FILES = [
+  'E3C9E316-0B5C-4DB8-817D-F92DF00215AE',
+  '21686148-6449-6E6F-744E-656564454649',
+  '0657FD6D-A4AB-43C4-84E5-0933C84B4F4F',
+  '0X82',
+];
+
+/** 파일시스템을 읽지 못해 전체 찾기에서 빠지는 파티션 (암호화됨, 지원하지 않음) */
+export const unsearchedPartitions = (info: Pick<DiskImageInfo, 'partitions'>) =>
+  info.partitions.filter(
+    (p) => !p.fs && !NO_FILES.includes(p.type.toUpperCase())
   );
-}
 
 /** 이미지 안 경로의 상위 폴더 ("/DCIM/a.jpg" → "/DCIM", "/a" → "/") */
 export const parentPath = (path: string) =>
@@ -159,11 +275,66 @@ export const pathCrumbs = (
   ];
 };
 
-/** 화면에 보일 항목 이름 (지워진 항목은 "이름 (삭제됨)") */
+/** 한글 자모가 풀린 이름(맥에서 만든 파일)도 찾게 모양을 맞춤 */
+export const plain = (s: string) =>
+  // eslint-disable-next-line no-control-regex
+  (/[^\x00-\x7f]/.test(s) ? s.normalize('NFC') : s).toLowerCase();
+
+const ENTRY_STATES = [
+  'deleted',
+  'truncated',
+  'overwritten',
+  'assumed',
+  'doubt',
+  'elsewhere',
+  'encrypted',
+  'mismatch',
+] as const;
+type EntryState = (typeof ENTRY_STATES)[number];
+
+/** 일부만 읽은 폴더의 목록들 (빠진 항목이 있을 수 있음) */
+const partialLists = new WeakSet<DiskEntry[]>();
+export const markPartial = (list: DiskEntry[]) => partialLists.add(list);
+export const isPartial = (list?: DiskEntry[]) =>
+  !!list && partialLists.has(list);
+
+/** 내용을 그대로 믿으면 안 되는 이유들 (잘림, 덮어써짐, 조각 위치를 모름) */
+export const contentHints = (
+  entry: Pick<
+    DiskEntry,
+    'truncated' | 'overwritten' | 'assumed' | 'doubt' | 'elsewhere'
+  >,
+  t: (
+    key:
+      | `${'truncated' | 'overwritten' | 'assumed'}Hint`
+      | `doubtHints.${NonNullable<DiskEntry['doubt']>}`
+      | `elsewhereHints.${NonNullable<DiskEntry['elsewhere']>}`
+  ) => string
+) => [
+  ...(['truncated', 'overwritten', 'assumed'] as const)
+    .filter((key) => entry[key])
+    .map((key) => t(`${key}Hint`)),
+  ...(entry.doubt ? [t(`doubtHints.${entry.doubt}`)] : []),
+  ...(entry.elsewhere ? [t(`elsewhereHints.${entry.elsewhere}`)] : []),
+];
+
+/** 항목의 상태를 글로 ("삭제됨, 덮어써짐", 보통 파일은 빈 글) */
+export const entryState = (
+  entry: Pick<DiskEntry, EntryState>,
+  t: (key: EntryState) => string
+) =>
+  ENTRY_STATES.filter((key) => entry[key])
+    .map((key) => t(key))
+    .join(', ');
+
+/** 화면에 보일 항목 이름 ("이름 (삭제됨, 덮어써짐)") */
 export const entryLabel = (
-  entry: Pick<DiskEntry, 'name' | 'deleted'>,
-  deletedWord: string
-) => (entry.deleted ? `${entry.name} (${deletedWord})` : entry.name);
+  entry: Pick<DiskEntry, 'name' | EntryState>,
+  t: (key: EntryState) => string
+) => {
+  const state = entryState(entry, t);
+  return state ? `${entry.name} (${state})` : entry.name;
+};
 
 /**
  * 시각 비교 (정렬용): 시각이 없는 항목은 맨 앞에 모아 둠
@@ -178,9 +349,29 @@ export const compareTime = (a?: number, b?: number) =>
         : 1
     : a - b;
 
-/** NTFS MFT 번호 (go-ntfs는 "MFT번호-속성종류-속성번호" 형태로 줌, FAT은 없음) */
+/** NTFS MFT 번호 (FAT은 없음) */
 export const mftNumber = (entry: Pick<DiskEntry, 'id'>) =>
-  entry.id ? Number(entry.id.split('-')[0]) : undefined;
+  entry.id ? Number(entry.id) : undefined;
+
+/** 내용을 메모리에 들고 있는 파일들 (나머지는 이미지 파일의 위치만 가리킴) */
+const inMemory = new WeakSet<Blob>();
+export const isInMemory = (file: Blob) => inMemory.has(file);
+
+/** 0으로 찬 구간 (갑절로 묶어, 아주 큰 빈 구간도 조각 수십 개로) */
+function zeros(length: number): Blob[] {
+  const out: Blob[] = [];
+  let block = new Blob([new Uint8Array(ZERO_CHUNK)]);
+  for (let left = length; left > 0; ) {
+    if (left < block.size) {
+      out.push(block.slice(0, left));
+      break;
+    }
+    out.push(block);
+    left -= block.size;
+    if (left >= 2 * block.size) block = new Blob([block, block]);
+  }
+  return out;
+}
 
 /**
  * 디스크 이미지 안의 파일을 하나의 File로 (헥스 뷰어, 분석, 해시를 그대로 쓰도록)
@@ -189,17 +380,20 @@ export const mftNumber = (entry: Pick<DiskEntry, 'id'>) =>
  * - 위치 목록이 있으면 이미지 파일을 그 위치대로 잘라 이어 붙임 (복사 없음, 크기 제한 없음, 조각난 파일도)
  * - 없으면(NTFS 압축, MFT 안 작은 파일) 엔진이 풀어 준 내용을 조각씩 읽어 만듦 (DISK_OPEN_LIMIT까지)
  * - E01은 이미지 파일이 압축되어 있어 위치로 자를 수 없으므로 늘 엔진이 풀어 준 내용으로
+ * onMissing: 이미지가 잘려 내용의 일부가 없음 (그 자리는 0), 예외를 던지면 그만둠
  */
 export async function readDiskFile(
-  manager: WorkerManager,
+  manager: Pick<WorkerManager, 'execute'>,
   image: File,
   info: Pick<DiskImageInfo, 'session' | 'format'>,
   partition: number,
-  entry: DiskEntry
+  entry: DiskEntry,
+  onMissing: (bytes: number) => void = () => undefined
 ): Promise<File> {
   const { session } = info;
   const diskPath = entry.path;
-  const options = { lastModified: entry.modified ?? Date.now() };
+  // 수정 시각이 없으면 지금 시각으로 꾸며 내지 않음 (화면에는 diskSource의 값을 보여 '-'로 나옴)
+  const options = { lastModified: entry.modified ?? 0 };
   const { data } = await manager.execute('DISK_EXTENTS', {
     session,
     partition,
@@ -207,17 +401,10 @@ export async function readDiskFile(
   });
 
   if (data.extents && info.format !== 'ewf') {
-    let zero: Blob | null = null;
-    const parts: Blob[] = [];
-    for (const e of data.extents) {
-      if (!e.zero) {
-        parts.push(image.slice(e.offset, e.offset + e.length));
-        continue;
-      }
-      zero ??= new Blob([new Uint8Array(ZERO_CHUNK)]);
-      for (let left = e.length; left > 0; left -= ZERO_CHUNK)
-        parts.push(left >= ZERO_CHUNK ? zero : zero.slice(0, left));
-    }
+    if (data.missing > 0) onMissing(data.missing);
+    const parts = data.extents.flatMap((e) =>
+      e.zero ? zeros(e.length) : [image.slice(e.offset, e.offset + e.length)]
+    );
     return new File(parts, entry.name, options);
   }
 
@@ -232,7 +419,12 @@ export async function readDiskFile(
       offset,
       length: Math.min(READ_CHUNK, size - offset),
     });
+    // 덜 읽힌 파일을 온전한 것처럼 열지 않음
+    if (bytes.length !== Math.min(READ_CHUNK, size - offset))
+      throw new Error('DISK_SHORT_READ');
     parts.push(bytes as Uint8Array<ArrayBuffer>);
   }
-  return new File(parts, entry.name, options);
+  const file = new File(parts, entry.name, options);
+  inMemory.add(file);
+  return file;
 }

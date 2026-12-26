@@ -1,6 +1,5 @@
 // WebMCP 도구(src/components/WebMcpTools)에서 쓰는 바이트 표시, 검색어 변환, 문자열 추출
 import { byteToChar, byteToHex } from '@/utils/encoding';
-import { hexToBytes } from '@/utils/hexViewer';
 
 /** 숫자 인자를 정수로 바꾸고 범위 안으로 맞춤 (잘못된 값이면 기본값) */
 export function num(
@@ -34,19 +33,6 @@ export async function readBytes(file: File, offset: number, length: number) {
   return new Uint8Array(
     await file.slice(offset, Math.min(file.size, offset + length)).arrayBuffer()
   );
-}
-
-/**
- * 검색어를 바이트로 변환 (hex는 공백 허용: "4D 5A 90")
- * text는 UTF-8 (화면 검색의 asciiToBytes와 달리 한글 등 ASCII 밖 글자도 그대로 검색)
- * hex는 에이전트가 잘못 쓴 값으로 엉뚱한 검색을 하지 않도록 화면 검색보다 엄격하게 확인
- */
-export function patternBytes(pattern: string, encoding: string) {
-  if (encoding !== 'hex') return new TextEncoder().encode(pattern);
-  const hex = pattern.replace(/\s+/g, '');
-  if (!/^([0-9a-f]{2})+$/i.test(hex))
-    throw new Error('Hex pattern must be pairs of hex digits, e.g. "4D 5A 90"');
-  return hexToBytes(hex);
 }
 
 /** 문자열 하나에 담는 최대 글자 수 (긴 텍스트가 그대로 에이전트에 가지 않도록) */

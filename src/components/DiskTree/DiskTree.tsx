@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Collapse from '@/components/common/Collapse/Collapse';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
+import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
   isSourceOf,
@@ -13,12 +14,17 @@ import {
   type DiskImage,
   type DiskPlace,
 } from '@/contexts/DiskContext/DiskContext';
-import { formatBytes, getBytes, getDate } from '@/utils/formatters';
+import { formatBytes, getBytes } from '@/utils/formatters';
 import {
+  accessedDate,
   ancestors,
+  entryDate,
+  contentHints,
   entryLabel,
+  isPartial,
   ewfDetails,
   mftNumber,
+  plain,
   parentPath,
 } from '@/utils/diskImage';
 import { useResizableHeight } from '@/hooks/useResizableHeight';
@@ -34,9 +40,12 @@ import {
   DownloadIcon,
   FileIcon,
   FolderIcon,
+  LockIcon,
+  SearchAllIcon,
   PartitionIcon,
   fileKind,
 } from '@/components/DiskIcons/DiskIcons';
+import DiskExportNote from '@/components/DiskExportNote/DiskExportNote';
 import {
   Chevron,
   FilterInput,
@@ -99,6 +108,8 @@ type Row =
       key: string;
       depth: number;
       text: string;
+      /** 결과를 믿기 전에 알아야 할 것 */
+      bad?: boolean;
       // 안내 옆 단추 (나뉜 E01의 나머지 파일 추가)
       action?: { label: string; run: () => void };
     };
@@ -145,7 +156,10 @@ const DiskTree: React.FC = () => {
     revealed,
     selected,
     select,
+    imageFor,
+    openSearch,
   } = useDisk();
+  const { upper } = useCenterView();
   const { config } = useConfig();
   const partitionName = usePartitionName();
   // 보여 달라고 한 줄 (폴더를 읽어 그 줄이 그려지면 스크롤)
@@ -228,8 +242,8 @@ const DiskTree: React.FC = () => {
   if (images.length === 0) return null;
 
   // ---- 보이는 줄 만들기 ----
-  const q = query.trim().toLowerCase();
-  const hit = (name: string) => name.toLowerCase().includes(q);
+  const q = plain(query.trim());
+  const hit = (name: string) => plain(name).includes(q);
   // 읽어 둔 하위 폴더까지 찾아 맞는 항목이 있는지
   const found = new Map<string, boolean>();
   const hasHit = (place: DiskPlace): boolean => {
@@ -263,6 +277,14 @@ const DiskTree: React.FC = () => {
           (e) => hit(e.name) || (e.dir && hasHit({ ...place, path: e.path }))
         )
       : entries;
+    if (isPartial(entries))
+      rows.push({
+        kind: 'hint',
+        key: `${key}#partial`,
+        depth,
+        text: t('folderPartial'),
+        bad: true,
+      });
     if (list.length === 0 && !q)
       rows.push({ kind: 'hint', key: `${key}#hint`, depth, text: t('empty') });
     const limit = shown[key] ?? PAGE;
@@ -318,6 +340,14 @@ const DiskTree: React.FC = () => {
       });
       continue;
     }
+    for (const note of image.info.notes ?? [])
+      rows.push({
+        kind: 'hint',
+        key: `${image.key}#${note}`,
+        depth: 1,
+        text: t(`partitionNotes.${note}`),
+        bad: true,
+      });
     for (const part of image.info.partitions) {
       const place = { imageKey: image.key, partition: part.index, path: '/' };
       const partOpen = !!part.fs && isOpen(place);
@@ -329,9 +359,24 @@ const DiskTree: React.FC = () => {
         part,
         open: partOpen,
       });
+      if (part.also)
+        rows.push({
+          kind: 'hint',
+          key: `${placeKey(place)}#also`,
+          depth: 2,
+          text: t('alsoFs', { name: part.also }),
+          bad: true,
+        });
       if (partOpen) pushFolder(place, 2);
     }
   }
+
+  // 전체 찾기의 대상: 지금 탭의 이미지, 아니면 고른 폴더의 이미지, 아니면 첫 이미지
+  const target = [
+    imageFor(activeData),
+    images.find((i) => i.key === selected?.imageKey),
+    ...images,
+  ].find((i) => i?.info);
 
   const items = rows.filter((r): r is ItemRow => r.kind !== 'hint');
   const tabStop = items.some((r) => r.key === focusKey)
@@ -392,7 +437,8 @@ const DiskTree: React.FC = () => {
     } else if (row.kind === 'folder' || row.kind === 'partition') {
       if (!expandable(row)) return;
       // 처음 누르면 골라서(파일 목록 창) 펼치고, 고른 폴더를 다시 누르면 접고 펼침
-      if (row.key !== selectedKey) {
+      // 저절로 골라져 있었거나 목록이 보이지 않으면 (찾기 창, 헥스, 분석, 다른 탭) 접지 않고 목록을 보임
+      if (row.key !== selectedKey || selected?.auto || upper !== 'files') {
         select(row.place);
         if (!row.open) setOpen(row, true);
       } else setOpen(row, !row.open);
@@ -456,15 +502,22 @@ const DiskTree: React.FC = () => {
   // 마우스를 올리면 보이는 자세한 정보
   const tooltip = (entry: DiskEntry) =>
     [
-      entryLabel(entry, t('deleted')),
+      entryLabel(entry, t),
       entry.path,
+      ...contentHints(entry, t),
+      entry.encrypted && t(entry.dir ? 'encryptedFolderHint' : 'encryptedHint'),
       !entry.dir && `${t('size')}: ${getBytes(entry.size)}`,
       entry.modified &&
-        `${t('modified')}: ${getDate(entry.modified, config.ui.dateFormat)}`,
+        `${t('modified')}: ${entryDate(entry.modified, config.ui, entry.local)}`,
       entry.created &&
-        `${t('created')}: ${getDate(entry.created, config.ui.dateFormat)}`,
+        `${t('created')}: ${entryDate(entry.created, config.ui, entry.local)}`,
+      entry.changed &&
+        `${t('changed')}: ${entryDate(entry.changed, config.ui, entry.local)}`,
       entry.accessed &&
-        `${t('accessed')}: ${getDate(entry.accessed, config.ui.dateFormat)}`,
+        `${t('accessed')}: ${accessedDate(entry.accessed, config.ui, entry.local)}`,
+      entry.local &&
+        (entry.modified || entry.created || entry.accessed) &&
+        t('noTimeZone'),
       entry.id && `${t('mftId')}: ${mftNumber(entry)}`,
     ]
       .filter(Boolean)
@@ -473,7 +526,7 @@ const DiskTree: React.FC = () => {
   const renderRow = (row: Row) => {
     if (row.kind === 'hint')
       return (
-        <Hint key={row.key} $depth={row.depth} role="none">
+        <Hint key={row.key} $depth={row.depth} $bad={row.bad} role="none">
           {row.text}
           {row.action && (
             <HintBtn type="button" onClick={row.action.run}>
@@ -520,7 +573,7 @@ const DiskTree: React.FC = () => {
           `${table} · ${getBytes(size)}`,
           ...ewfDetails(info?.info).map(
             ({ key, value }) =>
-              `${t(key)}: ${typeof value === 'number' ? getDate(value, config.ui.dateFormat) : value}`
+              `${t(key)}: ${typeof value === 'number' ? entryDate(value, config.ui) : value}`
           ),
         ]
           .filter(Boolean)
@@ -574,6 +627,7 @@ const DiskTree: React.FC = () => {
               <PartitionIcon />
             </IconBox>
             <Name>{name}</Name>
+            {row.part.encrypted && <LockIcon size={11} />}
             <Meta>{formatBytes(row.part.size)}</Meta>
           </TreeRow>
         );
@@ -581,7 +635,7 @@ const DiskTree: React.FC = () => {
       case 'folder':
       case 'file': {
         const { entry } = row;
-        const label = entryLabel(entry, t('deleted'));
+        const label = entryLabel(entry, t);
         const kind = fileKind(entry.name);
         return (
           <TreeRow
@@ -610,6 +664,7 @@ const DiskTree: React.FC = () => {
             <Name $deleted={entry.deleted} $dim={kind === 'system'}>
               {entry.name}
             </Name>
+            {entry.encrypted && <LockIcon size={11} />}
             {row.kind === 'file' && (
               <>
                 <Meta>{formatBytes(entry.size)}</Meta>
@@ -660,6 +715,15 @@ const DiskTree: React.FC = () => {
         />
         <ToolBtn
           type="button"
+          title={t('searchAll')}
+          aria-label={t('searchAll')}
+          disabled={!target}
+          onClick={() => target && openSearch(target.key)}
+        >
+          <SearchAllIcon />
+        </ToolBtn>
+        <ToolBtn
+          type="button"
           title={t('collapseAll')}
           aria-label={t('collapseAll')}
           onClick={() => {
@@ -701,6 +765,7 @@ const DiskTree: React.FC = () => {
             addSegments(segmentTarget.current, files);
         }}
       />
+      <DiskExportNote />
       <ResizeHandle
         role="separator"
         aria-orientation="horizontal"

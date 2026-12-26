@@ -17,6 +17,7 @@ import {
 } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
+import { SEARCH_INPUT_ID } from '@/constants/ids';
 import eventBus from '@/types/eventBus';
 import { useHexViewerCacheContext } from '@/contexts/HexViewerCacheContext/HexViewerCacheContext';
 
@@ -51,12 +52,8 @@ import { useHexViewerRender } from './hooks/useHexViewerRender';
 import { useHexViewerWorker } from './hooks/useHexViewerWorker';
 import { useHexViewerXScroll } from './hooks/useHexViewerXScroll';
 import { useHexViewerYScroll } from './hooks/useHexViewerYScroll';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'next-intl';
-
-export interface IndexInfo {
-  index: number;
-  offset: number;
-}
 
 export interface HexViewerRef {
   scrollToIndex: (index: number, offset: number) => void;
@@ -481,6 +478,26 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, file, chunkWorker, activeData, handleChunkLoaded]);
 
+  // 가려진 동안 파일 끝 가까이로 갔거나 칸이 커졌으면 아래에 빈 줄이 남지 않게
+  useEffect(() => {
+    if (
+      visibleRows === 0 ||
+      initializedTabKeyRef.current !== activeKey ||
+      firstRowRef.current <= maxFirstRow
+    )
+      return;
+    updateScrollPosition(maxFirstRow);
+    if (file) requestChunks(maxFirstRow, file, fileSize, visibleRows + 20);
+  }, [
+    visibleRows,
+    maxFirstRow,
+    activeKey,
+    updateScrollPosition,
+    requestChunks,
+    file,
+    fileSize,
+  ]);
+
   // Sync Header & Canvas Size
   useEffect(() => {
     const dpr = getDevicePixelRatio();
@@ -572,8 +589,14 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
       lastAutoScrollCursorRef.current = cursorIndex;
       return;
     }
-    if (cursorIndex === null || isManualScrollRef.current) return;
+    // 가려진 동안에는 다시 보일 때 따라감
+    if (cursorIndex === null || visibleRows === 0) return;
     if (lastAutoScrollCursorRef.current === cursorIndex) return;
+    // 위치로 바로 간 것은 이미 보이는 자리
+    if (isManualScrollRef.current) {
+      lastAutoScrollCursorRef.current = cursorIndex;
+      return;
+    }
 
     const cursorRow = Math.floor(cursorIndex / bytesPerRow);
     const start = firstRowRef.current;
@@ -680,6 +703,17 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
         data-testid="hex-viewer"
         tabIndex={0}
         onMouseDown={(e) => e.currentTarget.focus()}
+        onKeyDown={(e) => {
+          // 헥스는 그림이라 브라우저의 찾기로는 찾을 수 없음 → 검색 칸으로
+          if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f') return;
+          const input = document.getElementById(SEARCH_INPUT_ID);
+          if (!(input instanceof HTMLInputElement)) return;
+          e.preventDefault();
+          // 가려진 칸에는 초점을 줄 수 없으므로 먼저 보이게
+          flushSync(() => eventBus.emit('showSearch'));
+          input.focus();
+          input.select();
+        }}
       >
         <CanvasArea style={{ minWidth: `${MIN_HEX_WIDTH}px` }}>
           <HeaderCanvas

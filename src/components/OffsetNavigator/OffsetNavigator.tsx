@@ -3,23 +3,18 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useRefs } from '@/contexts/RefContext/RefContext';
+import { useJumpToOffset } from '@/hooks/useJumpToOffset';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { getOffsetPrefix } from '@/utils/formatters';
 import { parseOffsetInput } from '@/utils/offsetUtils';
-import {
-  NavigatorContainer,
-  NavigatorInput,
-  NavigatorButton,
-  RadixButton,
-} from './OffsetNavigator.styles';
+import { NavigatorContainer, NavigatorInput } from './OffsetNavigator.styles';
 import SearchIcon from '@/components/common/Icons/SearchIcon';
-import Tooltip from '@/components/common/Tooltip/Tooltip';
+import IconButton from '@/components/common/Btn/IconButton';
 
 const OffsetNavigator: React.FC = () => {
   const t = useTranslations();
   const { config, updateConfig } = useConfig();
-  const { searcherRef } = useRefs();
+  const jump = useJumpToOffset();
   const { isEmpty } = useTab();
   const [inputValue, setInputValue] = useState('');
 
@@ -43,32 +38,9 @@ const OffsetNavigator: React.FC = () => {
     [config.ui.numberBase]
   );
 
-  const navigateToOffset = useCallback(
-    async (offsetStr: string) => {
-      if (!offsetStr || !searcherRef.current) return;
-
-      const decimalValue = parseOffsetInput(offsetStr, config.ui.numberBase);
-      if (isNaN(decimalValue)) return;
-
-      await searcherRef.current.findByOffset(decimalValue);
-    },
-    [searcherRef, config.ui.numberBase]
-  );
-
-  const handleKeyPress = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter' && inputValue) {
-        navigateToOffset(inputValue);
-      }
-    },
-    [inputValue, navigateToOffset]
-  );
-
-  const handleButtonClick = useCallback(() => {
-    if (inputValue) {
-      navigateToOffset(inputValue);
-    }
-  }, [inputValue, navigateToOffset]);
+  const navigate = () => {
+    if (inputValue) jump(parseOffsetInput(inputValue, config.ui.numberBase));
+  };
 
   const handleRadixChange = useCallback(() => {
     const bases = ['hexadecimal', 'decimal', 'octal', 'binary'] as const;
@@ -92,23 +64,25 @@ const OffsetNavigator: React.FC = () => {
 
   return (
     <NavigatorContainer>
-      <Tooltip text={t('offsetNavigator.radixTooltip')}>
-        <RadixButton onClick={handleRadixChange}>{radixLabel}</RadixButton>
-      </Tooltip>
+      <IconButton
+        label={t('offsetNavigator.radixTooltip')}
+        onClick={handleRadixChange}
+      >
+        {radixLabel}
+      </IconButton>
       <NavigatorInput
         value={inputValue}
         onChange={handleInputChange}
-        onKeyDown={handleKeyPress}
+        onKeyDown={(e) => e.key === 'Enter' && navigate()}
         placeholder={placeholder}
       />
-      <Tooltip text={t('offsetNavigator.navigateTooltip')}>
-        <NavigatorButton
-          onClick={handleButtonClick}
-          aria-label={t('offsetNavigator.navigateTooltip')}
-        >
-          <SearchIcon width={16} height={16} />
-        </NavigatorButton>
-      </Tooltip>
+      <IconButton
+        label={t('offsetNavigator.navigateTooltip')}
+        disabled={!inputValue}
+        onClick={navigate}
+      >
+        <SearchIcon width={16} height={16} />
+      </IconButton>
     </NavigatorContainer>
   );
 };

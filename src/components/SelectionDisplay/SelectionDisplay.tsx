@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import styled from 'styled-components';
+import { buttonReset } from '@/components/common/Btn/buttonReset';
 import { useTranslations } from 'next-intl';
 import { useSelection, useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
@@ -167,7 +168,8 @@ const SelectionDisplay: React.FC = React.memo(() => {
   );
 });
 
-const SelectionButton = styled.div`
+const SelectionButton = styled.button.attrs({ type: 'button' })`
+  ${buttonReset}
   cursor: pointer;
   display: flex;
   gap: 12px;

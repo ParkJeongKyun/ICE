@@ -87,7 +87,7 @@ describe('FILETIME', () => {
   it('Windows FILETIME을 날짜로 변환', () => {
     expect(
       bytesToFILETIME(u64le(toFiletime('2024-01-01T00:00:00Z')), true)
-    ).toBe('2024-01-01 00:00:00');
+    ).toBe('2024-01-01 00:00:00 +00:00');
   });
 
   it('하위 32비트의 최상위 비트가 1이어도 정확히 변환', () => {
@@ -95,9 +95,11 @@ describe('FILETIME', () => {
     const filetime = toFiletime('2026-03-17T00:00:00Z');
     expect(filetime & 0x8000_0000n).not.toBe(0n);
 
-    expect(bytesToFILETIME(u64le(filetime), true)).toBe('2026-03-17 00:00:00');
+    expect(bytesToFILETIME(u64le(filetime), true)).toBe(
+      '2026-03-17 00:00:00 +00:00'
+    );
     expect(bytesToFILETIME(u64le(filetime).reverse(), false)).toBe(
-      '2026-03-17 00:00:00'
+      '2026-03-17 00:00:00 +00:00'
     );
   });
 
@@ -141,10 +143,10 @@ describe('기타 시간 형식', () => {
   it('Unix time_t', () => {
     // 1700000000 = 0x6553F100
     expect(bytesToTimeT32(bytes(0x00, 0xf1, 0x53, 0x65), true)).toBe(
-      '2023-11-14 22:13:20'
+      '2023-11-14 22:13:20 +00:00'
     );
     expect(bytesToTimeT64(u64le(1_700_000_000n), true)).toBe(
-      '2023-11-14 22:13:20'
+      '2023-11-14 22:13:20 +00:00'
     );
   });
 
@@ -152,6 +154,23 @@ describe('기타 시간 형식', () => {
     const buffer = new Uint8Array(8);
     new DataView(buffer.buffer).setFloat64(0, 45000.5, true);
     expect(bytesToOLETIME(buffer, true)).toBe('2023-03-15 12:00:00');
+  });
+
+  it('시간대가 있는 값은 고른 시간대로, 없는 값은 적힌 그대로', () => {
+    const timeT = bytes(0x00, 0xf1, 0x53, 0x65);
+    const ole = new Uint8Array(8);
+    new DataView(ole.buffer).setFloat64(0, 45000.5, true);
+    const before = process.env.TZ;
+    process.env.TZ = 'Asia/Seoul';
+    try {
+      expect(bytesToTimeT32(timeT, true)).toBe('2023-11-15 07:13:20 +09:00');
+      expect(bytesToTimeT32(timeT, true, 'ISO', 'utc')).toBe(
+        '2023-11-14 22:13:20 +00:00'
+      );
+      expect(bytesToOLETIME(ole, true)).toBe('2023-03-15 12:00:00');
+    } finally {
+      process.env.TZ = before;
+    }
   });
 });
 
