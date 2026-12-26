@@ -242,16 +242,28 @@ test.describe('디스크 이미지 탐색기', () => {
     };
     const readme = bytes.readUInt16LE(entry('README  TXT') + 26);
     bytes.writeUInt16LE(readme, entry('\xE5LD     TXT') + 26);
+    bytes.writeUInt32LE(9000, entry('\xE5LD     TXT') + 28);
     const image = testInfo.outputPath('overwritten.img');
     writeFileSync(image, bytes);
 
     await page.goto('/ko');
     await openFile(page, image);
-    const deleted = node(page, `_LD.TXT (${t.deleted}, ${t.overwritten})`);
+    const deleted = node(
+      page,
+      `_LD.TXT (${t.deleted}, ${t.overwritten}, ${t.assumed})`
+    );
     await expect(deleted).toBeVisible();
     await deleted.click();
     await expect(page.getByText(t.recovery, { exact: true })).toBeVisible();
-    await expect(page.getByText(t.overwrittenHint)).toBeVisible();
+    // 이유가 둘이면 (한 단위보다 커서 위치도 추정) 위아래로 한 줄씩
+    const reason = (text: string) =>
+      page.locator('div', { hasText: text }).last();
+    const [first, second] = [
+      (await reason(t.overwrittenHint).boundingBox())!,
+      (await reason(t.assumedHint).boundingBox())!,
+    ];
+    expect(second.x).toBe(first.x);
+    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
   });
 
   test('E01 무결성 검증: 온전하면 일치, 기록된 해시와 다르면 불일치', async ({

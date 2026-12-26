@@ -1,6 +1,7 @@
 /** 북마크: 파일·범위 모으기, 메모, 보고서·CSV, 저장·불러오기, 다시 열기 */
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import messages from '../../src/locales/ko/messages/messages.json';
@@ -318,4 +319,14 @@ test('보고서의 무결성 검증: 할 수 있는데 하지 않은 것과 비�
   expect(rows).toHaveLength(2);
   expect(rows[0]).not.toContain(t.noStoredHash);
   expect(rows[1]).toContain(t.noStoredHash);
+
+  // 지워진 파일을 찾지 않는 파일시스템이면 그렇다고 적음 (NTFS만 있을 때는 없음)
+  const skipped = ko.diskExplorer.noDeletedIn.replace('{names}', '');
+  expect(await exported(page, t.exportHtml)).not.toContain(skipped);
+  const buffer = gunzipSync(readFileSync('tests/fixtures/hfs.img.gz'));
+  await openFile(page, { name: 'mac.img', mimeType: '', buffer });
+  await expect(
+    page.getByRole('treeitem', { name: /HFS\+/ }).first()
+  ).toBeVisible({ timeout: 60_000 });
+  expect(await exported(page, t.exportHtml)).toContain(skipped);
 });

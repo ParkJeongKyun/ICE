@@ -11,6 +11,8 @@ export type DiskLost = Omit<DiskLostStep, 'done'> & {
   status: 'running' | 'done' | 'failed' | 'cancelled';
   /** 찾은 것은 세션에 있음 (워커가 다시 시작돼 세션이 바뀌면 다시 찾아야 함) */
   session: number;
+  /** 결과 줄을 닫음 */
+  seen?: boolean;
 };
 
 /** 빠른 포맷한 USB 등에서 찾을 수 있는 파일시스템 */
@@ -99,6 +101,14 @@ export function useDiskLost(
     }));
   }, []);
 
+  /** 결과를 보고 줄을 닫음 (찾은 것은 그대로) */
+  const hideLost = useCallback((imageKey: string, partition: number) => {
+    const key = lostKey(imageKey, partition);
+    setLosts((all) =>
+      all[key] ? { ...all, [key]: { ...all[key], seen: true } } : all
+    );
+  }, []);
+
   /** 탐색기에서 뺀 이미지의 것 */
   const forgetLost = useCallback((imageKey: string) => {
     const mine = (key: string) => key.startsWith(`${imageKey}|`);
@@ -120,5 +130,5 @@ export function useDiskLost(
     []
   );
 
-  return { losts, findLost, cancelLost, forgetLost, dropLost };
+  return { losts, findLost, cancelLost, hideLost, forgetLost, dropLost };
 }

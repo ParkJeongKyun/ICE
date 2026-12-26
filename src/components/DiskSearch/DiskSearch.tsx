@@ -29,6 +29,7 @@ import {
   entryState,
   mftNumber,
   parentPath,
+  skipsDeleted,
   unsearchedPartitions,
   type TimeKey,
 } from '@/utils/diskImage';
@@ -328,6 +329,9 @@ const SearchPanel: React.FC<{
 
   // 암호화됐거나 지원하지 않는 파티션: 그 안의 파일은 찾지 못함
   const unsearched = image?.info ? unsearchedPartitions(image.info) : [];
+  // 지워진 파일을 찾지 않는 파티션: 없다는 뜻으로 읽히지 않게
+  const noDeleted =
+    image?.info?.partitions.filter((p) => skipsDeleted(p.fs)) ?? [];
   const incomplete =
     !!current?.unread ||
     !!current?.cappedAt ||
@@ -582,6 +586,11 @@ const SearchPanel: React.FC<{
       {current && unsearched.length > 0 && (
         <Note $bad>
           {t('unsearched', { names: unsearched.map(partitionName).join(', ') })}
+        </Note>
+      )}
+      {kind === 'deleted' && noDeleted.length > 0 && (
+        <Note>
+          {t('noDeletedIn', { names: noDeleted.map(partitionName).join(', ') })}
         </Note>
       )}
       {!!current?.unread && (

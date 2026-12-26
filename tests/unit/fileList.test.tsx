@@ -14,6 +14,7 @@ import ko from '@/locales/ko/translation.json';
 const state = vi.hoisted(() => ({
   folders: {} as Record<string, unknown[]>,
   exported: [] as string[],
+  fs: 'fat32',
 }));
 vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   placeKey: (p: { path: string }) => p.path,
@@ -24,10 +25,11 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
       {
         key: 'k',
         file: new File([], 'd.img'),
-        info: { session: 1, partitions: [{ index: 1, fs: 'fat32' }] },
+        info: { session: 1, partitions: [{ index: 1, fs: state.fs }] },
       },
     ],
     folders: state.folders,
+    losts: {},
     selected: { imageKey: 'k', partition: 1, path: '/' },
   }),
 }));
@@ -43,6 +45,7 @@ vi.mock('@/contexts/ConfigContext/ConfigContext', () => ({
 vi.mock('@/components/DiskNav/DiskNav', () => ({ default: () => null }));
 vi.mock('@/components/DiskFileList/LostFolders', () => ({
   default: () => null,
+  LostButton: () => <button>찾기 단추</button>,
 }));
 vi.mock('@/hooks/useExportFiles', () => ({
   useExportFiles: () => ({
@@ -99,6 +102,47 @@ it('지워진 폴더를 찾아 줄이 밀리면 고른 것을 풂 (다른 파일
   rerender(ui());
   expect(chosen()).toEqual([]);
   expect(screen.queryByLabelText(ko.diskExplorer.exportChosen)).toBeNull();
+});
+
+it('맨 위 폴더에 시스템이 만든 것만 있으면 포맷했을 수 있다고, 지워진 파일을 찾지 않는 파일시스템은 그렇다고 알림', () => {
+  const entry = (name: string) => ({ name, path: `/${name}`, size: 0 });
+  const d = ko.diskExplorer;
+  const shown = (fs: string, names: string[]) => {
+    state.fs = fs;
+    state.folders = { '/': names.map(entry) };
+    const { unmount } = render(
+      <NextIntlClientProvider locale="ko" messages={ko} timeZone="UTC">
+        <DiskFileList />
+      </NextIntlClientProvider>
+    );
+    const notes = [
+      d.lostAbout,
+      d.formattedNtfs,
+      d.noDeleted.replace('{fs}', 'APFS'),
+    ].map((text) => !!screen.queryByText(text, { exact: false }));
+    const buttons = screen.queryAllByText('찾기 단추').length;
+    unmount();
+    return [...notes, buttons];
+  };
+  const system = ['System Volume Information'];
+  expect(shown('fat32', system)).toEqual([true, false, false, 1]);
+  expect(shown('exfat', [])).toEqual([true, false, false, 1]);
+  expect(shown('fat32', [...system, 'a.txt'])).toEqual([
+    false,
+    false,
+    false,
+    1,
+  ]);
+  expect(shown('ntfs', ['$MFT', '$RECYCLE.BIN', ...system])).toEqual([
+    false,
+    true,
+    false,
+    0,
+  ]);
+  expect(shown('ntfs', ['$MFT', 'Users'])).toEqual([false, false, false, 0]);
+  expect(shown('apfs', ['a.txt'])).toEqual([false, false, true, 0]);
+  expect(shown('ext4', ['lost+found'])).toEqual([false, false, false, 0]);
+  state.fs = 'fat32';
 });
 
 const ROW = 26;

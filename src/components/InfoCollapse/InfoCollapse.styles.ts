@@ -108,13 +108,15 @@ export const VerifyResult = styled.span<{ $bad?: boolean }>`
     $bad ? 'var(--ice-main-color-warning)' : 'var(--ice-main-color)'};
 `;
 
-/** 이유가 여럿이면 한 줄에 하나씩 */
-export const Reason = styled(VerifyResult)`
-  display: block;
-
-  & + & {
-    margin-top: 6px;
-  }
+/** 내용을 그대로 믿으면 안 되는 이유들: 한 줄에 하나씩, 이름만 강조 */
+export const Reasons = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--main-color);
+  /* 문장이라 낱말 중간에서 끊지 않음 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 `;
 
 export const NoDataMessage = styled.div`

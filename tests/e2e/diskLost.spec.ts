@@ -100,19 +100,47 @@ test('포맷한 exFAT: 원래 이름의 폴더와 사진을 찾아 표시 없이
   await checkPhotoAnalysis(page);
 });
 
-test('남은 폴더가 없으면 없다고 알림, 하위 폴더에는 단추가 없음', async ({
+test('파일이 있는 디스크: 안내 줄 없이 경로 줄에 단추만, 어느 폴더에서나 찾고 결과를 닫을 수 있음', async ({
   page,
 }) => {
   await page.goto('/ko');
   await openFile(page, FIXTURES.disk);
-  await expect(list(page)).toBeVisible({ timeout: 60_000 });
+  await expect(button(page, t.lostStart)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(t.lostAbout)).toHaveCount(0);
+  await node(page, 'DCIM').click();
+  await expect(
+    list(page).getByRole('row', { name: 'IMG_0001.JPG', exact: true })
+  ).toBeVisible();
   await button(page, t.lostStart).click();
   await expect(page.getByText(t.lostNone)).toBeVisible();
+  // 다른 폴더로 가도 결과가 보이고, 단추는 결과 줄에만
+  await node(page, 'ICETEST · FAT12').click();
+  await expect(page.getByText(t.lostNone)).toBeVisible();
+  await expect(button(page, t.lostStart)).toHaveCount(0);
   await expect(
     list(page).getByRole('row', { name: '$OrphanFiles' })
   ).toHaveCount(0);
-  await node(page, 'DCIM').click();
+  await button(page, t.lostHide).click();
   await expect(page.getByText(t.lostNone)).toHaveCount(0);
+  await expect(button(page, t.lostStart)).toBeVisible();
+});
+
+test('포맷한 디스크: 안내 줄에서 찾고, 찾은 폴더로 바로 감', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, formatted());
+  await expect(page.getByText(t.lostAbout)).toBeVisible({ timeout: 60_000 });
+  // 단추는 안내 줄에 하나만
+  await expect(button(page, t.lostStart)).toHaveCount(1);
+  await button(page, t.lostStart).click();
+  await button(page, t.lostOpen).click();
+  await expect(
+    list(page)
+      .getByRole('row', { name: /folder_/ })
+      .first()
+  ).toBeVisible();
+  await expect(button(page, t.lostOpen)).toHaveCount(0);
 });
 
 test('NTFS에는 단추가 없음 (지워진 폴더가 저절로 나옴)', async ({ page }) => {

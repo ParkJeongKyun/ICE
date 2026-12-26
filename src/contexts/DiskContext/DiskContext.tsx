@@ -184,6 +184,8 @@ interface DiskContextType {
   losts: Record<string, DiskLost>;
   findLost: (imageKey: string, partition: number) => Promise<void>;
   cancelLost: (imageKey: string, partition: number) => void;
+  /** 결과를 보고 줄을 닫음 */
+  hideLost: (imageKey: string, partition: number) => void;
   findContent: (
     key: string,
     what: ContentQuery,
@@ -453,12 +455,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [staleScan]
   );
-  const { losts, findLost, cancelLost, forgetLost, dropLost } = useDiskLost(
-    getDiskManager,
-    latestImage,
-    withSession,
-    onLostFound
-  );
+  const { losts, findLost, cancelLost, hideLost, forgetLost, dropLost } =
+    useDiskLost(getDiskManager, latestImage, withSession, onLostFound);
   // 이미지를 다시 열었으면(워커가 다시 시작됨) 찾은 폴더도 사라졌으므로, 읽어 둔 목록에서도 빼고 다시 찾게
   useEffect(() => {
     const gone = Object.entries(losts).filter(([key, lost]) => {
@@ -1086,6 +1084,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       losts,
       findLost,
       cancelLost,
+      hideLost,
       findContent,
       cancelContent,
       forgetContent,
@@ -1136,6 +1135,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       losts,
       findLost,
       cancelLost,
+      hideLost,
       findContent,
       cancelContent,
       forgetContent,

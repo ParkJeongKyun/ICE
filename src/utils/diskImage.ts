@@ -277,6 +277,27 @@ export const unsearchedPartitions = (info: Pick<DiskImageInfo, 'partitions'>) =>
     (p) => !p.fs && !NO_FILES.includes(p.type.toUpperCase())
   );
 
+/** 주인을 잃은 지워진 것들을 모아 둔 폴더 */
+export const ORPHANS_PATH = '/$OrphanFiles';
+
+/** 지워진 파일을 찾지 않는 파일시스템 (없는 것과 구별해 알림) */
+export const skipsDeleted = (fs: string) => fs === 'hfs' || fs === 'apfs';
+
+// 포맷하자마자 저절로 생기는 것들 ($로 시작하는 것과 함께)
+const MADE_BY_SYSTEM = [
+  'system volume information',
+  'lost+found',
+  '.fseventsd',
+  '.spotlight-v100',
+  '.trashes',
+];
+/** 맨 위 폴더에 사용자의 파일이 하나도 없는지 (지워진 것도 없음): 포맷했을 수 있음 */
+export const looksFormatted = (root: Pick<DiskEntry, 'name'>[]) =>
+  root.every(
+    ({ name }) =>
+      name.startsWith('$') || MADE_BY_SYSTEM.includes(name.toLowerCase())
+  );
+
 /** 화면에 보일 파일시스템 이름 */
 export const fsName = (fs: string) =>
   ({

@@ -26,9 +26,12 @@ import {
   mftNumber,
   parentPath,
   pathCrumbs,
+  fsName,
+  looksFormatted,
+  skipsDeleted,
 } from '@/utils/diskImage';
-import { canFindLost } from '@/hooks/useDiskLost';
-import LostFolders from './LostFolders';
+import { canFindLost, lostKey } from '@/hooks/useDiskLost';
+import LostFolders, { LostButton } from './LostFolders';
 import DiskPane from '@/components/DiskPane/DiskPane';
 import DiskNav from '@/components/DiskNav/DiskNav';
 import FoldButton from '@/components/TabWindow/FoldButton';
@@ -97,6 +100,7 @@ const DiskFileList: React.FC = () => {
     openFile,
     download,
     exporting,
+    losts,
   } = useDisk();
   const partitionName = usePartitionName();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({
@@ -153,6 +157,17 @@ const DiskFileList: React.FC = () => {
   const isActive = (e: DiskEntry) => isSourceOf(source, placeOf(e.path));
   const hasIds = rows.some((e) => e.id);
   const deletedCount = rows.filter((e) => e.deleted).length;
+
+  const atRoot = selected.path === '/';
+  const formatted = !!entries && looksFormatted(entries);
+  // 빈 자리에서 옛 폴더를 찾을 수 있는 파티션
+  const place = canFindLost(part.fs) &&
+    image.info && {
+      imageKey: image.key,
+      partition: part.index,
+      session: image.info.session,
+    };
+  const lost = losts[lostKey(image.key, part.index)];
 
   const go = (path: string) => {
     select(placeOf(path));
@@ -246,6 +261,10 @@ const DiskFileList: React.FC = () => {
             </React.Fragment>
           ))}
         </Crumbs>
+        {/* 비어 있으면 아래 안내 줄에 */}
+        {place && entries && !(atRoot && formatted && !lost) && (
+          <LostButton {...place} />
+        )}
         <HeaderBtn
           type="button"
           title={t(chosen.size ? 'exportChosen' : 'exportFolder')}
@@ -257,12 +276,17 @@ const DiskFileList: React.FC = () => {
         </HeaderBtn>
       </PathRow>
       {isPartial(entries) && <Note $bad>{t('folderPartial')}</Note>}
-      {selected.path === '/' && canFindLost(part.fs) && image.info && (
-        <LostFolders
-          imageKey={image.key}
-          partition={part.index}
-          session={image.info.session}
-        />
+      {place && <LostFolders {...place} path={selected.path} open={go} />}
+      {atRoot && place && formatted && !lost && (
+        <Note>
+          {t('lostAbout')} <LostButton {...place} />
+        </Note>
+      )}
+      {atRoot && part.fs === 'ntfs' && formatted && (
+        <Note>{t('formattedNtfs')}</Note>
+      )}
+      {atRoot && skipsDeleted(part.fs) && (
+        <Note>{t('noDeleted', { fs: fsName(part.fs) })}</Note>
       )}
 
       <ResultGrid

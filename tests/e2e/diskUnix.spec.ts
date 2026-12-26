@@ -46,6 +46,23 @@ test('HFS+: 리소스 포크를 따로 열어 봄', async ({ page }, info) => {
   ).toBeVisible({
     timeout: 60_000,
   });
+  // 지워진 파일을 찾지 않는다는 것을 목록과 찾기에서 알림
+  await expect(
+    page.getByText(t.noDeleted.replace('{fs}', 'HFS+'))
+  ).toBeVisible();
+  await page.getByRole('button', { name: t.search, exact: true }).click();
+  const skipped = page.getByText(t.noDeletedIn.replace('{names}', ''));
+  await expect(page.getByRole('region', { name: t.searchAll })).toContainText(
+    'fork.txt'
+  );
+  await expect(skipped).toHaveCount(0);
+  await page
+    .getByRole('region', { name: t.searchAll })
+    .getByRole('combobox')
+    .last()
+    .selectOption({ label: t.kindDeleted });
+  await expect(skipped).toBeVisible();
+  await page.getByRole('button', { name: t.files, exact: true }).click();
   await node(page, 'fork.txt:rsrc').click();
   await expect(page.getByRole('tab', { name: 'fork.txt:rsrc' })).toBeVisible();
   await expect(page.getByText('13 B (13 Byte)')).toBeVisible();

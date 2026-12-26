@@ -10,6 +10,7 @@ import {
   entryState,
   ewfDetails,
   hasStoredHash,
+  skipsDeleted,
   TIME_KEYS,
 } from '@/utils/diskImage';
 import {
@@ -123,6 +124,9 @@ export function useReport() {
                 const check = verifications[image.key];
                 const checked = check && 'md5' in check ? check : undefined;
                 const from = originOf(image.file);
+                const skipped = (image.info?.partitions ?? []).filter((p) =>
+                  skipsDeleted(p.fs)
+                );
                 return {
                   title: image.file.name,
                   rows: present([
@@ -153,6 +157,13 @@ export function useReport() {
                               ? 'noStoredHash'
                               : 'notVerified'
                           ),
+                    ],
+                    [
+                      tDisk('deleted'),
+                      skipped.length > 0 &&
+                        tDisk('noDeletedIn', {
+                          names: skipped.map(partitionName).join(', '),
+                        }),
                     ],
                     [tDisk('md5Now'), checked?.md5],
                     [tDisk('sha1Now'), checked?.sha1],

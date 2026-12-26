@@ -38,6 +38,7 @@ import {
   isoTime,
   looksLikeDiskImage,
   mftNumber,
+  skipsDeleted,
   unsearchedPartitions,
 } from '@/utils/diskImage';
 import type { DiskEntry } from '@/types/worker/analysis.worker.types';
@@ -396,6 +397,8 @@ function createTools(state: () => AppState): ToolDefinition[] {
             filesystem: p.fs || null,
             ...(p.kind && { unsupportedFilesystem: p.kind }),
             ...(p.encrypted && { encrypted: true }),
+            // 없는 것과 구별하게
+            ...(skipsDeleted(p.fs) && { deletedFilesSearched: false }),
             ...(p.also && {
               warning: `Traces of another filesystem (${p.also}) are in the same place; the files shown may be from before a reformat.`,
             }),

@@ -45,7 +45,7 @@
     },
     {
       "q": "Can I see deleted files?",
-      "a": "Yes, when the filesystem still has a record of them. If another file has overwritten the data, or the content is not certain, ICE marks it as overwritten, position assumed or content uncertain. On a quick-formatted USB drive (FAT or exFAT), Find Deleted Folders recovers folders and files from before the format. Files from before a format on NTFS and deleted partitions are not searched."
+      "a": "Yes, when the filesystem still has a record of them. If another file has overwritten the data, or the content is not certain, ICE marks it as overwritten, position assumed or content uncertain. On a quick-formatted USB drive (FAT or exFAT), Find Deleted Folders recovers folders and files from before the format. Files from before a format on NTFS, deleted files on Mac volumes (HFS+, APFS) and deleted partitions are not searched."
     },
     {
       "q": "Can it show what was done on a Windows computer?",
@@ -427,7 +427,7 @@
       "partitionOutside": "Partitions outside the image were left out. The image may be cut off",
       "partitionCut": "A partition extends past the end of the image. The image may be cut off and some content missing"
     },
-    "recovery": "Recovery",
+    "recovery": "Content Status",
     "noTimeZone": "no time zone recorded",
     "title": "Explorer",
     "open": "Browse Files Inside",
@@ -622,8 +622,14 @@
     "resultsOf": "Results below are for \"{query}\".",
     "use_unsure": "In use (file not confirmed)",
     "contentRawOnly": "{names}: ICE cannot read files in these partitions, so only the raw bytes were searched.",
-    "emptyRoot": "No files. The disk may have been formatted or emptied. Use Content above to search what is left on the disk.",
-    "lostAbout": "Folders from before a format or deletion may remain in free space.",
+    "emptyRoot": "No files. Use Content above to search what is left on the disk.",
+    "lostAbout": "This disk may have been formatted. You can check whether old folders remain in free space.",
+    "lostHide": "Close Result",
+    "lostOpen": "Show Found Folders",
+    "lostHint": "Searches the free space of this whole partition, not just this folder, for folders from before a format or deletion. Large disks take a long time.",
+    "formattedNtfs": "Only system files are here. ICE does not search NTFS for files from before a format; use Content above to search what is left on the disk.",
+    "noDeleted": "ICE does not look for deleted files on {fs}. Not seeing any does not mean there are none.",
+    "noDeletedIn": "Partitions not searched for deleted files: {names}",
     "lostStart": "Find Deleted Folders",
     "lostAgain": "Search Again",
     "lostRunning": "Searching free space for deleted folders: {percent}%",

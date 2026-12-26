@@ -12,7 +12,7 @@ import {
   ContentDiv,
   NameTimes,
   NoDataMessage,
-  Reason,
+  Reasons,
   VerifyResult,
 } from '../InfoCollapse.styles';
 import { getBytes } from '@/utils/formatters';
@@ -142,11 +142,20 @@ const FileInfoCollapse: React.FC = () => {
                   <ContentDiv>
                     <CellHeaderDiv>{t('diskExplorer.recovery')}</CellHeaderDiv>
                     <CellBodyDiv>
-                      {recovery.map((text) => (
-                        <Reason key={text} $bad>
-                          {text}
-                        </Reason>
-                      ))}
+                      <Reasons>
+                        {recovery.map((text) => {
+                          // "덮어써짐: 설명" (이름이 없는 것은 설명만)
+                          const [name, about] = text.split(/: (.*)/s);
+                          return (
+                            <div key={text}>
+                              {about && (
+                                <VerifyResult $bad>{name}: </VerifyResult>
+                              )}
+                              {about || name}
+                            </div>
+                          );
+                        })}
+                      </Reasons>
                     </CellBodyDiv>
                   </ContentDiv>
                 )}
