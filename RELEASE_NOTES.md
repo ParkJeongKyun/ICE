@@ -26,6 +26,7 @@
   - Wrong map position for photos with empty or invalid GPS.
   - A damaged photo no longer blocks the next one.
   - OLE dates one second early, PE certificate offsets, `0x` input in the hex converter.
+  - On phones, the notes window can be moved and resized, and input text is no longer oversized.
 - **Privacy Policy** ([#33](https://github.com/ParkJeongKyun/ICE/issues/33))
 
 ICE is not a certified tool. Check important results with another tool. ([Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits))
@@ -61,6 +62,7 @@ ICE is not a certified tool. Check important results with another tool. ([Accura
   - GPS 값이 비었거나 잘못된 사진의 지도 위치
   - 손상된 사진 다음에 연 사진이 분석되지 않는 문제
   - 1초 빠른 OLE 날짜, PE 인증서 위치, Hex 변환의 `0x` 입력
+  - 휴대폰에서 메모창 이동과 크기 조절, 입력란의 글자 크기
 - **개인정보 처리방침** ([#33](https://github.com/ParkJeongKyun/ICE/issues/33))
 
 ICE는 공인 인증을 받은 도구가 아닙니다. 중요한 결과는 다른 도구로도 확인하세요. ([엔진과 신뢰도](https://docs.ice-forensic.com/ko/ice/guide/accuracy))
