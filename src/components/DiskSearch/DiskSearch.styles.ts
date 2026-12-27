@@ -118,7 +118,7 @@ export const CONTENT_COLUMNS: Columns = [
   '110px minmax(160px, 3fr) minmax(160px, 3fr) 76px calc(24px + 2 * var(--touch-row))',
   '100px minmax(120px, 1fr) minmax(120px, 1fr) calc(24px + 2 * var(--touch-row))',
   // 가운데가 가장 좁을 때(240px)에도 옆으로 넘치지 않게
-  '84px minmax(56px, 1fr) minmax(56px, 1fr) calc(24px + 2 * var(--touch-row))',
+  'minmax(84px, 92px) minmax(56px, 1fr) minmax(56px, 1fr) calc(24px + 2 * var(--touch-row))',
 ];
 
 /** 찾은 곳과 앞뒤 (찾은 곳은 바탕색으로) */

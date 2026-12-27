@@ -78,7 +78,7 @@ const ContentPanel: React.FC<{
   const open = async (r?: ContentRow) => {
     if (!r) return;
     const at = inFile(r);
-    // 파일의 내용이 아닌 자리 (어느 파일에도 들지 않음, 파일 슬랙, MFT 레코드 안):
+    // 파일의 내용이 아닌 자리 (어느 파일에도 들지 않음, 파일 슬랙, MFT 레코드 안, 압축된 바이트):
     // 원시 이미지는 이미지 파일의 그 자리가 곧 디스크의 그 자리이므로 그리로
     if (
       at === undefined &&
@@ -321,9 +321,12 @@ const ContentPanel: React.FC<{
               onDoubleClick={() => open(r)}
             >
               <Cell role="gridcell" $muted>
-                {r.disk === undefined
-                  ? '-'
-                  : shortOffset(r.disk, config.ui.numberBase)}
+                {/* 칸이 좁아 잘리면 잘렸다는 표시를 (끝자리가 빠져 다른 오프셋으로 읽히지 않게) */}
+                <span>
+                  {r.disk === undefined
+                    ? '-'
+                    : shortOffset(r.disk, config.ui.numberBase)}
+                </span>
               </Cell>
               <Cell role="gridcell">
                 <ContentText>
