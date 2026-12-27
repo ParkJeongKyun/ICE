@@ -154,6 +154,10 @@ test('CP949 한글: 자동으로 알아보고, 끌어 고르면 헥스의 같은
   await choose(encoding(page), 'UTF-8');
   await expect(text(page)).toContainText('\uFFFD');
   await openFile(page, FIXTURES.jpeg);
+  // 다 열리기 전에 누르면 새로 연 탭으로 다시 넘어감
+  await expect(
+    page.getByRole('tab', { name: 'sample.jpg', selected: true })
+  ).toBeVisible();
   await page.getByRole('tab', { name: '메모.txt' }).click();
   await expect(encoding(page)).toHaveText('UTF-8');
 });
@@ -279,6 +283,7 @@ test('없는 바이트를 고르지 않음: 마지막 줄의 오른쪽과 아래
     mimeType: '',
     buffer: Buffer.from('abc\nlast'),
   });
+  await expect(text(page)).toContainText('last');
   const last = await boxOf(page, 'last');
   await page.mouse.click(last.right + 60, last.y);
   await expect.poll(() => selectedOffset(page)).toBe(7);
@@ -301,6 +306,7 @@ test('없는 바이트를 고르지 않음: 마지막 줄의 오른쪽과 아래
     mimeType: '',
     buffer: Buffer.from('אבגד'),
   });
+  await expect(text(page)).toContainText('אבגד');
   for (const [i, char] of [...'אבגד'].entries()) {
     const box = await boxOf(page, char);
     await page.mouse.click((box.left + box.right) / 2, box.y);

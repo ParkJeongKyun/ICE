@@ -7,11 +7,16 @@ export function trackDrag(
   onEnd: () => void
 ) {
   let moved = false;
+  // 빠르게 끌고 떼면 크로미엄(안드로이드, 리눅스)이 스크롤이 이어지는 줄 알고 다음 누름을 한 번 무시함
+  const noScroll = (e: TouchEvent) => {
+    if (e.cancelable) e.preventDefault();
+  };
   const move = (e: PointerEvent) => {
     moved = true;
     onMove(e);
   };
   const stop = () => {
+    window.removeEventListener('touchmove', noScroll);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
@@ -20,6 +25,7 @@ export function trackDrag(
     stop();
     if (moved) onEnd();
   };
+  window.addEventListener('touchmove', noScroll, { passive: false });
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
