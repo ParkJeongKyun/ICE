@@ -66,14 +66,14 @@ export const ResizeHandle = styled.div`
   }
 
   /* 손가락: 5px는 잡기 어려워 손잡이 줄을 따로 두고 가운데에 잡는 막대를 보임
-     (위 줄을 덮지 않게 겹치지 않고 자리를 차지함) */
+     (위 줄을 덮지 않게 겹치지 않고 자리를 차지함, 아래쪽 선은 감싼 칸의 테두리) */
   @media ${COARSE} {
     display: flex;
     align-items: center;
     justify-content: center;
     height: 14px;
     background: none;
-    border-bottom: 1px solid var(--main-line-color);
+    border-top: 1px solid var(--main-line-color);
 
     &::before {
       position: static;

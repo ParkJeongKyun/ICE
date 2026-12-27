@@ -3,7 +3,7 @@
  */
 import { expect, test } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import { FIXTURES, openFile } from './helpers';
+import { FIXTURES, openFile, waitForAppReady } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -92,7 +92,7 @@ test('이미지를 더 열면 그 이미지가 트리 안에 보이고, 탐색�
 test.describe('손가락으로 쓰는 기기', () => {
   test.use({ isMobile: true });
 
-  test('줄과 단추가 누르기 쉽게 크고, 긴 목록을 내려도 줄이 어긋나지 않음, 입력 칸은 16px', async ({
+  test('줄과 단추가 누르기 쉽게 크고, 긴 목록을 내려도 줄이 어긋나지 않음, 입력 칸도 주변과 같은 크기', async ({
     page,
   }) => {
     await page.goto('/ko');
@@ -120,8 +120,115 @@ test.describe('손가락으로 쓰는 기기', () => {
     const box = (await download.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(28);
     const sizes = await page
-      .locator('input:visible, select:visible, textarea:visible')
+      .locator('input:visible:not([type=file]), textarea:visible')
       .evaluateAll((all) => all.map((el) => getComputedStyle(el).fontSize));
-    expect(new Set(sizes)).toEqual(new Set(['16px']));
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) expect(parseFloat(size)).toBeLessThanOrEqual(13);
+  });
+});
+
+for (const [name, userAgent, guarded] of [
+  [
+    '아이폰',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    true,
+  ],
+  [
+    '안드로이드',
+    'Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+    false,
+  ],
+] as const)
+  test.describe(name, () => {
+    test.use({ isMobile: true, hasTouch: true, userAgent });
+
+    test('입력 칸을 누를 때의 확대는 아이폰에서만 막음', async ({ page }) => {
+      await page.goto('/ko');
+      await waitForAppReady(page);
+      const content = await page
+        .locator('meta[name="viewport"]')
+        .getAttribute('content');
+      expect(content!.includes('maximum-scale=1')).toBe(guarded);
+      // 다른 페이지로 옮겨도 그대로
+      await page.goto('/ko/docs');
+      await expect
+        .poll(async () =>
+          (await page
+            .locator('meta[name="viewport"]')
+            .getAttribute('content'))!.includes('maximum-scale=1')
+        )
+        .toBe(guarded);
+    });
+  });
+
+test.describe('휴대폰의 메모창', () => {
+  test.use({ isMobile: true });
+
+  test('끌어 옮기고 아래 막대로 높이를 바꾸며, 닫았다 열어도 그 자리', async ({
+    page,
+  }) => {
+    await page.goto('/ko');
+    await waitForAppReady(page);
+    const button = page.getByRole('button', { name: ko.bookmarks.openMemo });
+    await button.tap();
+    const memo = page.getByRole('dialog', { name: ko.bookmarks.memo });
+    await expect(memo).toBeVisible();
+    // 자판이 바로 올라와 화면을 가리지 않게
+    await expect(memo.getByRole('textbox').last()).not.toBeFocused();
+
+    /** 손가락으로 끎 */
+    const cdp = await page.context().newCDPSession(page);
+    const drag = async (x: number, y: number, dy: number) => {
+      const at = (moved: number) => [{ x, y: y + moved }];
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: at(0),
+      });
+      for (const part of [0.3, 0.6, 1])
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: at(dy * part),
+        });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    };
+    const before = (await memo.boundingBox())!;
+    await drag(before.x + 100, before.y + 20, -200);
+    const moved = (await memo.boundingBox())!;
+    expect(moved.y).toBeCloseTo(before.y - 200, 0);
+    expect(moved.height).toBeCloseTo(before.height, 0);
+
+    const grip = (await memo.locator('[data-grip=s]').boundingBox())!;
+    expect(grip.height).toBeGreaterThanOrEqual(14);
+    await drag(grip.x + grip.width / 2, grip.y + grip.height / 2, 80);
+    const taller = (await memo.boundingBox())!;
+    expect(taller.y).toBeCloseTo(moved.y, 0);
+    expect(taller.height).toBeCloseTo(moved.height + 80, 0);
+
+    await button.tap();
+    await expect(memo).toBeHidden();
+    await page.reload();
+    await waitForAppReady(page);
+    await button.tap();
+    expect(await memo.boundingBox()).toEqual(taller);
+
+    // 자판이 올라오면 그 위로, 내려가면 제자리
+    const keyboard = (height: number) =>
+      page.evaluate((h) => {
+        const seen = window.visualViewport!;
+        Object.defineProperty(seen, 'height', { value: h, configurable: true });
+        seen.dispatchEvent(new Event('resize'));
+      }, height);
+    await keyboard(420);
+    await expect
+      .poll(async () => {
+        const box = (await memo.boundingBox())!;
+        return box.y + box.height;
+      })
+      .toBeLessThanOrEqual(420);
+    await keyboard(844);
+    await expect.poll(() => memo.boundingBox()).toEqual(taller);
   });
 });

@@ -281,14 +281,16 @@ test.describe('사건 메모창', () => {
     expect(await box.boundingBox()).toEqual(end);
   });
 
-  test('휴대폰에서는 화면 위쪽에 붙음 (자판에 가리지 않게)', async ({
+  test('휴대폰에서도 화면 안에 들어오고 단추가 가려지지 않음', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/ko');
     await toggle(page).click();
     const box = (await windowOf(page).boundingBox())!;
-    expect([box.x, box.y, box.width]).toEqual([0, 0, 390]);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y).toBeGreaterThan(0);
     expect(box.height).toBeLessThan(844 / 2);
     await expect(button(page, t.save)).toBeInViewport();
   });

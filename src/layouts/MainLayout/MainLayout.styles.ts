@@ -368,7 +368,7 @@ export const IceMobilePanelGrip = styled.div`
 `;
 
 // 모바일 탭 바 (PC에서는 숨김, 모바일에서만 표시)
-export const IceMobileTabBar = styled.div<{ $folded: boolean }>`
+export const IceMobileTabBar = styled.div`
   display: none;
 
   @media (max-width: ${BREAKPOINTS.mobile}) {
@@ -379,9 +379,7 @@ export const IceMobileTabBar = styled.div<{ $folded: boolean }>`
     height: calc(25px + var(--touch-bar));
     flex-shrink: 0;
     background-color: var(--main-bg-color);
-    /* 위쪽 선은 바로 위 높이 손잡이가 그음 (접으면 손잡이가 없음) */
-    ${(props) =>
-      props.$folded && 'border-top: 1px solid var(--main-line-color);'}
+    border-top: 1px solid var(--main-line-color);
     align-items: stretch;
     justify-content: stretch;
   }

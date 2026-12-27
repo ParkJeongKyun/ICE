@@ -7,6 +7,7 @@ import type { Viewport } from 'next';
 import JsonLd from './JsonLd';
 import GoogleScripts from '../GoogleScripts';
 import ThemeInitializer from '@/components/common/ThemeInitializer';
+import InputZoomGuard from '@/components/common/InputZoomGuard';
 import { THEME_AND_LOCALE_SCRIPT } from '@/constants/themeScript';
 import { CRITICAL_CSS } from '@/components/common/CriticalCss';
 import { SITE_URL } from '@/constants/site';
@@ -68,6 +69,7 @@ export default async function LocaleLayout({
 
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeInitializer />
+          <InputZoomGuard />
           <MessageProvider>{children}</MessageProvider>
         </NextIntlClientProvider>
 

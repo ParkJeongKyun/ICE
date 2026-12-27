@@ -12,6 +12,7 @@ import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import { usePartitionName } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
+import { COARSE } from '@/constants/touch';
 import { useFloatingWindow } from '@/hooks/useFloatingWindow';
 import { useSelectedRange } from '@/hooks/useSelectedRange';
 import { hasCase } from '@/utils/caseDraft';
@@ -23,7 +24,6 @@ import {
   Fields,
   Header,
   MemoButton,
-  SHEET,
   Status,
   Text,
   Title,
@@ -87,10 +87,11 @@ const MemoWindow: React.FC = () => {
   const { dateFormat, timeZone } = config.ui;
 
   // 열면 바로 쓸 수 있게 (처음에는 글 끝에서, 다시 열면 쓰던 자리에서)
+  // 휴대폰은 자판이 화면을 가리므로 글 칸을 눌렀을 때만
   const opened = useRef(false);
   useEffect(() => {
     const el = text.current;
-    if (!memoOpen || !el) return;
+    if (!memoOpen || !el || window.matchMedia(COARSE).matches) return;
     el.focus();
     if (!opened.current) el.setSelectionRange(el.value.length, el.value.length);
     opened.current = true;
@@ -151,8 +152,7 @@ const MemoWindow: React.FC = () => {
       <Header
         onPointerDown={(e) => {
           const onButton = (e.target as Element).closest('button');
-          if (!onButton && !window.matchMedia(SHEET).matches)
-            startDrag(e, 'move');
+          if (!onButton) startDrag(e, 'move');
         }}
       >
         <NoteIcon width={14} height={14} />

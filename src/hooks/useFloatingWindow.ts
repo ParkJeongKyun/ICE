@@ -69,9 +69,23 @@ const isRect = (v: unknown): v is Rect =>
     Number.isFinite((v as Rect)[k])
   );
 
+/** 창을 둘 수 있는 곳: 상태 표시줄 위, 휴대폰 자판이 올라왔으면 자판 위 (top: 화면이 밀려 올라간 만큼) */
+function readView(bottom: number) {
+  const height = window.innerHeight - bottom;
+  const seen = window.visualViewport;
+  // 손가락으로 확대한 것은 자판이 아님
+  const keyboard = seen && seen.scale <= 1.01 && seen.height < height;
+  return {
+    width: window.innerWidth,
+    height: keyboard ? seen.height : height,
+    top: keyboard ? seen.offsetTop : 0,
+  };
+}
+
 /**
  * 끌어 옮기고 크기를 바꾸는 떠 있는 창
- * 자리와 크기는 브라우저에 기억하고 (저장할 수 없으면 이번에만), 화면이 작아지면 그 안으로 들여놓음
+ * 자리와 크기는 브라우저에 기억하고 (저장할 수 없으면 이번에만), 화면이 작아지거나 자판이 올라오면
+ * 그동안만 그 안으로 들여놓음
  * bottom: 아래에 비워 둘 높이 (상태 표시줄)
  */
 export function useFloatingWindow(
@@ -80,13 +94,10 @@ export function useFloatingWindow(
   initial: Pick<Rect, 'width' | 'height'>,
   bottom: number
 ) {
-  const view = useCallback(
-    () => ({ width: window.innerWidth, height: window.innerHeight - bottom }),
-    [bottom]
-  );
   // 브라우저에서 열 때만 그리므로 바로 화면 크기를 읽음
-  const [rect, setRect] = useState<Rect>(() => {
-    const v = view();
+  const [view, setView] = useState(() => readView(bottom));
+  // 사용자가 정한 자리
+  const [placed, setPlaced] = useState<Rect>(() => {
     let saved: unknown;
     try {
       saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
@@ -94,33 +105,34 @@ export function useFloatingWindow(
       // 저장소를 쓸 수 없거나 값이 깨졌으면 처음 자리로
     }
     // 처음 자리: 오른쪽 아래
-    return fitRect(
-      isRect(saved) ? saved : { x: v.width, y: v.height, ...initial },
-      min,
-      v
-    );
+    return isRect(saved)
+      ? saved
+      : fitRect({ x: view.width, y: view.height, ...initial }, min, view);
   });
-  const now = useRef(rect);
-  now.current = rect;
+  const shown = fitRect(placed, min, view);
+  const now = useRef({ placed, shown });
+  now.current = { placed, shown };
   const stopDrag = useRef<(() => void) | null>(null);
 
   const minWidth = min.width;
   const minHeight = min.height;
   useEffect(() => {
-    const onResize = () =>
-      setRect((r) =>
-        fitRect(r, { width: minWidth, height: minHeight }, view())
-      );
+    const onResize = () => setView(readView(bottom));
+    const seen = window.visualViewport;
     window.addEventListener('resize', onResize);
+    seen?.addEventListener('resize', onResize);
+    seen?.addEventListener('scroll', onResize);
     return () => {
       window.removeEventListener('resize', onResize);
+      seen?.removeEventListener('resize', onResize);
+      seen?.removeEventListener('scroll', onResize);
       stopDrag.current?.();
     };
-  }, [minWidth, minHeight, view]);
+  }, [bottom]);
 
   const keep = useCallback(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(now.current));
+      localStorage.setItem(storageKey, JSON.stringify(now.current.placed));
     } catch {
       // 저장 못 해도 이번에는 그대로 씀
     }
@@ -131,25 +143,25 @@ export function useFloatingWindow(
       if (e.button !== 0) return;
       e.preventDefault();
       stopDrag.current?.();
-      const start = now.current;
+      const start = now.current.shown;
       const { clientX, clientY } = e;
       stopDrag.current = trackDrag(
         (ev) =>
-          setRect(
+          setPlaced(
             dragRect(
               start,
               grip,
               ev.clientX - clientX,
               ev.clientY - clientY,
               { width: minWidth, height: minHeight },
-              view()
+              readView(bottom)
             )
           ),
         keep
       );
     },
-    [keep, minWidth, minHeight, view]
+    [keep, minWidth, minHeight, bottom]
   );
 
-  return { rect, startDrag };
+  return { rect: { ...shown, y: shown.y + view.top }, startDrag };
 }

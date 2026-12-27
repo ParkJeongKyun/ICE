@@ -1,9 +1,7 @@
 import styled, { css } from 'styled-components';
 import { Btn } from '@/components/common/Btn/PrivacyBtn';
+import { COARSE } from '@/constants/touch';
 import type { Grip } from '@/hooks/useFloatingWindow';
-
-/** 이보다 좁으면 창 대신 화면 위쪽에 붙임 (아래에서 올라오는 자판에 가리지 않게) */
-export const SHEET = '(max-width: 640px)';
 
 export const MemoButton = styled(Btn)<{ $open: boolean }>`
   gap: 4px;
@@ -43,16 +41,6 @@ export const Window = styled.section`
   &:focus-within {
     border-color: var(--ice-main-color);
   }
-
-  @media ${SHEET} {
-    /* 끌어 정한 자리(인라인 style)보다 우선 */
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: 45dvh !important;
-    border-width: 0 0 1px;
-    border-radius: 0 0 8px 8px;
-  }
 `;
 
 export const Header = styled.header`
@@ -66,9 +54,8 @@ export const Header = styled.header`
   touch-action: none;
   user-select: none;
 
-  @media ${SHEET} {
+  @media ${COARSE} {
     height: 40px;
-    cursor: default;
   }
 `;
 
@@ -100,13 +87,6 @@ export const Fields = styled.div`
     flex: 1;
     min-width: 0;
   }
-
-  @media ${SHEET} {
-    input {
-      /* 16px보다 작으면 아이폰이 화면을 확대함 */
-      font-size: 16px;
-    }
-  }
 `;
 
 export const CloseButton = styled.button.attrs({ type: 'button' })`
@@ -128,7 +108,7 @@ export const CloseButton = styled.button.attrs({ type: 'button' })`
     background-color: var(--main-hover-color);
   }
 
-  @media ${SHEET} {
+  @media ${COARSE} {
     width: 36px;
     height: 36px;
   }
@@ -152,11 +132,6 @@ export const Text = styled.textarea`
     color: var(--main-color);
     opacity: 0.5;
   }
-
-  @media ${SHEET} {
-    /* 16px보다 작으면 아이폰이 화면을 확대함 */
-    font-size: 16px;
-  }
 `;
 
 export const Tools = styled.div`
@@ -167,7 +142,7 @@ export const Tools = styled.div`
   padding: 6px 10px;
   border-top: 1px solid var(--main-line-color);
 
-  @media ${SHEET} {
+  @media ${COARSE} {
     button {
       min-height: 32px;
     }
@@ -235,6 +210,39 @@ const line = {
   `,
 };
 
+/** 손가락으로 잡을 때 창 바깥쪽으로 더 넓히는 만큼 (안의 단추를 가리지 않게) */
+const outward: Record<Exclude<Grip, 'move' | 's'>, string> = {
+  n: '-10px 0 0',
+  w: '0 0 0 -10px',
+  e: '0 -10px 0 0',
+  nw: '-10px 0 0 -10px',
+  ne: '-10px -10px 0 0',
+  sw: '0 0 -10px -10px',
+  se: '0 -10px -10px 0',
+};
+const bar = css`
+  position: relative;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: auto;
+  height: 14px;
+  border-top: 1px solid var(--main-line-color);
+
+  &::before {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--main-line-color);
+  }
+  &:active::before {
+    background: var(--ice-main-color);
+  }
+`;
+
 /** 변과 모서리를 끌어 크기를 바꿈 */
 export const Edge = styled.div<{ $grip: Exclude<Grip, 'move'> }>`
   position: absolute;
@@ -243,7 +251,11 @@ export const Edge = styled.div<{ $grip: Exclude<Grip, 'move'> }>`
   touch-action: none;
   ${({ $grip }) => line[$grip]}
 
-  @media ${SHEET} {
-    display: none;
+  /* 손가락: 아래쪽은 다른 칸처럼 잡는 막대가 있는 줄로, 나머지는 바깥으로 넓힘 */
+  @media ${COARSE} {
+    ${({ $grip }) =>
+      $grip === 's'
+        ? bar
+        : `&::after { content: ''; position: absolute; inset: ${outward[$grip]}; }`}
   }
 `;

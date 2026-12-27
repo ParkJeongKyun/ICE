@@ -118,9 +118,5 @@ export const CRITICAL_CSS = `
       --touch-row: ${TOUCH_ROW}px;
       --touch-bar: ${TOUCH_BAR}px;
     }
-    /* 16px보다 작으면 아이폰이 누를 때 화면을 확대함 */
-    input, textarea, select {
-      font-size: 16px !important;
-    }
   }
 `;

@@ -232,7 +232,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
         )}
 
         {!idle && (
-          <IceMobileTabBar $folded={mobileFolded}>
+          <IceMobileTabBar>
             <IceMobileTabButton
               $active={!mobileFolded && mobileTab === 'info'}
               onClick={() => openMobileTab('info')}
