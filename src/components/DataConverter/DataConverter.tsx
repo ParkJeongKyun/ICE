@@ -13,7 +13,13 @@ type ConvertMode = 'base64' | 'hex';
 const DataConverter: React.FC = () => {
   const t = useTranslations();
   const [inputValue, setInputValue] = useState('');
-  const [outputValue, setOutputValue] = useState('');
+  // lossy: 디코딩 결과에 UTF-8 글이 아닌 바이트가 있었음
+  const [{ text: outputValue, lossy }, setOutput] = useState({
+    text: '',
+    lossy: false,
+  });
+  const setOutputValue = (text: string, lossy = false) =>
+    setOutput({ text, lossy });
   const [mode, setMode] = useState<ConvertMode>('base64');
 
   const canEncode = useMemo(() => inputValue.length > 0, [inputValue]);
@@ -38,6 +44,15 @@ const DataConverter: React.FC = () => {
     return base64 + '='.repeat(paddingNeeded);
   };
 
+  /** 디코딩한 바이트를 글로: UTF-8 글이 아니면 그렇다고 알림 (�로 바뀐 것을 원래 값으로 알지 않게) */
+  const showDecoded = (bytes: Uint8Array) => {
+    try {
+      setOutputValue(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    } catch {
+      setOutputValue(new TextDecoder().decode(bytes), true);
+    }
+  };
+
   // Base64 encode/decode
   const handleBase64 = (type: 'encode' | 'decode') => {
     try {
@@ -52,7 +67,7 @@ const DataConverter: React.FC = () => {
         if (!normalized) throw new Error('Invalid Base64');
         const binString = window.atob(normalized);
         const bytes = Uint8Array.from(binString, (m) => m.charCodeAt(0));
-        setOutputValue(new TextDecoder().decode(bytes));
+        showDecoded(bytes);
       }
     } catch (e) {
       showError(type === 'encode' ? 'CONVERT_ENCODE' : 'CONVERT_DECODE');
@@ -70,7 +85,7 @@ const DataConverter: React.FC = () => {
       } else {
         const bytes = parseHexInput(inputValue);
         if (!bytes) throw new Error('Invalid Hex');
-        setOutputValue(new TextDecoder().decode(bytes));
+        showDecoded(bytes);
       }
     } catch (e) {
       showError(type === 'encode' ? 'CONVERT_ENCODE' : 'CONVERT_DECODE');
@@ -143,7 +158,8 @@ const DataConverter: React.FC = () => {
           </ActionButton>
           <ActionButton
             onClick={swapValues}
-            disabled={!inputValue && !outputValue}
+            // �로 바뀐 글은 원래 바이트가 아니므로 입력으로 옮기지 않음
+            disabled={(!inputValue && !outputValue) || lossy}
           >
             {t('dataConverter.swap')}
           </ActionButton>
@@ -165,10 +181,20 @@ const DataConverter: React.FC = () => {
         <OutputArea aria-live="polite">
           {outputValue || t('common.noData')}
         </OutputArea>
+        {lossy && !!outputValue && (
+          <LossyNote role="status">{t('dataConverter.notText')}</LossyNote>
+        )}
       </Wrapper>
     </Collapse>
   );
 };
+const LossyNote = styled.div`
+  margin-top: 4px;
+  font-size: 0.68rem;
+  text-align: left;
+  color: var(--ice-main-color-warning);
+`;
+
 const ModeSelector = styled.div`
   display: flex;
   gap: 8px;

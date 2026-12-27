@@ -28,7 +28,14 @@ import { CSV_BOM, csvLines } from '@/utils/report';
 import { saveFile } from '@/utils/saveFile';
 import { useFollowRow } from '@/hooks/useVirtualRows';
 import SearchFrame from './SearchFrame';
-import { Field, Note, YARA_COLUMNS, YaraBox } from './DiskSearch.styles';
+import {
+  Field,
+  Note,
+  YARA_COLUMNS,
+  RulesBox,
+  YaraBox,
+} from './DiskSearch.styles';
+import { shownName } from '@/utils/shownName';
 
 /** 이미지 안의 파일들을 YARA 규칙으로 검사 */
 const YaraImagePanel: React.FC<{
@@ -128,11 +135,7 @@ const YaraImagePanel: React.FC<{
       view="yara"
       actions={
         <>
-          {scan && (
-            <Count>
-              {tDisk('items', { count: hits.length.toLocaleString() })}
-            </Count>
-          )}
+          {scan && <Count>{tDisk('items', { count: hits.length })}</Count>}
           <CsvButton
             disabled={running || !(hits.length || scan?.skipped.length)}
             onClick={save}
@@ -160,9 +163,9 @@ const YaraImagePanel: React.FC<{
         </>
       }
     >
-      <YaraBox>
+      <RulesBox>
         <YaraRules />
-      </YaraBox>
+      </RulesBox>
       {scan && scan.target !== target && (
         <Note>
           {scan.target
@@ -232,7 +235,7 @@ const YaraImagePanel: React.FC<{
               role="row"
               aria-rowindex={i + 2}
               aria-selected={i === cursor}
-              title={`${row.entry.path}\n${names}`}
+              title={`${shownName(row.entry.path)}\n${names}`}
               $columns={YARA_COLUMNS}
               $cursor={i === cursor}
               $deleted={row.entry.deleted}
@@ -241,13 +244,13 @@ const YaraImagePanel: React.FC<{
               onDoubleClick={() => open(row)}
             >
               <Cell role="gridcell" data-name>
-                <span>{row.entry.name}</span>
+                <span>{shownName(row.entry.name)}</span>
               </Cell>
               <Cell role="gridcell">
                 <span>{names}</span>
               </Cell>
               <Cell role="gridcell" $muted data-mid>
-                <span>{parentPath(row.entry.path)}</span>
+                <span>{shownName(parentPath(row.entry.path))}</span>
               </Cell>
               <FolderButton onClick={() => showInFolder(row)} />
             </Row>

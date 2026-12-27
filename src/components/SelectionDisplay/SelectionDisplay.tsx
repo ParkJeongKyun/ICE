@@ -20,6 +20,7 @@ import {
 import SelectionEditorModal from '@/components/SelectionDisplay/SelectionEditorModal';
 import { formatOffset } from '@/utils/formatters';
 import { COPYRIGHT } from '@/constants/site';
+import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 
 const SelectionDisplay: React.FC = React.memo(() => {
   const t = useTranslations();
@@ -146,7 +147,7 @@ const SelectionDisplay: React.FC = React.memo(() => {
           <SelectLabel>{t('footer.selection')}:</SelectLabel>
           {showFormatted(selectionInfo.length)}
         </div>
-        <div>
+        <div data-first>
           <SelectLabel>{t('footer.offset')}:</SelectLabel>
           {showFormatted(selectionInfo.minOffset)}
         </div>
@@ -170,10 +171,31 @@ const SelectionButton = styled.button.attrs({ type: 'button' })`
   ${buttonReset}
   cursor: pointer;
   display: flex;
-  gap: 12px;
+  /* 자리가 모자라면 항목을 통째로 다음 줄로 넘겨 가림 (값이 중간에 잘려 다른 값으로 읽히지 않게) */
+  flex-wrap: wrap;
+  overflow: hidden;
+  min-width: 0;
+  align-content: flex-start;
+  column-gap: 12px;
   align-items: center;
   padding: 0 6px;
   height: 100%;
+
+  /* 한 줄이 표시줄의 높이를 다 차지하게 (넘친 항목은 아래로 밀려 가려짐) */
+  > div {
+    line-height: calc(23px + var(--touch-bar));
+    white-space: nowrap;
+    /* 한 항목이 표시줄보다 길면 잘렸다는 표시를 */
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* 좁으면 오프셋부터 (하나만 보일 때 가장 필요한 값) */
+  @media (max-width: ${BREAKPOINTS.mobile}) {
+    > [data-first] {
+      order: -1;
+    }
+  }
   transition:
     background-color 0.2s ease,
     color 0.2s ease;

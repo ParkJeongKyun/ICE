@@ -90,3 +90,24 @@ test('E01: 압축을 푼 디스크에서 찾음', async ({ page }) => {
   await find(page, 'FILE0');
   await expect(rows(page).first()).toContainText('$MFT');
 });
+
+test('어느 파일에도 들지 않은 자리: 원시 이미지는 이미지 탭의 헥스에서 그 자리로', async ({
+  page,
+}) => {
+  const image = Buffer.from(readFileSync(FIXTURES.disk));
+  // 부트 섹터의 파일시스템 이름 (폴더·메타데이터 영역)
+  const at = image.indexOf('FAT12   ');
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.disk);
+  await openContents(page);
+  await find(page, 'FAT12   ');
+  const hit = rows(page).filter({
+    hasText: `0x${at.toString(16).toUpperCase()}`,
+  });
+  await expect(hit).toHaveCount(1);
+  await hit.dblclick();
+  await expect.poll(() => selectedOffset(page)).toBe(at);
+  await expect(
+    page.getByRole('tab', { name: /disk\.img/, selected: true })
+  ).toBeVisible();
+});

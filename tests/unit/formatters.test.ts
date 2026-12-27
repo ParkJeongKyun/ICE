@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fileStamp } from '@/utils/saveFile';
+import { shownName, shownText } from '@/utils/shownName';
 import {
   formatBytes,
   formatOffset,
@@ -82,5 +83,22 @@ describe('파일 이름의 시각', () => {
       '20261227-093747'
     );
     expect(fileStamp(new Date(2027, 0, 2, 3, 4, 5))).toBe('20270102-030405');
+  });
+});
+
+describe('이름에 숨은 문자', () => {
+  it('글자 방향을 바꾸는 문자와 제어 문자는 드러내고, 나머지는 그대로', () => {
+    expect(shownName('photo\u202egpj.exe')).toBe('photo[U+202E]gpj.exe');
+    expect(shownName('a\u0000b\u200fc')).toBe('a[U+0000]b[U+200F]c');
+    expect(shownName(' 한글  이름.txt')).toBe(' 한글  이름.txt');
+    // 이모지와 힌디어에 쓰이는 이음 문자는 그대로
+    expect(shownName('a\u200db')).toBe('a\u200db');
+    // 이름은 한 줄: 줄 바꿈과 탭 뒤의 확장자가 가려지지 않게
+    expect(shownName('invoice.pdf\n.exe')).toBe('invoice.pdf[U+000A].exe');
+    expect(shownName('a\tb\u2028c')).toBe('a[U+0009]b[U+2028]c');
+    // 여러 줄의 글에서는 줄 바꿈과 탭을 그대로
+    expect(shownText('첫 줄\n\t둘째\u202e 줄')).toBe(
+      '첫 줄\n\t둘째[U+202E] 줄'
+    );
   });
 });

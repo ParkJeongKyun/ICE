@@ -7,6 +7,7 @@ import {
   EXIF_MAKE,
   FIXTURES,
   confirmRemove,
+  dragLeftSider,
   ewfWithoutHash,
   openFile,
   presetConfig,
@@ -766,6 +767,8 @@ test.describe('디스크 이미지 탐색기', () => {
     await node(page, 'ICETEST · FAT12').click({ timeout: 60_000 });
     await node(page, 'MANY').click();
     const list = page.getByRole('grid', { name: t.fileList });
+    // 왼쪽 칸을 넓혀 가운데를 좁힘
+    await dragLeftSider(page, 110);
     await expect(
       list.getByRole('columnheader', { name: t.size })
     ).toBeVisible();

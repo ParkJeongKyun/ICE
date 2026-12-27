@@ -9,21 +9,17 @@ export default function ThemeInitializer() {
   const pathname = usePathname();
 
   useEffect(() => {
-    try {
-      const theme = config.theme || 'dark';
-      const isDark =
-        theme === 'dark' ||
-        (theme === 'system' &&
-          window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-      if (isDark) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    } catch (e) {
-      // ignore
-    }
+    const theme = config.theme || 'dark';
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const isDark = theme === 'dark' || (theme === 'system' && system.matches);
+      document.documentElement.classList.toggle('dark', isDark);
+    };
+    apply();
+    // 시스템 설정을 따를 때는 OS의 설정이 바뀌면 바로
+    if (theme !== 'system') return;
+    system.addEventListener('change', apply);
+    return () => system.removeEventListener('change', apply);
   }, [config.theme, pathname]);
 
   return null;

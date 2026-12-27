@@ -31,6 +31,7 @@ import PeekBox from './PeekBox';
 import { useFollowRow } from '@/hooks/useVirtualRows';
 import SearchFrame from './SearchFrame';
 import { CONTENT_COLUMNS, ContentText, Field, Note } from './DiskSearch.styles';
+import { shownName } from '@/utils/shownName';
 
 /** 디스크 이미지 전체의 내용에서 찾기 (지워진 자리와 빈 곳까지) */
 const ContentPanel: React.FC<{
@@ -42,7 +43,7 @@ const ContentPanel: React.FC<{
   const t = useTranslations('diskExplorer');
   const tSearch = useTranslations('searcher');
   const { config } = useConfig();
-  const { images, contents, findContent, cancelContent } = useDisk();
+  const { images, contents, findContent, cancelContent, showFile } = useDisk();
   const partitionName = usePartitionName();
   const showRange = useShowRange();
   const { kind, matchCase, patterns, problem } = pattern;
@@ -72,7 +73,16 @@ const ContentPanel: React.FC<{
   const inFile = ({ owner: o }: ContentRow) =>
     o && !o.inRecord && !o.slack && !o.packed ? o.offset : undefined;
   const open = async (r?: ContentRow) => {
-    if (!r?.owner) return;
+    if (!r) return;
+    if (!r.owner) {
+      // 어느 파일에도 들지 않은 자리: 원시 이미지는 이미지 파일의 그 자리가 곧 디스크의 그 자리
+      // (E01은 파일이 압축된 그릇이라 헥스로 갈 수 없음: 위의 미리보기로)
+      if (!image || image.info?.format !== 'raw' || r.disk === undefined)
+        return;
+      const shown = await showFile(image.file);
+      if (shown) await showRange(shown, r.disk, r.match.length);
+      return;
+    }
     const tab = await openRow(r.owner);
     const at = inFile(r);
     if (tab && at !== undefined) await showRange(tab, at, r.match.length);
@@ -82,7 +92,7 @@ const ContentPanel: React.FC<{
   const checked = found?.status === 'done' && unread === 0;
   /** 파일이면 경로, 아니면 그 자리의 쓰임 */
   const where = (r: ContentRow) => {
-    if (r.owner) return r.owner.entry.path;
+    if (r.owner) return shownName(r.owner.entry.path);
     if (!r.spot) return t(busy ? 'locating' : 'use_unknown');
     return t(
       r.spot.use === 'used' && !checked ? 'use_unsure' : `use_${r.spot.use}`
@@ -168,9 +178,7 @@ const ContentPanel: React.FC<{
       panelRef={panelRef}
       actions={
         <>
-          {found && (
-            <Count>{t('items', { count: rows.length.toLocaleString() })}</Count>
-          )}
+          {found && <Count>{t('items', { count: rows.length })}</Count>}
           <CsvButton disabled={!rows.length || busy} onClick={save} />
         </>
       }

@@ -3,7 +3,11 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useWorker } from '@/contexts/WorkerContext/WorkerContext';
 import { useRefs } from '@/contexts/RefContext/RefContext';
 import eventBus from '@/types/eventBus';
-import { detectText, SAMPLE_BYTES } from '@/utils/textDecode';
+import {
+  detectText,
+  SAMPLE_BYTES,
+  type TextEncoding,
+} from '@/utils/textDecode';
 import HexViewer from '@/components/HexViewer/HexViewer';
 import type { DiskSource, TabKey } from '@/types';
 import type { AnalysisResult } from '@/types/worker/analysis.worker.types';
@@ -40,13 +44,18 @@ const textEncodingOf = async (file: File, data: AnalysisResult['data']) => {
 const analyzed = (
   file: File,
   data: AnalysisResult['data'],
-  source?: DiskSource
+  source?: DiskSource,
+  textEncoding?: TextEncoding
 ) => ({
   fileInfo: {
     name: file.name,
     lastModified: source ? source.entry.modified : file.lastModified,
     size: file.size,
-    mimeType: data.mimeType,
+    // 시그니처는 없지만 내용이 글로 읽히면 글 (확장자로 짐작한 것이 아니라 내용으로)
+    mimeType:
+      textEncoding && data.mimeType === 'application/octet-stream'
+        ? 'text/plain'
+        : data.mimeType,
     extension: data.extension,
   },
   exifInfo: data.exifInfo,
@@ -54,6 +63,7 @@ const analyzed = (
   peData: data.peData,
   engines: data.engines,
   analysis: data.analysis,
+  textEncoding,
 });
 
 /**
@@ -107,10 +117,7 @@ export const useFileProcessor = () => {
               contents: <HexViewer ref={hexViewerRef} />,
             },
             file,
-            ...(known ?? {
-              ...analyzed(file, result!.data, source),
-              textEncoding,
-            }),
+            ...(known ?? analyzed(file, result!.data, source, textEncoding)),
             diskSource: source,
           },
         }));

@@ -219,6 +219,7 @@
   },
   "hexViewer": {
     "contextMenu": {
+      "title": "Copy",
       "copyOffset": "Copy Offset ({base})",
       "copyHexString": "Copy (Hex String)",
       "copyAsciiText": "Copy (ASCII Text)",
@@ -336,7 +337,8 @@
     "swap": "Swap",
     "clear": "Clear",
     "output": "Output",
-    "inputPlaceholder": "Enter plain text or encoded value"
+    "inputPlaceholder": "Enter plain text or encoded value",
+    "notText": "Some bytes are not UTF-8 text and are shown as �."
   },
   "sponsor": {
     "button": "Sponsor",
@@ -558,7 +560,7 @@
     "size": "Size",
     "modified": "Modified",
     "ewf": "E01",
-    "ewfMissing": "Remaining files (E02…) needed · {count} received",
+    "ewfMissing": "The other segment files (E01, E02…) are needed · {count} received",
     "addSegments": "Add Remaining Files",
     "caseNumber": "Case Number",
     "evidenceNumber": "Evidence Number",
@@ -587,7 +589,7 @@
     "sha1Now": "SHA1 (calculated now)",
     "segments": "{count} files",
     "name": "Name",
-    "items": "{count} items",
+    "items": "{count, plural, one {# item} other {# items}}",
     "deletedCount": "{count} deleted",
     "parentFolder": "Parent Folder",
     "fileList": "File List",
@@ -654,7 +656,7 @@
     "takenFrom": "Taken from",
     "title": "Bookmarks",
     "addFile": "Bookmark File",
-    "addRange": "Bookmark Selection ({count, number} bytes)",
+    "addRange": "Bookmark Selection ({count, plural, one {# byte} other {# bytes}})",
     "load": "Load",
     "loaded": "Loaded {count} bookmarks.",
     "empty": "Collect files or byte ranges you found and turn them into a report",
@@ -701,7 +703,7 @@
     "insertTimeHint": "Insert the current time at the cursor",
     "insertPlace": "Insert Location",
     "insertPlaceHint": "Insert the name or path of the open file and the selected bytes at the cursor",
-    "bytes": "{count, number} bytes",
+    "bytes": "{count, plural, one {# byte} other {# bytes}}",
     "unsaved": "Not saved",
     "unsavedHint": "Your notes or bookmarks are not saved in the browser or to a file. They are lost if you close the page or the browser crashes.",
     "saveHint": "Save notes and bookmarks to a file (Ctrl+S, ⌘S)",

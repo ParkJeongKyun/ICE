@@ -27,6 +27,7 @@ import {
 } from '@/utils/diskImage';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import EwfVerify from './EwfVerify';
+import { shownName } from '@/utils/shownName';
 
 const FileInfoCollapse: React.FC = () => {
   const t = useTranslations();
@@ -89,7 +90,9 @@ const FileInfoCollapse: React.FC = () => {
           <>
             <ContentDiv>
               <CellHeaderDiv>{t('fileInfo.fileName')}</CellHeaderDiv>
-              <CellBodyDiv>{fileInfo.name}</CellBodyDiv>
+              <CellBodyDiv style={{ whiteSpace: 'pre-wrap' }}>
+                {shownName(fileInfo.name)}
+              </CellBodyDiv>
             </ContentDiv>
             <ContentDiv>
               <CellHeaderDiv>{t('fileInfo.lastModified')}</CellHeaderDiv>
@@ -136,7 +139,7 @@ const FileInfoCollapse: React.FC = () => {
                 <ContentDiv>
                   <CellHeaderDiv>{t('diskExplorer.pathInImage')}</CellHeaderDiv>
                   <CellBodyDiv>
-                    {source.entry.path}
+                    {shownName(source.entry.path)}
                     {source.entry.deleted && ` (${t('diskExplorer.deleted')})`}
                   </CellBodyDiv>
                 </ContentDiv>

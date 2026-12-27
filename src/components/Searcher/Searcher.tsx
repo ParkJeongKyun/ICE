@@ -50,6 +50,16 @@ const Searcher: React.FC = () => {
   const run = () => {
     if (ready) void search({ query: input, id, patterns });
   };
+  // 대소문자 구분을 바꾸면 보이던 결과도 바뀐 조건으로 다시 찾음 (결과가 조건과 다르게 남지 않게)
+  const caseBefore = useRef(matchCase);
+  useEffect(() => {
+    if (caseBefore.current === matchCase) return;
+    caseBefore.current = matchCase;
+    if (!result || kind !== 'text') return;
+    // 다시 찾을 수 없으면 (검색어를 지웠거나 잘못 적음) 조건이 다른 결과를 남기지 않음
+    if (ready) run();
+    else clear();
+  });
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     // 같은 검색어로 다시 누르면 다음 (Shift: 이전) 결과로
@@ -104,6 +114,8 @@ const Searcher: React.FC = () => {
               aria-pressed={matchCase}
               aria-label={t('matchCase')}
               title={t('matchCase')}
+              // 찾는 중에는 검색어처럼 조건도 그대로
+              disabled={searching}
               onClick={() => pattern.setMatchCase(!matchCase)}
             >
               Aa

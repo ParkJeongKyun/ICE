@@ -33,6 +33,8 @@ export const ListContainer = styled.section`
   max-height: 60%;
   /* 붙어 있는 열 머리 줄이 옆 칸 크기 조절 막대를 덮지 않게 이 안에서만 쌓음 */
   isolation: isolate;
+  /* 조건 칸이 길어도 아래의 탭 줄로 넘치지 않게 */
+  overflow: hidden;
   border-bottom: 1px solid var(--main-line-color);
   font-size: 0.74rem;
   color: var(--main-color);
@@ -83,7 +85,12 @@ export const Crumbs = styled.nav`
 `;
 
 export const Count = styled.span`
-  flex-shrink: 0;
+  /* 좁으면 이것부터 줄임 (창 종류 단추가 밀려 가려지지 않게) */
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.68rem;
   color: var(--main-color-reverse);
 `;
@@ -242,6 +249,8 @@ export const Cell = styled.span<{ $right?: boolean; $muted?: boolean }>`
   & > span {
     overflow: hidden;
     text-overflow: ellipsis;
+    /* 이름과 경로의 공백을 합치지 않음 (적힌 그대로) */
+    white-space: pre;
   }
 `;
 

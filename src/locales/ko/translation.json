@@ -219,6 +219,7 @@
   },
   "hexViewer": {
     "contextMenu": {
+      "title": "복사",
       "copyOffset": "오프셋 복사 ({base})",
       "copyHexString": "복사 (Hex 문자열)",
       "copyAsciiText": "복사 (ASCII 텍스트)",
@@ -336,7 +337,8 @@
     "swap": "교체",
     "clear": "초기화",
     "output": "출력",
-    "inputPlaceholder": "일반 텍스트 또는 인코딩 값을 입력하세요"
+    "inputPlaceholder": "일반 텍스트 또는 인코딩 값을 입력하세요",
+    "notText": "UTF-8 텍스트가 아닌 바이트가 있어 일부가 �로 표시됩니다."
   },
   "sponsor": {
     "button": "스폰서",
@@ -558,7 +560,7 @@
     "size": "크기",
     "modified": "수정 시각",
     "ewf": "E01",
-    "ewfMissing": "나머지 파일(E02…)이 필요합니다 · {count}개 추가됨",
+    "ewfMissing": "분할된 나머지 파일(E01, E02…)이 필요합니다 · {count}개 추가됨",
     "addSegments": "나머지 파일 추가",
     "caseNumber": "사건 번호",
     "evidenceNumber": "증거 번호",
@@ -587,7 +589,7 @@
     "sha1Now": "SHA1 (현재)",
     "segments": "파일 {count}개",
     "name": "이름",
-    "items": "{count}개 항목",
+    "items": "{count, number}개 항목",
     "deletedCount": "삭제 {count}개",
     "parentFolder": "상위 폴더",
     "fileList": "파일 목록",

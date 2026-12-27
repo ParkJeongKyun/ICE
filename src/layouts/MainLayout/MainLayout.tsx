@@ -21,6 +21,7 @@ import {
   IceMobileTabButton,
   IceMobileFoldButton,
   IceMobilePanelGrip,
+  BREAKPOINTS,
 } from './MainLayout.styles';
 import MenuBtnZone from '@/components/MenuBtnZone/MenuBtnZone';
 import TabWindow from '@/components/TabWindow/TabWindow';
@@ -54,9 +55,22 @@ import WebMcpTools from '@/components/WebMcpTools/WebMcpTools';
 import { useMobilePanelShare } from '@/hooks/useMobilePanelShare';
 
 const MIN_SIDER_WIDTH = 100;
-/** 옆 칸의 처음 폭: 화면의 4분의 1, 너무 좁거나 넓지 않게 */
-const siderWidth = (screen: number) =>
-  Math.round(Math.min(MIN_SIDER_WIDTH * 5, Math.max(300, screen / 4)));
+/** 옆 칸을 이보다 좁게 끌면 접음 (이름이 보이지 않는 폭으로 남지 않게) */
+const FOLD_SIDER_AT = 180;
+/**
+ * 헥스 뷰어의 한 줄(16바이트)이 가로 스크롤 없이 보이는 가운데 폭 (양쪽 경계선 포함)
+ * 오프셋 10자리까지 (16진수로 1TB 미만의 이미지): 8자리의 720에 한 자리마다 9
+ */
+const HEX_ROOM = 742;
+/** 헥스 한 줄을 보이려고 옆 칸을 줄일 때의 가장 좁은 폭 (1280 화면에서 269) */
+const TIGHT_SIDER = 260;
+/** 옆 칸의 처음 폭: 화면의 4분의 1, 너무 좁거나 넓지 않게, 될 수 있으면 헥스 한 줄이 다 보이게 */
+const siderWidth = (screen: number) => {
+  const quarter = Math.min(MIN_SIDER_WIDTH * 5, Math.max(300, screen / 4));
+  return Math.round(
+    Math.min(quarter, Math.max(TIGHT_SIDER, (screen - HEX_ROOM) / 2))
+  );
+};
 
 /** 머리 아래의 진행 막대 (진행률이 바뀔 때마다 화면 전체를 다시 그리지 않게 따로) */
 const HeaderProgress: React.FC = () => {
@@ -146,12 +160,32 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 창을 줄여 가운데에 헥스 한 줄이 들어가지 않게 되면 옆 칸을 그 크기의 처음 폭까지 줄임
+  // (가운데가 넉넉하면 넓혀 둔 옆 칸은 그대로, 접은 칸도 그대로)
+  const sides = useRef({ left: 0, right: 0 });
+  sides.current = { left: leftSidePosition, right: rightSidePosition };
+  useEffect(() => {
+    const fit = () => {
+      // 휴대폰 배치에서는 옆 칸의 폭을 쓰지 않음 (창을 잠깐 좁혔다 넓혀도 그대로 돌아오게)
+      if (window.innerWidth <= parseInt(BREAKPOINTS.mobile)) return;
+      const shown = (width: number) => (width < FOLD_SIDER_AT ? 0 : width);
+      const { left, right } = sides.current;
+      if (window.innerWidth - shown(left) - shown(right) >= HEX_ROOM) return;
+      const most = siderWidth(window.innerWidth);
+      if (left > most) setLeftSide(most);
+      if (right > most) setRightSide(most);
+    };
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // 헥스 뷰어의 Ctrl+F: 접었거나 휴대폰에서 다른 탭을 보고 있어도 도구가 보이게
   useEffect(() => {
     const show = () => {
       setMobileTab('tools');
       setMobileFolded(false);
-      if (rightSidePosition < MIN_SIDER_WIDTH)
+      if (rightSidePosition < FOLD_SIDER_AT)
         setRightSide(siderWidth(window.innerWidth));
     };
     eventBus.on('showSearch', show);
@@ -185,7 +219,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
         <>
           <IceLeftSider
             style={{ width: `${leftSidePosition}px` }}
-            $isCollapsed={leftSidePosition < MIN_SIDER_WIDTH}
+            $isCollapsed={leftSidePosition < FOLD_SIDER_AT}
             $isEmpty={idle}
             $mobileActive={!mobileFolded && mobileTab === 'info'}
           >
@@ -209,7 +243,7 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
           />
           <ToolsSider
             style={{ width: `${rightSidePosition}px` }}
-            $isCollapsed={rightSidePosition < MIN_SIDER_WIDTH}
+            $isCollapsed={rightSidePosition < FOLD_SIDER_AT}
             $isEmpty={idle}
             $mobileActive={idle || (!mobileFolded && mobileTab === 'tools')}
           >

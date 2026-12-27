@@ -16,7 +16,7 @@ import {
 } from '../../InfoCollapse.styles';
 import PeInfoRow, { HIGH_ENTROPY_THRESHOLD } from '../PeInfoRow';
 import { isInFile } from '../OffsetJump';
-import { formatOffset } from '@/utils/formatters';
+import { formatOffset, getZonedDate } from '@/utils/formatters';
 
 const PeBasicCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
@@ -47,7 +47,13 @@ const PeBasicCollapse: React.FC = () => {
           entropy
         )}
       </PeInfoRow>
-      <PeInfoRow field="timeDateStamp">{basic.timeDateStamp}</PeInfoRow>
+      <PeInfoRow field="timeDateStamp">
+        {getZonedDate(
+          basic.timeDateStamp,
+          config.ui.dateFormat,
+          config.ui.timeZone
+        ) || basic.timeDateStamp}
+      </PeInfoRow>
       <PeInfoRow field="imageBase">{basic.imageBase}</PeInfoRow>
       <PeInfoRow
         field="entryPoint"

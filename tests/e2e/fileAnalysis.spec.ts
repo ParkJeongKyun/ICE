@@ -148,6 +148,19 @@ test('좁은 화면에서는 분석이 정보 칸에', async ({ page }) => {
     })
   ).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('region', { name: f.title })).toHaveCount(0);
+
+  // 텍스트 청크만 있는 PNG: 빈 썸네일·지도·Exif 묶음을 늘어놓지 않음
+  await openFile(page, FIXTURES.png);
+  await expect(
+    page.getByRole('button', { name: ko.textChunksViewer.textChunks })
+  ).toBeVisible();
+  for (const title of [
+    ko.exifThumbnail.title,
+    ko.map.title,
+    ko.exifInfo.title,
+    ko.exifTagsInfo.title,
+  ])
+    await expect(page.getByRole('button', { name: title })).toHaveCount(0);
 });
 
 test('분석과 헥스를 함께: 내용이 짧으면 바로 아래가 헥스이고 사이의 선은 하나, 길면 정한 높이까지', async ({

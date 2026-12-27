@@ -60,6 +60,7 @@ import {
   Row,
 } from './DiskFileList.styles';
 import { Note, Spacer } from '@/components/DiskSearch/DiskSearch.styles';
+import { shownName } from '@/utils/shownName';
 
 type SortKey = 'name' | 'size' | 'modified' | 'created' | 'accessed' | 'id';
 
@@ -97,6 +98,7 @@ const DiskFileList: React.FC = () => {
     selected,
     select,
     reveal,
+    revealed,
     openFile,
     download,
     exporting,
@@ -149,6 +151,29 @@ const DiskFileList: React.FC = () => {
   const exporter = useExportFiles(selected?.imageKey);
   const grid = useGridRows(rows.length, resetKey, visible);
   const { cursor } = grid;
+
+  // '폴더에서 보기'로 왔으면 그 파일에, 상위 폴더로 올라왔으면 나온 폴더에 커서를 (보이게 스크롤)
+  const came = useRef<{ place?: DiskPlace; revealed: DiskPlace | null }>({
+    revealed: null,
+  });
+  const moveTo = useRef(grid.moveTo);
+  moveTo.current = grid.moveTo;
+  useEffect(() => {
+    if (!selected || !entries || !visible) return;
+    const before = came.current;
+    came.current = { place: selected, revealed };
+    // 이 폴더 바로 아래의 것만
+    const inHere = (p?: DiskPlace | null | false) =>
+      !!p &&
+      p.path !== selected.path &&
+      placeKey({ ...p, path: parentPath(p.path) }) === key;
+    const target = [
+      revealed !== before.revealed && revealed,
+      before.place,
+    ].find(inHere);
+    const at = target ? rows.findIndex((e) => e.path === target.path) : -1;
+    if (at >= 0) moveTo.current(at);
+  }, [selected, entries, visible, key, revealed, rows]);
 
   if (!visible || !selected || !image || !part) return null;
 
@@ -251,12 +276,12 @@ const DiskFileList: React.FC = () => {
         >
           <UpIcon />
         </HeaderBtn>
-        <Crumbs ref={crumbsRef} aria-label={selected.path}>
+        <Crumbs ref={crumbsRef} aria-label={shownName(selected.path)}>
           {crumbs.map((c, i) => (
             <React.Fragment key={i}>
               {i > 0 && <span aria-hidden>›</span>}
               <button type="button" onClick={() => go(c.path)}>
-                {c.label}
+                {shownName(c.label)}
               </button>
             </React.Fragment>
           ))}
@@ -331,8 +356,8 @@ const DiskFileList: React.FC = () => {
               aria-label={label}
               title={[
                 label,
-                e.path,
-                e.link && `${t('link')}: ${e.link}`,
+                shownName(e.path),
+                e.link && `${t('link')}: ${shownName(e.link)}`,
                 ...contentHints(e, t),
                 e.encrypted &&
                   t(e.dir ? 'encryptedFolderHint' : 'encryptedHint'),
@@ -355,7 +380,7 @@ const DiskFileList: React.FC = () => {
                 <IconBox $kind={e.dir ? 'folder' : kind}>
                   {e.dir ? <FolderIcon /> : <FileIcon kind={kind} />}
                 </IconBox>
-                <span>{e.name}</span>
+                <span>{shownName(e.name)}</span>
                 {e.encrypted && <LockIcon size={11} />}
               </Cell>
               <Cell role="gridcell" $right $muted>

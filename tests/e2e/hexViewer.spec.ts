@@ -9,7 +9,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { getLayoutConfig } from '../../src/components/HexViewer/hexViewerConstants';
 import ko from '../../src/locales/ko/translation.json';
-import { openFile, patternFile, selectedOffset } from './helpers';
+import {
+  dragLeftSider,
+  leftSiderEdge,
+  openFile,
+  patternFile,
+  selectedOffset,
+} from './helpers';
 
 const FILE_SIZE = 64 * 1024 * 1024;
 const BYTES_PER_ROW = 16;
@@ -242,6 +248,9 @@ test('키보드: Tab으로 들어가 방향키로 한 칸씩 (마우스 없이�
   const hex = page.getByTestId('hex-viewer');
   await expect(hex).toBeVisible();
   await hex.focus();
+  // 고른 것이 없으면 첫 누름은 첫 바이트를 고름 (목록의 첫 항목처럼)
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => selectedOffset(page)).toBe(0);
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => selectedOffset(page)).toBe(1);
   await page.keyboard.press('ArrowDown');
@@ -251,4 +260,154 @@ test('키보드: Tab으로 들어가 방향키로 한 칸씩 (마우스 없이�
   const from = (await selectedOffset(page))!;
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => selectedOffset(page)).toBe(from + 1);
+});
+
+test('오른쪽 클릭 메뉴는 Esc로 닫힘', async ({ page }) => {
+  await clickVisibleRow(page, 1);
+  await page.getByTestId('hex-canvas').click({
+    button: 'right',
+    position: { x: layout.HEX_START_X + 4, y: layout.rowHeight * 1.5 },
+  });
+  const item = page.getByText(ko.hexViewer.contextMenu.copyHexString);
+  await expect(item).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(item).toHaveCount(0);
+  // 초점이 헥스로 돌아와 방향키가 이어짐
+  const before = await selectedOffset(page);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => selectedOffset(page)).toBe(before! + 1);
+});
+
+test('오른쪽 클릭 메뉴는 구석에서도 화면 안에 다 보이고 방향키로 고름', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const canvas = page.getByTestId('hex-canvas');
+  const box = (await canvas.boundingBox())!;
+  await clickVisibleRow(page, 0);
+  // 가운데 칸의 오른쪽 아래 구석 (바이트가 없는 자리여도 고른 것에 대한 메뉴가 뜸)
+  await canvas.click({
+    button: 'right',
+    position: { x: box.width - 30, y: box.height - 8 },
+  });
+  const menu = page.getByRole('menu', { name: ko.hexViewer.contextMenu.title });
+  await expect(menu).toBeVisible();
+  const at = (await menu.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(at.x + at.width).toBeLessThanOrEqual(view.width);
+  expect(at.y + at.height).toBeLessThanOrEqual(view.height);
+  for (const name of [
+    ko.hexViewer.contextMenu.copyHexString,
+    ko.hexViewer.contextMenu.copyAsciiText,
+  ])
+    await expect(menu.getByRole('menuitem', { name })).toBeInViewport({
+      ratio: 1,
+    });
+  // 둘째 항목(Hex 문자열)을 키보드로
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(/^[0-9A-F]{2}$/);
+});
+
+for (const width of [1280, 1366, 1440, 1920])
+  test(`처음 칸 너비에서 한 줄이 가로 스크롤 없이 다 보임 (${width})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+    await openFile(page, patternFile(4096));
+    await expect(page.getByTestId('hex-canvas')).toBeVisible();
+    await expect(page.getByTestId('hex-scrollbar-x')).toHaveCount(0);
+  });
+
+test('오른쪽 클릭은 누른 바이트에 대해 동작 (고른 범위 밖이면 그 바이트를 고름)', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await clickVisibleRow(page, 0);
+  await expect.poll(() => selectedOffset(page)).toBe(0);
+  // 여섯째 줄의 넷째 바이트
+  await page.getByTestId('hex-canvas').click({
+    button: 'right',
+    position: {
+      x: layout.HEX_START_X + layout.hexByteWidth * 3.5,
+      y: layout.rowHeight * 5.5,
+    },
+  });
+  await expect.poll(() => selectedOffset(page)).toBe(5 * BYTES_PER_ROW + 3);
+  await page
+    .getByText(
+      ko.hexViewer.contextMenu.copyOffset.replace(
+        '{base}',
+        ko.hexViewer.contextMenu.bases.hexadecimal
+      )
+    )
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(/^0*53$/i);
+});
+
+test('키보드: 고른 것이 없으면 첫 바이트부터, PageDown, Ctrl+End, Ctrl+A', async ({
+  page,
+}) => {
+  await page.getByTestId('hex-viewer').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => selectedOffset(page)).toBe(0);
+  await page.keyboard.press('PageDown');
+  const paged = await selectedOffset(page);
+  expect(paged).toBeGreaterThan(BYTES_PER_ROW * 10);
+  expect(paged! % BYTES_PER_ROW).toBe(0);
+  await page.keyboard.press('ControlOrMeta+End');
+  await expect.poll(() => selectedOffset(page)).toBe(FILE_SIZE - 1);
+  // 전체를 골라도 보던 자리는 그대로 (파일의 끝으로 옮겨 가지 않음)
+  await page.keyboard.press('ControlOrMeta+Home');
+  await expect.poll(() => selectedOffset(page)).toBe(0);
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(
+    page.getByText(
+      `${ko.footer.selection}:${FILE_SIZE.toLocaleString('en').replace(/,/g, '')}`
+    )
+  ).toBeVisible();
+  // 맨 위에 보이는 줄이 여전히 파일의 첫 줄
+  await clickVisibleRow(page, 0);
+  await expect.poll(() => selectedOffset(page)).toBe(0);
+});
+
+test('키보드: 고른 것이 없을 때 Ctrl+End는 파일의 끝으로', async ({ page }) => {
+  await page.getByTestId('hex-viewer').focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await expect.poll(() => selectedOffset(page)).toBe(FILE_SIZE - 1);
+});
+
+test('큰 창에서 열고 창을 줄여도 헥스가 찌그러지지 않음', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.reload();
+  await openFile(page, patternFile(4096));
+  const hex = page.getByTestId('hex-viewer');
+  await expect(hex).toBeVisible();
+  // 넓혀 둔 옆 칸은 가운데가 넉넉한 동안 그대로
+  const at = async () => (await leftSiderEdge(page)).x;
+  const from = await at();
+  await dragLeftSider(page, 100);
+  const widened = await at();
+  expect(widened).toBeGreaterThan(from + 80);
+  await page.setViewportSize({ width: 1880, height: 900 });
+  await expect(hex).toBeVisible();
+  expect(await at()).toBe(widened);
+  // 휴대폰 배치로 잠깐 좁혔다 넓혀도 그대로
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.setViewportSize({ width: 1880, height: 900 });
+  await expect(hex).toBeVisible();
+  expect(await at()).toBe(widened);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect
+    .poll(async () => (await hex.boundingBox())!.width)
+    .toBeGreaterThan(450);
 });

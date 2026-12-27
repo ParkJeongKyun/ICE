@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
+import messages from '../../src/locales/ko/messages/messages.json';
 import {
   FIXTURES,
   PNG_TEXT,
@@ -159,4 +160,49 @@ test.describe('해시 계산', () => {
       ).toBeVisible();
     });
   }
+});
+
+test('알림 목록을 열면 떠 있는 알림은 접혀 목록을 가리지 않음', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.jpeg);
+  await page.getByRole('tab', { name: ko.tools.convert }).click();
+  await page
+    .getByRole('button', {
+      name: ko.calculateHash.calculateTooltip.replace('{type}', 'MD5'),
+    })
+    .click();
+  const toasts = page.locator('[data-toasts] > *');
+  await expect(toasts).toHaveCount(1);
+  await page
+    .getByRole('button', { name: messages.notifications.openNotifications })
+    .click();
+  // 알림이 스스로 사라지기(4초) 전에 접힘
+  await expect(toasts).toHaveCount(0, { timeout: 1500 });
+  await expect(
+    page.getByText(messages.HASH_CALCULATION_SUCCESS.title)
+  ).toBeVisible();
+});
+
+test('변환: 텍스트가 아닌 바이트를 디코딩하면 그렇다고 알림', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.png);
+  await page.getByRole('tab', { name: ko.tools.convert }).click();
+  await page.getByRole('button', { name: 'HEX', exact: true }).click();
+  const input = page.getByPlaceholder(ko.dataConverter.inputPlaceholder);
+  const decode = page.getByRole('button', {
+    name: ko.dataConverter.decode,
+    exact: true,
+  });
+  const note = page.getByText(ko.dataConverter.notText);
+  await input.fill('ffd8ffe0');
+  await decode.click();
+  await expect(note).toBeVisible();
+  await input.fill('48 65 6c 6c 6f');
+  await decode.click();
+  await expect(page.getByText('Hello', { exact: true })).toBeVisible();
+  await expect(note).toHaveCount(0);
 });

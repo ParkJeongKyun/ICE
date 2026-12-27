@@ -175,7 +175,7 @@
   },
   "DISK_EWF_SEGMENTS": {
     "title": "More E01 Files Needed",
-    "message": "This split E01 image needs its other files (E02, E03…). Click 'Add Remaining Files' in the explorer and select them."
+    "message": "This split E01 image needs its other files (E01, E02…). Click 'Add Remaining Files' in the explorer and select them."
   },
   "BOOKMARK_NOT_OPEN": {
     "title": "File Not Open",

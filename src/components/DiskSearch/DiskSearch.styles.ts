@@ -1,17 +1,17 @@
 import styled from 'styled-components';
 import type { Columns } from '@/components/DiskFileList/DiskFileList.styles';
 
-/** 이름 · 위치 · 크기 · 수정 · 만든 · (단추) */
+/** 이름 · 위치 · 크기 · 수정 · 만든 · (단추), 좁으면 이름과 위치만 (같은 이름의 파일을 가릴 수 있게) */
 export const SEARCH_COLUMNS: Columns = [
   'minmax(140px, 2fr) minmax(140px, 3fr) 76px 176px 176px calc(24px + var(--touch-row))',
   'minmax(120px, 2fr) minmax(120px, 3fr) 70px calc(24px + var(--touch-row))',
-  'minmax(100px, 1fr) 64px calc(24px + var(--touch-row))',
+  'minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + var(--touch-row))',
 ];
-/** 시각 · 기록 · 이름 · 위치 · 크기 · (단추) */
+/** 시각 · 기록 · 이름 · 위치 · 크기 · (단추), 좁아도 기록(어느 시각인지)은 남김 */
 export const TIMELINE_COLUMNS: Columns = [
-  '176px minmax(110px, 2fr) minmax(130px, 3fr) minmax(130px, 4fr) 76px calc(24px + var(--touch-row))',
+  '176px minmax(110px, 3fr) minmax(130px, 3fr) minmax(130px, 4fr) 76px calc(24px + var(--touch-row))',
   '176px minmax(90px, 1fr) minmax(110px, 2fr) calc(24px + var(--touch-row))',
-  '176px minmax(90px, 1fr) calc(24px + var(--touch-row))',
+  '176px minmax(56px, 1fr) minmax(70px, 1fr) calc(24px + var(--touch-row))',
 ];
 
 export const Controls = styled.div`
@@ -21,6 +21,10 @@ export const Controls = styled.div`
   gap: 4px 6px;
   padding: 4px 6px;
   border-bottom: 1px solid var(--main-line-color);
+  /* 칸이 낮으면 결과 줄에 자리를 내주고 이 안에서 스크롤 */
+  flex-shrink: 1;
+  min-height: calc(30px + var(--touch-row));
+  overflow-y: auto;
 
   & > input[type='search'] {
     flex: 1 1 140px;
@@ -59,6 +63,7 @@ export const Field = styled.input`
 export const ViewTabs = styled.div`
   display: flex;
   align-self: stretch;
+  flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -129,7 +134,10 @@ export const ContentText = styled.span`
 
 /** 고른 자리 주변의 헥스 */
 export const Peek = styled.pre`
-  max-height: 120px;
+  /* 칸의 3분의 1까지만 (결과 줄이 여러 개 보이게) */
+  flex: 0 1 auto;
+  min-height: 44px;
+  max-height: min(120px, 33%);
   margin: 0;
   padding: 6px 8px;
   overflow: auto;
@@ -152,12 +160,36 @@ export const YARA_COLUMNS: Columns = [
   'minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + var(--touch-row))',
 ];
 
-/** 규칙 파일 줄, 고른 파일의 일치 내용 */
+/** 고른 파일의 일치 내용: 칸의 5분의 2까지만 (결과 줄이 보이게), 넘치면 이 안에서 스크롤 */
 export const YaraBox = styled.div`
   padding: 5px 8px;
   border-bottom: 1px solid var(--main-line-color);
+  flex-shrink: 1;
+  min-height: calc(34px + var(--touch-row));
+  max-height: 40%;
+  overflow-y: auto;
 
   ul {
     max-height: 170px;
+  }
+`;
+
+/** 규칙 파일과 규칙을 쓰는 칸: 칸이 낮으면 쓰는 칸부터 줄이고 (단추는 보이게), 그래도 모자라면 스크롤 */
+export const RulesBox = styled(YaraBox)`
+  display: flex;
+  flex-direction: column;
+  max-height: none;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  > div > * {
+    flex-shrink: 0;
+  }
+  > div > textarea {
+    flex: 0 1 auto;
+    min-height: 54px;
   }
 `;

@@ -94,3 +94,26 @@ test('낮은 창에서도 목록이 화면 안에 다 보이고, 글자의 선�
     });
   expect(colors[0]).toEqual(colors[1]);
 });
+
+test('테마를 시스템 설정으로 두면 OS의 밝기 설정이 바뀔 때 바로 따라감', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/ko');
+  await page.getByRole('button', { name: s.title, exact: true }).click();
+  await page
+    .getByRole('button', { name: s.themeOptions.system, exact: true })
+    .click();
+  const html = page.locator('html');
+  await expect(html).toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).not.toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveClass(/dark/);
+  // 직접 고른 테마는 OS 설정을 따르지 않음
+  await page
+    .getByRole('button', { name: s.themeOptions.dark, exact: true })
+    .click();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveClass(/dark/);
+});

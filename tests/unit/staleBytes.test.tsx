@@ -115,6 +115,7 @@ it('늦게 끝난 앞 선택이나 읽기 실패가 지금 선택의 값으로 �
       firstRowRef: { current: 0 },
       fileSize: 1e6,
       rowCount: 1e5,
+      pageRows: 20,
       layoutConfig: getLayoutConfig(1200, 16, 'hexadecimal', 1e6),
     });
     return { selection, now: selectionStates.k };

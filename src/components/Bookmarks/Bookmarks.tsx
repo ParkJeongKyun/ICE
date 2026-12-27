@@ -34,6 +34,7 @@ import CaseFields from './CaseFields';
 import LoadButton from './LoadButton';
 import { download, useCaseFile } from './useCaseFile';
 import { useReport } from './useReport';
+import { shownName } from '@/utils/shownName';
 
 /** 고른 범위를 북마크 (선택은 자주 바뀌므로 이 단추만 다시 그림) */
 const AddRange: React.FC = () => {
@@ -129,10 +130,10 @@ const Bookmarks: React.FC = () => {
               <Item key={b.id}>
                 <ItemHead>
                   <ItemLink title={place(b)} onClick={() => show(b)}>
-                    {b.file.name}
+                    {shownName(b.file.name)}
                   </ItemLink>
                   <IconButton
-                    aria-label={`${t('remove')}: ${b.file.name}`}
+                    aria-label={`${t('remove')}: ${shownName(b.file.name)}`}
                     title={t('remove')}
                     onClick={() => (b.note.trim() ? setAsked(b) : remove(b.id))}
                   >
@@ -140,7 +141,7 @@ const Bookmarks: React.FC = () => {
                   </IconButton>
                 </ItemHead>
                 {/* 이름이 같은 파일을 구별하도록 */}
-                {b.disk && <Detail>{b.disk.path}</Detail>}
+                {b.disk && <Detail>{shownName(b.disk.path)}</Detail>}
                 {b.range && (
                   <Detail>
                     {formatOffset(b.range.offset, config.ui.numberBase)} ·{' '}
@@ -151,7 +152,9 @@ const Bookmarks: React.FC = () => {
                 {/* 파일이 없어도 메모와 보고서는 되고, 그 위치로 가는 것만 안 됨 */}
                 {!canOpen(b) && (
                   <Detail>
-                    {t('openToJump', { name: b.disk?.image ?? b.file.name })}
+                    {t('openToJump', {
+                      name: shownName(b.disk?.image ?? b.file.name),
+                    })}
                   </Detail>
                 )}
                 {hashing.has(b.id) ? (
@@ -170,7 +173,7 @@ const Bookmarks: React.FC = () => {
                   )
                 )}
                 <Note
-                  aria-label={`${t('note')}: ${b.file.name}`}
+                  aria-label={`${t('note')}: ${shownName(b.file.name)}`}
                   placeholder={t('note')}
                   maxLength={MAX_NOTE}
                   value={b.note}
@@ -203,7 +206,7 @@ const Bookmarks: React.FC = () => {
       </Buttons>
       {asked && (
         <ConfirmDialog
-          title={t('removeTitle', { name: asked.file.name })}
+          title={t('removeTitle', { name: shownName(asked.file.name) })}
           text={t('removeText')}
           action={t('removeLeftover')}
           onConfirm={() => remove(asked.id)}

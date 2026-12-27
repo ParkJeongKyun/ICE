@@ -32,9 +32,6 @@ import {
   ScrollbarThumb,
   HorizontalScrollbar,
   HorizontalScrollbarThumb,
-  ContextMenu,
-  ContextMenuList,
-  ContextMenuItem,
 } from './HexViewer.styles';
 
 // Constants & Utils
@@ -53,6 +50,7 @@ import { useHexViewerWorker } from './hooks/useHexViewerWorker';
 import { useHexViewerXScroll } from './hooks/useHexViewerXScroll';
 import { useHexViewerYScroll } from './hooks/useHexViewerYScroll';
 import { useTranslations } from 'next-intl';
+import ContextMenu from '@/components/common/ContextMenu/ContextMenu';
 
 export interface HexViewerRef {
   scrollToIndex: (index: number, offset: number) => void;
@@ -122,7 +120,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const headerCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const contextMenuRef = useRef<HTMLDivElement>(null);
 
   // Logic Control Refs
   const firstRowRef = useRef(0);
@@ -305,6 +302,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     firstRowRef,
     fileSize,
     rowCount,
+    pageRows: visibleRows,
     selectionPreviewRef,
     onPreviewChange: handleDragRepaint,
     layoutConfig,
@@ -560,21 +558,6 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     return () => clearTimeout(timer);
   }, [file, visibleRows, fileSize, requestChunks, chunkWorker]);
 
-  // Context Menu
-  useEffect(() => {
-    if (!contextMenu) return;
-    const handleClick = (e: MouseEvent) => {
-      if (
-        contextMenuRef.current &&
-        !contextMenuRef.current.contains(e.target as Node)
-      ) {
-        closeContextMenu();
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [contextMenu, closeContextMenu]);
-
   // Cleanup
   useEffect(() => {
     return () => {
@@ -761,7 +744,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
       )}
 
       {shouldShowXScrollbar && (
-        <HorizontalScrollbar>
+        <HorizontalScrollbar data-testid="hex-scrollbar-x">
           <HorizontalScrollbarThumb
             $dragging={horizontalScrollbarDragging.toString()}
             $width={horizontalScrollbarWidth}
@@ -774,32 +757,27 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
 
       {contextMenu && (
         <ContextMenu
-          ref={contextMenuRef}
-          style={{
-            top:
-              contextMenu.y -
-              (containerRef.current?.getBoundingClientRect().top || 0),
-            left:
-              contextMenu.x -
-              (containerRef.current?.getBoundingClientRect().left || 0),
-          }}
-          onClick={closeContextMenu}
-          onBlur={closeContextMenu}
-        >
-          <ContextMenuList>
-            <ContextMenuItem onClick={handleCopyOffset}>
-              {t('hexViewer.contextMenu.copyOffset', {
+          x={contextMenu.x}
+          y={contextMenu.y}
+          label={t('hexViewer.contextMenu.title')}
+          onClose={closeContextMenu}
+          items={[
+            {
+              label: t('hexViewer.contextMenu.copyOffset', {
                 base: t(`hexViewer.contextMenu.bases.${config.ui.numberBase}`),
-              })}
-            </ContextMenuItem>
-            <ContextMenuItem onClick={handleCopyHex}>
-              {t('hexViewer.contextMenu.copyHexString')}
-            </ContextMenuItem>
-            <ContextMenuItem onClick={handleCopyText}>
-              {t('hexViewer.contextMenu.copyAsciiText')}
-            </ContextMenuItem>
-          </ContextMenuList>
-        </ContextMenu>
+              }),
+              onSelect: handleCopyOffset,
+            },
+            {
+              label: t('hexViewer.contextMenu.copyHexString'),
+              onSelect: handleCopyHex,
+            },
+            {
+              label: t('hexViewer.contextMenu.copyAsciiText'),
+              onSelect: handleCopyText,
+            },
+          ]}
+        />
       )}
     </HexViewerContainer>
   );

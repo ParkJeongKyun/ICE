@@ -5,6 +5,7 @@ import type {
   DiskEntry,
   DiskImageInfo,
 } from '@/types/worker/analysis.worker.types';
+import { shownName } from '@/utils/shownName';
 
 /** 위치로 열 수 없는 파일(압축 등)을 읽을 때 한 번에 읽는 크기와 가장 큰 파일 */
 const READ_CHUNK = 8 * 1024 * 1024;
@@ -393,7 +394,8 @@ export const entryLabel = (
   t: (key: EntryState) => string
 ) => {
   const state = entryState(entry, t);
-  return state ? `${entry.name} (${state})` : entry.name;
+  const name = shownName(entry.name);
+  return state ? `${name} (${state})` : name;
 };
 
 /**

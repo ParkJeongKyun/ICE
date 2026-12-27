@@ -30,6 +30,7 @@ import {
   Tools,
   Window,
 } from './CaseMemo.styles';
+import { shownName } from '@/utils/shownName';
 
 const WINDOW_ID = 'case-memo';
 const MIN = { width: 300, height: 200 };
@@ -50,9 +51,12 @@ const InsertPlace: React.FC<{ insert: (text: string) => void }> = ({
   const place = () => {
     if (!activeData) return;
     const { file, diskSource: disk } = activeData;
-    const path = disk
-      ? `${disk.imageName} › ${partitionName(disk.partitionInfo)} › ${disk.entry.path}`
-      : file.name;
+    // 기록에 남는 글이므로 숨은 문자는 드러내 적음
+    const path = shownName(
+      disk
+        ? `${disk.imageName} › ${partitionName(disk.partitionInfo)} › ${disk.entry.path}`
+        : file.name
+    );
     insert(
       range
         ? `${path} @ ${formatOffset(range.offset, config.ui.numberBase)}, ${t('bytes', { count: range.length })}`

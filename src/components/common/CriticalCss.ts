@@ -42,7 +42,10 @@ export const CRITICAL_CSS = `
     --ice-main-color: #0ea5e9;
     --ice-main-color-error: #ef4444;
     --ice-main-color-success: #10b981;
-    --ice-main-color-warning: #f59e0b;
+    /* 밝은 바탕에서도 읽히게 (빠진 것이 있다는 안내에 씀, 대비 5:1) */
+    --ice-main-color-warning: #b45309;
+    /* 고른 바이트·글자: 옅은 바탕 위에서도 읽히게 진하게 */
+    --ice-selected-color: #0369a1;
     --ice-main-color-primary: #0369a1;
     --ice-main-color-reverse: #64748b;
     --ice-main-color-love: #f472b6;
@@ -87,6 +90,7 @@ export const CRITICAL_CSS = `
     --ice-main-color-error: #e05858;
     --ice-main-color-success: #40e0a0;
     --ice-main-color-warning: #e0c040;
+    --ice-selected-color: #60c8ff;
     --ice-main-color-primary: #d8f0ff;
     --ice-main-color-reverse: #5a9cb5;
     --ice-main-color-love: #ff6b8a;

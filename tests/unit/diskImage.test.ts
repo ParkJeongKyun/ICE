@@ -233,6 +233,8 @@ describe('경로·번호 도우미', () => {
     const t = (key: string) => (key === 'deleted' ? '삭제됨' : '덮어써짐');
     const deleted = { name: 'a.txt', deleted: true };
     expect(entryLabel({ name: 'a.txt' }, t)).toBe('a.txt');
+    // 말풍선과 읽어 주는 이름에도 숨은 문자를 드러냄
+    expect(entryLabel({ name: 'a\u202etxt.exe' }, t)).toBe('a[U+202E]txt.exe');
     expect(entryLabel(deleted, t)).toBe('a.txt (삭제됨)');
     expect(entryLabel({ ...deleted, overwritten: true }, t)).toBe(
       'a.txt (삭제됨, 덮어써짐)'

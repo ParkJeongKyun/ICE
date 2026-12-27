@@ -121,7 +121,7 @@ export const COLOR_KEYS = {
   ASCII: '--main-color',
   ASCII_DISABLED: '--main-disabled-color',
   SELECTED_BG: '--main-hover-color',
-  SELECTED_TEXT: '--ice-main-color',
+  SELECTED_TEXT: '--ice-selected-color',
   OFFSET: '--ice-main-color-reverse',
   BG: '--main-bg-color',
 } as const;

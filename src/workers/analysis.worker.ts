@@ -487,7 +487,8 @@ class AnalysisWorker {
       }
     }
 
-    mimeType = mimeType || file.type || 'application/octet-stream';
+    // 브라우저가 확장자로 짐작한 형식(file.type)은 쓰지 않음 (내용으로 알아본 것만 보임)
+    mimeType = mimeType || 'application/octet-stream';
     extension = extension || '';
 
     let category: FileCategory = FILE_CATEGORY.UNKNOWN;

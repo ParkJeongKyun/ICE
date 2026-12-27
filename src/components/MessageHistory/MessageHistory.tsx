@@ -44,6 +44,8 @@ const MessageHistory: React.FC = () => {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const {
     messageHistory,
+    currentMessages,
+    hideMessage,
     unreadCount,
     clearHistory,
     markAsRead,
@@ -52,8 +54,10 @@ const MessageHistory: React.FC = () => {
   const { config } = useConfig();
 
   const handleToggle = useCallback(() => {
-    setIsOpen((prev) => !prev);
-  }, []);
+    // 목록을 열면 떠 있는 알림은 접음 (목록을 가리지 않게, 내용은 목록에 있음)
+    if (!isOpen) currentMessages.forEach((msg) => hideMessage(msg.id));
+    setIsOpen(!isOpen);
+  }, [isOpen, currentMessages, hideMessage]);
 
   const handleClose = useCallback(() => setIsOpen(false), []);
   useEscape(isOpen, handleClose);

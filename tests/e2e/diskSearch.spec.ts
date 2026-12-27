@@ -1,6 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURES, confirmRemove, openFile, choose } from './helpers';
+import {
+  FIXTURES,
+  confirmRemove,
+  dragLeftSider,
+  openFile,
+  choose,
+} from './helpers';
 import ko from '../../src/locales/ko/translation.json';
 
 const t = ko.diskExplorer;
@@ -132,4 +138,55 @@ test.describe('이미지 전체 찾기 · 타임라인', () => {
     await confirmRemove(page);
     await expect(panel(page)).toHaveCount(0);
   });
+});
+
+test('폴더에서 보기는 그 파일에, 상위 폴더로 올라가면 나온 폴더에 커서를 둠', async ({
+  page,
+}) => {
+  await openSearch(page, FIXTURES.disk);
+  await page.getByRole('searchbox', { name: t.searchName }).fill('F300.TXT');
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().hover();
+  await rows(page)
+    .first()
+    .getByRole('button', { name: t.showInFolder })
+    .click();
+  const list = page.getByRole('grid', { name: t.fileList });
+  /** 커서가 놓인 줄 (보이는 자리에 있어야 함) */
+  const current = async () => {
+    const id = await list.getAttribute('aria-activedescendant');
+    if (!id) return null;
+    const row = page.locator(`[id="${id}"]`);
+    await expect(row).toBeInViewport();
+    return (await row.getByRole('gridcell').first().innerText()).trim();
+  };
+  await expect.poll(current).toBe('F300.TXT');
+  await list.focus();
+  await page.keyboard.press('Backspace');
+  await expect.poll(current).toBe('MANY');
+});
+
+test('좁아도 타임라인의 이벤트와 검색의 위치 열은 남고, 머리와 줄의 칸이 맞음', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1025, height: 768 });
+  await openSearch(page, FIXTURES.ewf);
+  // 왼쪽 칸을 넓혀 가운데를 가장 좁은 단계(440px 이하)로
+  await dragLeftSider(page, 120);
+  expect((await panel(page).boundingBox())!.width).toBeLessThanOrEqual(440);
+  const heads = async () =>
+    (
+      await panel(page)
+        .getByRole('columnheader')
+        .filter({ visible: true })
+        .allInnerTexts()
+    ).map((s) => s.replace(/[▴▾▲▼\s]/g, ''));
+  const cells = () =>
+    rows(page).first().getByRole('gridcell').filter({ visible: true }).count();
+  await expect.poll(heads).toEqual([t.name, t.where]);
+  expect(await cells()).toBe(2);
+  await panel(page).getByRole('button', { name: t.timeline }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await expect.poll(heads).toEqual([t.time, t.event, t.name]);
+  expect(await cells()).toBe(3);
 });

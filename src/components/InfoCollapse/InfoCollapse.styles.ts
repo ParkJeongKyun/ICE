@@ -47,8 +47,8 @@ export const CellBodyDiv = styled.div`
   flex: 1;
   color: var(--ice-main-color);
   padding: 2px 5px;
-  word-break: break-all;
-  overflow-wrap: break-word;
+  /* 낱말 사이에서 먼저 나누고 (시각의 +09:00이 쪼개지지 않게), 긴 해시나 경로만 중간에서 */
+  overflow-wrap: anywhere;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -123,6 +123,8 @@ export const NoDataMessage = styled.div`
   color: var(--main-color);
   opacity: 0.6;
   font-size: 0.75rem;
+  /* 한글은 낱말 사이에서만 줄을 바꿈 ('…미리보기입 / 니다'가 되지 않게) */
+  word-break: keep-all;
 `;
 
 export const ScrollableDataDiv = styled.div`

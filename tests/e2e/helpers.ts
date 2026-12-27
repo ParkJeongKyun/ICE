@@ -186,3 +186,21 @@ export async function choose(box: Locator, label: string) {
   await box.page().getByRole('option', { name: label, exact: true }).click();
   await expect(box).toHaveText(label);
 }
+
+/** 왼쪽 옆 칸과 가운데 사이 경계의 자리 */
+export async function leftSiderEdge(page: Page) {
+  const box = (await page
+    .locator('main > [role="separator"]')
+    .first()
+    .boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + 200 };
+}
+
+/** 왼쪽 옆 칸의 경계를 가로로 끌어 폭을 바꿈 (가운데를 좁히거나 넓힘) */
+export async function dragLeftSider(page: Page, dx: number) {
+  const from = await leftSiderEdge(page);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y, { steps: 5 });
+  await page.mouse.up();
+}

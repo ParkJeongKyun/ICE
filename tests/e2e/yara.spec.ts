@@ -90,6 +90,25 @@ test('디스크 이미지: 고른 파일들을 검사하고, 열면 그 자리�
   await panel.getByRole('button', { name: d.yara, exact: true }).click();
   const scan = panel.getByRole('button', { name: t.scanFiles, exact: true });
   await expect(scan).toBeDisabled();
+
+  // 규칙을 쓰는 칸을 열어도 아래의 탭 줄로 넘치지 않고, 단추가 칸 안에 보임
+  await panel.getByRole('button', { name: t.typeRules }).click();
+  const bottom = async (name: string) => {
+    const box = (await panel
+      .getByRole('button', { name, exact: true })
+      .boundingBox())!;
+    return box.y + box.height;
+  };
+  const edge = async () => {
+    const box = (await panel.boundingBox())!;
+    return box.y + box.height;
+  };
+  expect(await bottom(t.applyRules)).toBeLessThanOrEqual(await edge());
+  const tabs = (await page
+    .getByRole('tablist', { name: ko.common.openFiles })
+    .boundingBox())!;
+  expect(tabs.y).toBeGreaterThanOrEqual((await edge()) - 1);
+  await panel.getByRole('button', { name: t.closeRules, exact: true }).click();
   await panel.locator('input[type=file]').setInputFiles(GOOD);
 
   await panel.getByRole('searchbox', { name: t.target }).fill('read*');

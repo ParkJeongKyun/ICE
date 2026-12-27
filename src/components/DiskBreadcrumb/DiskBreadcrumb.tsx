@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useDisk, usePartitionName } from '@/contexts/DiskContext/DiskContext';
 import { looksLikeDiskImage, pathCrumbs } from '@/utils/diskImage';
+import { shownName } from '@/utils/shownName';
 
 const Bar = styled.nav`
   display: flex;
@@ -128,13 +129,13 @@ const DiskBreadcrumb: React.FC = () => {
   );
 
   return (
-    <Bar ref={barRef} aria-label={source.entry.path}>
+    <Bar ref={barRef} aria-label={shownName(source.entry.path)}>
       {crumbs.map((c, i) => (
         <React.Fragment key={i}>
           {i > 0 && <span aria-hidden>›</span>}
           {/* 마지막 칸은 파일: 그 파일이 든 폴더까지만 펼침 */}
           <Crumb onClick={() => reveal(place(c.path), i < crumbs.length - 1)}>
-            {c.label}
+            {shownName(c.label)}
           </Crumb>
         </React.Fragment>
       ))}

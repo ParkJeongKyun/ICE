@@ -104,6 +104,8 @@ export function useVirtualRows({
       gridRef.current?.focus({ preventScroll: true });
     },
     moveByKey,
+    /** 그 줄을 고르고 보이게 스크롤 */
+    moveTo,
     /** 고른 줄을 다른 번호로 (고르지 않았으면 그대로) */
     follow: (i: number) => {
       if (!picked.current) return;

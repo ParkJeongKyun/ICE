@@ -1,0 +1,16 @@
+// 글자 방향을 바꾸는 문자·제어 문자는 이름을 다르게 보이게 하므로 드러냄 ("photo\u202egpj.exe" → photoexe.jpg로 보임)
+// (U+200C, U+200D는 힌디어·이모지에 정상으로 쓰이므로 그대로)
+const HIDDEN =
+  '\\u0000-\\u0008\\u000b-\\u001f\\u007f\\u061c\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff';
+const IN_TEXT = new RegExp(`[${HIDDEN}]`, 'g');
+// 이름은 한 줄이므로 줄 바꿈과 탭도 (뒤의 확장자가 다음 줄로 밀려 가려지지 않게)
+const IN_NAME = new RegExp(`[${HIDDEN}\\t\\n\\u0085\\u2028\\u2029]`, 'g');
+
+const code = (c: string) =>
+  `[U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
+
+/** 화면과 보고서에 보이는 이름·경로: 숨은 문자를 [U+202E]처럼 적음 */
+export const shownName = (s: string) => s.replace(IN_NAME, code);
+
+/** 여러 줄일 수 있는 글 (메모, 보고서의 칸): 줄 바꿈과 탭은 그대로 */
+export const shownText = (s: string) => s.replace(IN_TEXT, code);

@@ -34,6 +34,7 @@ import DiskNav from '@/components/DiskNav/DiskNav';
 import { ListHeader } from '@/components/DiskFileList/DiskFileList.styles';
 import { Spacer } from '@/components/DiskSearch/DiskSearch.styles';
 import DiskSearch from '@/components/DiskSearch/DiskSearch';
+import { shownName } from '@/utils/shownName';
 
 const TabWindow: React.FC = () => {
   const { isProcessing } = useProcess();
@@ -244,6 +245,13 @@ const TabWindow: React.FC = () => {
               e.preventDefault();
               setMenu({ tab: tabKey, x: e.clientX, y: e.clientY });
             }}
+            // 가운데 단추로 닫기 (누를 때 생기는 자동 스크롤은 막음, 처리 중에는 닫기 단추처럼 닫지 않음)
+            onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+            onAuxClick={(e) => {
+              if (e.button !== 1 || isProcessing) return;
+              e.preventDefault();
+              close([tabKey]);
+            }}
             onKeyDown={(e) => {
               // 안의 닫기 단추에서 누른 것은 빼고
               if (e.target !== e.currentTarget) return;
@@ -253,7 +261,9 @@ const TabWindow: React.FC = () => {
             }}
             tabIndex={0}
           >
-            <TabLabel>{item.window.label}</TabLabel>
+            <TabLabel title={shownName(item.window.label)}>
+              {shownName(item.window.label)}
+            </TabLabel>
             <CloseBtn
               $active={tabKey === activeKey}
               $disabled={isProcessing}

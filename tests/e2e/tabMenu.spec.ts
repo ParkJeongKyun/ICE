@@ -80,3 +80,50 @@ test('탭 메뉴로 여러 탭을 닫고, 닫은 파일은 탐색기에 남음',
   await expect(tabs).toHaveCount(0);
   await expect(listed).toBeVisible();
 });
+
+test('가운데 단추로 탭을 닫음', async ({ page }) => {
+  await page.goto('/ko');
+  const tabs = page
+    .getByRole('tablist', { name: ko.common.openFiles })
+    .getByRole('tab');
+  await openFile(page, FIXTURES.jpeg);
+  await openFile(page, FIXTURES.png);
+  await expect(tabs).toHaveCount(2);
+  await tabs.first().click({ button: 'middle' });
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs.first()).toContainText('sample.png');
+});
+
+test('이름의 숨은 방향 문자와 공백을 그대로 보임, 빈 파일의 형식은 확장자로 짐작하지 않음', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  // 오른쪽에서 왼쪽으로 쓰게 하는 문자: 화면에는 rtl_exe.png처럼 보이게 됨
+  await openFile(page, {
+    name: 'rtl_\u202egnp.exe',
+    mimeType: '',
+    buffer: Buffer.from('not a picture'),
+  });
+  const shown = 'rtl_[U+202E]gnp.exe';
+  await expect(page.getByRole('tab', { name: shown })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: /rtl_/ })).toContainText(
+    shown
+  );
+  await expect(
+    page.getByText(ko.fileInfo.fileName).locator('xpath=..')
+  ).toContainText(shown);
+  // 시그니처는 없어도 내용이 글이면 글 (확장자 exe를 따르지 않음)
+  await expect(page.getByText('text/plain', { exact: true })).toBeVisible();
+
+  await openFile(page, {
+    name: ' two  spaces.bin',
+    mimeType: 'application/macbinary',
+    buffer: Buffer.alloc(0),
+  });
+  const label = page.getByRole('tab', { name: /spaces/ }).locator('div');
+  await expect(label).toHaveCSS('white-space', 'pre');
+  expect(await label.evaluate((el) => el.textContent)).toBe(' two  spaces.bin');
+  // 브라우저가 확장자로 짐작한 형식을 내용으로 알아본 것처럼 보이지 않음
+  await expect(page.getByText('application/macbinary')).toHaveCount(0);
+  await expect(page.getByText('application/octet-stream')).toBeVisible();
+});

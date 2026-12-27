@@ -143,9 +143,17 @@ export const Chevron = styled.span<{ $open?: boolean; $hidden?: boolean }>`
   transition: transform 0.12s ease;
 `;
 
-export const Name = styled.span<{ $deleted?: boolean; $dim?: boolean }>`
-  flex: 1;
+export const Name = styled.span<{
+  $deleted?: boolean;
+  $dim?: boolean;
+  $fit?: boolean;
+}>`
+  /* $fit: 이름만큼만 차지하되 줄의 5분의 3까지 (나머지는 설명) */
+  flex: ${({ $fit }) => ($fit ? '0 1 auto' : 1)};
+  ${({ $fit }) => $fit && 'max-width: 60%;'}
   min-width: 0;
+  /* 이름의 공백을 합치지 않음 (적힌 그대로) */
+  white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
   /* 지워진 항목 (복구해서 열 수는 있음) */
@@ -154,11 +162,22 @@ export const Name = styled.span<{ $deleted?: boolean; $dim?: boolean }>`
   opacity: ${({ $deleted, $dim }) => ($deleted ? 0.55 : $dim ? 0.65 : 1)};
 `;
 
-export const Meta = styled.span`
+export const Meta = styled.span<{ $rest?: boolean }>`
   flex-shrink: 0;
   font-size: 0.68rem;
   color: var(--main-color-reverse);
   font-variant-numeric: tabular-nums;
+  /* 이미지 줄의 긴 설명: 이름 다음에 남는 자리만 (이름이 몇 글자로 줄지 않게) */
+  ${({ $rest }) =>
+    $rest &&
+    `
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  `}
 `;
 
 export const Hint = styled.div<{ $depth: number; $bad?: boolean }>`

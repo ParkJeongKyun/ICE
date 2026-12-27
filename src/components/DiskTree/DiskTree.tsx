@@ -64,6 +64,7 @@ import {
   TreeContainer,
   TreeRow,
 } from './DiskTree.styles';
+import { shownName } from '@/utils/shownName';
 
 /** 한 폴더에서 처음 그리는 항목 수 (큰 폴더도 트리가 느려지지 않게, 나머지는 '더 보기') */
 const PAGE = 300;
@@ -540,7 +541,7 @@ const DiskTree: React.FC = () => {
   const tooltip = (entry: DiskEntry) =>
     [
       entryLabel(entry, t),
-      entry.path,
+      shownName(entry.path),
       ...contentHints(entry, t),
       entry.encrypted && t(entry.dir ? 'encryptedFolderHint' : 'encryptedHint'),
       !entry.dir && `${t('size')}: ${getBytes(entry.size)}`,
@@ -557,7 +558,7 @@ const DiskTree: React.FC = () => {
         t('noTimeZone'),
       entry.removed &&
         `${t('removed')}: ${entryDate(entry.removed, config.ui)}`,
-      entry.link && `${t('link')}: ${entry.link}`,
+      entry.link && `${t('link')}: ${shownName(entry.link)}`,
       entry.owner && `${t('owner')}: ${entry.owner}`,
       entry.id && `${t('mftId')}: ${mftNumber(entry)}`,
     ]
@@ -625,7 +626,7 @@ const DiskTree: React.FC = () => {
           <TreeRow
             key={row.key}
             {...common}
-            aria-label={image.file.name}
+            aria-label={shownName(image.file.name)}
             aria-selected={image.file === activeData?.file}
             $active={image.file === activeData?.file}
             title={tip}
@@ -635,8 +636,8 @@ const DiskTree: React.FC = () => {
             <IconBox $kind="disk">
               <DiskIcon />
             </IconBox>
-            <Name>{image.file.name}</Name>
-            <Meta>
+            <Name $fit>{shownName(image.file.name)}</Name>
+            <Meta $rest>
               {info?.format === 'ewf' && `${t('ewf')} · `}
               {table} · {formatBytes(size)}
             </Meta>
@@ -708,7 +709,7 @@ const DiskTree: React.FC = () => {
               </IconBox>
             )}
             <Name $deleted={entry.deleted} $dim={kind === 'system'}>
-              {entry.name}
+              {shownName(entry.name)}
             </Name>
             {entry.encrypted && <LockIcon size={11} />}
             {row.kind === 'file' && (
@@ -747,7 +748,7 @@ const DiskTree: React.FC = () => {
             <IconBox $kind={kind}>
               <FileIcon kind={kind} />
             </IconBox>
-            <Name>{name}</Name>
+            <Name>{shownName(name)}</Name>
             <Meta>{formatBytes(size)}</Meta>
             <RowBtn
               aria-label={t('remove')}
@@ -852,14 +853,16 @@ const DiskTree: React.FC = () => {
         <ConfirmDialog
           {...('image' in closing
             ? {
-                title: t('removeAsk', { name: closing.image.file.name }),
+                title: t('removeAsk', {
+                  name: shownName(closing.image.file.name),
+                }),
                 text: t('removeText', {
                   count: tabsOf(closing.image.key).length,
                 }),
                 onConfirm: () => removeImage(closing.image.key),
               }
             : {
-                title: t('removeAsk', { name: closing.file.name }),
+                title: t('removeAsk', { name: shownName(closing.file.name) }),
                 text: t('removeText', {
                   count: Object.values(tabData).filter(
                     (tab) => tab.file === closing.file

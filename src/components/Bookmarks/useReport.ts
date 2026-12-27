@@ -23,6 +23,7 @@ import {
 import { hexToBytes } from '@/utils/hexViewer';
 import { reportHtml, toCsv, type ReportRow } from '@/utils/report';
 import { hexDump } from '@/utils/webMcp';
+import { shownName } from '@/utils/shownName';
 
 // 날짜만 적힌 시각 (FAT 접근 시각)
 const dateOnly = (iso: string, format: DateFormat) => {
@@ -58,14 +59,16 @@ export function useReport() {
 
   const place = useCallback(
     (b: Bookmark) =>
-      b.disk
-        ? `${b.disk.image} › ${partitionName({
-            ...b.disk.partition,
-            start: 0,
-            size: 0,
-            type: '',
-          })} › ${b.disk.path}`
-        : b.file.name,
+      shownName(
+        b.disk
+          ? `${b.disk.image} › ${partitionName({
+              ...b.disk.partition,
+              start: 0,
+              size: 0,
+              type: '',
+            })} › ${b.disk.path}`
+          : b.file.name
+      ),
     [partitionName]
   );
 
@@ -128,12 +131,14 @@ export function useReport() {
                   skipsDeleted(p.fs)
                 );
                 return {
-                  title: image.file.name,
+                  title: shownName(image.file.name),
                   rows: present([
                     [
                       t('takenFrom'),
                       from &&
-                        `${from.imageName} › ${partitionName(from.partitionInfo)} › ${from.entry.path}`,
+                        shownName(
+                          `${from.imageName} › ${partitionName(from.partitionInfo)} › ${from.entry.path}`
+                        ),
                     ],
                     [
                       tDisk('size'),
@@ -172,7 +177,7 @@ export function useReport() {
               }),
               // 확인하지 못했다는 것을 빠뜨리지 않게
               ...[...absent.values()].map((disk) => ({
-                title: disk.image,
+                title: shownName(disk.image),
                 rows: present([
                   [tDisk('size'), disk.imageSize && getBytes(disk.imageSize)],
                   [tDisk('verify'), t('imageNotOpen')],
@@ -183,7 +188,7 @@ export function useReport() {
           {
             title: t('title'),
             items: bookmarks.map((b, i) => ({
-              title: `${i + 1}. ${b.file.name}`,
+              title: `${i + 1}. ${shownName(b.file.name)}`,
               note: b.note,
               rows: present([
                 [t('location'), place(b)],
@@ -250,7 +255,7 @@ export function useReport() {
           t('added'),
         ],
         ...bookmarks.map((b) => [
-          b.file.name,
+          shownName(b.file.name),
           place(b),
           state(b),
           b.file.size,

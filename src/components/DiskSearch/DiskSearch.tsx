@@ -68,6 +68,7 @@ import {
   SEARCH_COLUMNS,
   TIMELINE_COLUMNS,
 } from './DiskSearch.styles';
+import { shownName } from '@/utils/shownName';
 
 /** 한 번에 받아 오는 줄 수 */
 const PAGE = 200;
@@ -424,15 +425,15 @@ const SearchPanel: React.FC<{
   }[] = timeline
     ? [
         { label: t('time') },
-        { label: t('event'), mid: true },
+        { label: t('event') },
         { label: t('name') },
         { label: t('where'), wide: true },
         { label: t('size'), right: true, wide: true },
       ]
     : [
         { label: t('name'), sort: 'name' },
-        { label: t('where'), sort: 'path', mid: true },
-        { label: t('size'), sort: 'size', right: true },
+        { label: t('where'), sort: 'path' },
+        { label: t('size'), sort: 'size', right: true, mid: true },
         { label: t('modified'), sort: 'modified', wide: true },
         { label: t('created'), sort: 'created', wide: true },
       ];
@@ -447,7 +448,7 @@ const SearchPanel: React.FC<{
         <IconBox $kind={entry.dir ? 'folder' : type}>
           {entry.dir ? <FolderIcon /> : <FileIcon kind={type} />}
         </IconBox>
-        <span>{entry.name}</span>
+        <span>{shownName(entry.name)}</span>
         {entry.encrypted && <LockIcon size={11} />}
         {entry.mismatch && (
           <Mismatch>
@@ -463,9 +464,8 @@ const SearchPanel: React.FC<{
         role="gridcell"
         $muted
         data-wide={timeline || undefined}
-        data-mid={!timeline || undefined}
       >
-        <span>{parentPath(entry.path)}</span>
+        <span>{shownName(parentPath(entry.path))}</span>
       </Cell>
     );
     const size = (
@@ -475,6 +475,7 @@ const SearchPanel: React.FC<{
         $right
         $muted
         data-wide={timeline || undefined}
+        data-mid={!timeline || undefined}
       >
         {entry.dir ? '' : formatBytes(entry.size)}
       </Cell>
@@ -484,7 +485,7 @@ const SearchPanel: React.FC<{
           <Cell key="time" role="gridcell">
             {eventDate(r)}
           </Cell>,
-          <Cell key="event" role="gridcell" $muted data-mid>
+          <Cell key="event" role="gridcell" $muted>
             <span>{eventText(r.event.keys)}</span>
           </Cell>,
           name,
@@ -513,7 +514,7 @@ const SearchPanel: React.FC<{
         <>
           {current && (
             <Count>
-              {t('items', { count: current.total.toLocaleString() })}
+              {t('items', { count: current.total })}
               {chosen.size > 0 &&
                 ` · ${t('chosenCount', { count: chosen.size.toLocaleString() })}`}
             </Count>
@@ -667,7 +668,7 @@ const SearchPanel: React.FC<{
               aria-label={label}
               title={[
                 label,
-                entry.path,
+                shownName(entry.path),
                 r.event && `${eventDate(r)} ${eventText(r.event.keys)}`,
                 ...contentHints(entry, t),
                 entry.mismatch &&

@@ -32,6 +32,8 @@ interface UseHexViewerSelectionProps {
   firstRowRef: RefObject<number>;
   fileSize: number;
   rowCount: number;
+  /** 화면에 보이는 줄 수 (PageUp, PageDown) */
+  pageRows: number;
   selectionPreviewRef?: RefObject<SelectionState | null>;
   onPreviewChange?: () => void;
   layoutConfig: LayoutConfig;
@@ -41,6 +43,7 @@ export const useHexViewerSelection = ({
   firstRowRef,
   fileSize,
   rowCount,
+  pageRows,
   selectionPreviewRef,
   onPreviewChange,
   layoutConfig,
@@ -94,6 +97,18 @@ export const useHexViewerSelection = ({
       });
     },
     [activeKey, setSelectionStates]
+  );
+  /** 범위를 고름 (끝이 커서, 끄는 중이 아님) */
+  const pick = useCallback(
+    (start: number, end = start) =>
+      updateSelectionState({
+        start,
+        end,
+        cursor: end,
+        isDragging: false,
+        dragStart: null,
+      }),
+    [updateSelectionState]
   );
 
   // --- Helper: Mouse to Index ---
@@ -187,6 +202,8 @@ export const useHexViewerSelection = ({
       if (contextMenu) setContextMenu(null);
 
       if (e.button !== 0) return; // 좌클릭만 처리
+      // 맥의 Ctrl+클릭은 오른쪽 클릭 (고른 범위를 그대로 두고 메뉴만)
+      if (e.ctrlKey && /Mac/.test(navigator.platform)) return;
 
       const rect = e.currentTarget.getBoundingClientRect();
       const idx = getByteIndexFromMouse(
@@ -197,14 +214,7 @@ export const useHexViewerSelection = ({
       if (idx === null) return;
 
       if (e.shiftKey) {
-        const start = selection.start ?? idx;
-        updateSelectionState({
-          start,
-          end: idx,
-          cursor: idx,
-          isDragging: false,
-          dragStart: null,
-        });
+        pick(selection.start ?? idx, idx);
         if (selectionPreviewRef) selectionPreviewRef.current = null;
         emitSelectionEnd();
       } else {
@@ -233,6 +243,7 @@ export const useHexViewerSelection = ({
     [
       contextMenu,
       getByteIndexFromMouse,
+      pick,
       selection.start,
       updateSelectionState,
       selectionPreviewRef,
@@ -295,13 +306,7 @@ export const useHexViewerSelection = ({
     if (selectionPreviewRef && selectionPreviewRef.current?.isDragging) {
       const { start, end } = selectionPreviewRef.current;
       if (start !== null && end !== null) {
-        updateSelectionState({
-          start,
-          end,
-          cursor: end,
-          isDragging: false,
-          dragStart: null,
-        });
+        pick(start, end);
       } else {
         updateSelectionState({ isDragging: false, dragStart: null });
       }
@@ -318,20 +323,36 @@ export const useHexViewerSelection = ({
   }, [
     selection.isDragging,
     updateSelectionState,
+    pick,
     selectionPreviewRef,
     onPreviewChange,
     emitSelectionEnd,
   ]);
 
   // --- Context Menu (Fixed) ---
-  const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    let y = e.clientY;
-    // 화면 아래쪽 잘림 방지
-    if (y + 100 > window.innerHeight) y = window.innerHeight - 100;
-
-    setContextMenu({ x: e.clientX, y });
-  }, []);
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      // 고른 범위 밖을 눌렀으면 그 바이트를 고름 (메뉴는 누른 곳에 대해 동작)
+      const rect = e.currentTarget.getBoundingClientRect();
+      const idx = getByteIndexFromMouse(
+        e.clientX - rect.left,
+        e.clientY - rect.top
+      );
+      const { start, end } = selection;
+      const inside =
+        idx !== null &&
+        start !== null &&
+        end !== null &&
+        idx >= Math.min(start, end) &&
+        idx <= Math.max(start, end);
+      if (idx !== null && !inside) pick(idx);
+      // 고른 것도 없고 바이트가 아닌 곳이면 복사할 것이 없음
+      if (idx === null && (start === null || end === null)) return;
+      setContextMenu({ x: e.clientX, y: e.clientY });
+    },
+    [getByteIndexFromMouse, selection, pick]
+  );
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -397,6 +418,27 @@ export const useHexViewerSelection = ({
     (e: React.KeyboardEvent) => {
       const { key } = e;
       if (!fileSize) return; // 빈 파일에는 고를 바이트가 없음
+      const command = e.ctrlKey || e.metaKey;
+      // 전체 선택, 복사 (Hex 문자열). Shift·Alt와 함께면 브라우저의 단축키 (검사 도구 등)
+      const plain = command && !e.shiftKey && !e.altKey;
+      if (plain && key.toLowerCase() === 'a') {
+        e.preventDefault();
+        // 커서는 그대로 (보던 자리가 파일의 끝으로 옮겨 가지 않게)
+        updateSelectionState({
+          start: 0,
+          end: fileSize - 1,
+          cursor: selection.cursor ?? 0,
+          isDragging: false,
+          dragStart: null,
+        });
+        return;
+      }
+      if (plain && key.toLowerCase() === 'c') {
+        if (selection.start === null || selection.end === null) return;
+        e.preventDefault();
+        void handleCopy('hex');
+        return;
+      }
       if (
         ![
           'ArrowUp',
@@ -405,12 +447,15 @@ export const useHexViewerSelection = ({
           'ArrowRight',
           'Home',
           'End',
+          'PageUp',
+          'PageDown',
         ].includes(key)
       )
         return;
       e.preventDefault();
 
       const cursor = selection.cursor ?? 0;
+      const page = Math.max(1, pageRows - 1) * bytesPerRow;
       let newCursor = cursor;
       const keyActions: Record<string, () => void> = {
         ArrowUp: () => (newCursor = Math.max(0, cursor - bytesPerRow)),
@@ -418,30 +463,41 @@ export const useHexViewerSelection = ({
           (newCursor = Math.min(fileSize - 1, cursor + bytesPerRow)),
         ArrowLeft: () => (newCursor = Math.max(0, cursor - 1)),
         ArrowRight: () => (newCursor = Math.min(fileSize - 1, cursor + 1)),
-        Home: () => (newCursor = Math.max(0, cursor - (cursor % bytesPerRow))),
+        // Ctrl·⌘와 함께면 파일의 처음과 끝
+        Home: () =>
+          (newCursor = command
+            ? 0
+            : Math.max(0, cursor - (cursor % bytesPerRow))),
         End: () =>
-          (newCursor = Math.min(
-            fileSize - 1,
-            cursor + (bytesPerRow - 1 - (cursor % bytesPerRow))
-          )),
+          (newCursor = command
+            ? fileSize - 1
+            : Math.min(
+                fileSize - 1,
+                cursor + (bytesPerRow - 1 - (cursor % bytesPerRow))
+              )),
+        PageUp: () => (newCursor = Math.max(0, cursor - page)),
+        PageDown: () => (newCursor = Math.min(fileSize - 1, cursor + page)),
       };
-      keyActions[key]?.();
+      // 고른 것이 없으면 첫 바이트부터 (첫 누름이 한 칸 건너뛰지 않게), Ctrl·⌘+End만 끝으로
+      if (selection.cursor === null || selection.cursor === undefined)
+        newCursor = command && key === 'End' ? fileSize - 1 : 0;
+      else keyActions[key]?.();
 
       if (e.shiftKey) {
         const start = selection.start ?? newCursor;
         updateSelectionState({ start, end: newCursor, cursor: newCursor });
-      } else {
-        updateSelectionState({
-          cursor: newCursor,
-          start: newCursor,
-          end: newCursor,
-          isDragging: false,
-          dragStart: null,
-        });
-      }
+      } else pick(newCursor);
     },
     // 한 줄 바이트 수는 창 폭에 따라 바뀜
-    [fileSize, selection, updateSelectionState, bytesPerRow]
+    [
+      fileSize,
+      selection,
+      updateSelectionState,
+      pick,
+      bytesPerRow,
+      pageRows,
+      handleCopy,
+    ]
   );
 
   // API Wrapper

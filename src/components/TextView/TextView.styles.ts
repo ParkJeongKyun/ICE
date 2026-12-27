@@ -65,7 +65,7 @@ export const LineText = styled.span`
 
   /* 고른 글자는 헥스 뷰어와 같은 색 */
   mark {
-    color: var(--ice-main-color);
+    color: var(--ice-selected-color);
     background: var(--main-hover-color);
   }
 `;
