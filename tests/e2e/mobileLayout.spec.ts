@@ -178,8 +178,8 @@ test.describe('휴대폰의 메모창', () => {
 
     /** 손가락으로 끎 */
     const cdp = await page.context().newCDPSession(page);
-    const drag = async (x: number, y: number, dy: number) => {
-      const at = (moved: number) => [{ x, y: y + moved }];
+    const drag = async (x: number, y: number, dy: number, dx = 0) => {
+      const at = (part: number) => [{ x: x + dx * part, y: y + dy * part }];
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
         touchPoints: at(0),
@@ -187,7 +187,7 @@ test.describe('휴대폰의 메모창', () => {
       for (const part of [0.3, 0.6, 1])
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
-          touchPoints: at(dy * part),
+          touchPoints: at(part),
         });
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchEnd',
@@ -230,5 +230,17 @@ test.describe('휴대폰의 메모창', () => {
       .toBeLessThanOrEqual(420);
     await keyboard(844);
     await expect.poll(() => memo.boundingBox()).toEqual(taller);
+
+    // 자판 때문에 줄어 보이는 동안 옮겨도, 정해 둔 크기는 그대로
+    await keyboard(300);
+    await expect
+      .poll(async () => (await memo.boundingBox())!.height)
+      .toBeLessThan(taller.height);
+    const small = (await memo.boundingBox())!;
+    await drag(small.x + 100, small.y + 20, 0, -6);
+    await keyboard(844);
+    await expect
+      .poll(async () => (await memo.boundingBox())!.height)
+      .toBe(taller.height);
   });
 });

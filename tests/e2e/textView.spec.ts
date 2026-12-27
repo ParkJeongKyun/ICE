@@ -274,6 +274,62 @@ test('어떤 파일이든 텍스트 탭이 있고, 처음 보는 것은 파일�
   await expect(text(page)).toContainText('ICE disk image test');
 });
 
+test('고른 자리로 가는 중에 폭이 바뀌어도 그 자리로 감', async ({ page }) => {
+  await page.goto('/ko');
+  await openFile(page, big());
+  await expect(text(page)).toContainText(line(0));
+  const first = async () => (await shown(page))[0];
+  for (const [n, width] of [
+    [100_000, 1160],
+    [150_000, 1280],
+    [50_000, 1200],
+  ]) {
+    await goTo(page, n * 15);
+    // 휴대폰에서 자판이 내려갈 때처럼, 가는 도중에 화면 크기가 바뀜
+    await page.setViewportSize({ width, height: 720 });
+    await expect(text(page).locator('mark')).toBeVisible();
+    expect(Math.abs((await first()) - n)).toBeLessThan(60);
+  }
+});
+
+test('읽지 못하면 알리고, 다시 시도하면 가려던 자리로', async ({ page }) => {
+  // 저장 장치가 빠진 것처럼 읽기를 실패하게 함
+  await page.addInitScript(() => {
+    const read = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = function () {
+      return (window as unknown as { broken?: boolean }).broken
+        ? Promise.reject(new DOMException('gone', 'NotReadableError'))
+        : read.call(this);
+    };
+  });
+  const setBroken = (broken: boolean) =>
+    page.evaluate((now) => Object.assign(window, { broken: now }), broken);
+  await page.goto('/ko');
+  await openFile(page, big());
+  await expect(text(page)).toContainText(line(0));
+  const first = async () => (await shown(page))[0];
+  await text(page).hover();
+  await page.mouse.wheel(0, 180);
+  await expect.poll(first).toBe(10);
+
+  // 아직 읽지 않은 가운데로 (처음과 끝은 이미 읽어 둠)
+  await setBroken(true);
+  await goTo(page, 1_500_000);
+  await expect(page.getByText(v.failed)).toBeVisible();
+  // 틀린 글을 보이지 않음
+  await expect(page.getByText(line(10))).toHaveCount(0);
+
+  // 여전히 읽지 못하면 그대로 알림
+  await button(page, v.retry).click();
+  await page.waitForTimeout(300);
+  await expect(page.getByText(v.failed)).toBeVisible();
+  await setBroken(false);
+  await button(page, v.retry).click();
+  await expect(text(page).locator('mark')).toBeVisible();
+  expect(await first()).toBeGreaterThan(99_000);
+  expect(await first()).toBeLessThanOrEqual(100_000);
+});
+
 test('없는 바이트를 고르지 않음: 마지막 줄의 오른쪽과 아래, 오른쪽에서 왼쪽으로 쓰는 글', async ({
   page,
 }) => {
@@ -383,6 +439,18 @@ test.describe('손가락', () => {
     await expect
       .poll(async () => (await shown(page))[0])
       .toBeGreaterThanOrEqual(4);
+    expect(await selectedOffset(page)).toBe(75);
+    expect(await selectedLength(page)).toBe(1);
+
+    // 스크롤 막대를 눌러도 고른 것은 그대로
+    const thumb = (await page
+      .getByTestId('text-scrollbar-thumb')
+      .boundingBox())!;
+    await page.touchscreen.tap(
+      thumb.x + thumb.width / 2,
+      thumb.y + thumb.height / 2
+    );
+    await page.waitForTimeout(300);
     expect(await selectedOffset(page)).toBe(75);
     expect(await selectedLength(page)).toBe(1);
   });

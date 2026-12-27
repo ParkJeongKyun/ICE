@@ -10,7 +10,8 @@ const isIos = () =>
 
 /**
  * 아이폰은 글자가 16px보다 작은 입력 칸을 누르면 화면을 확대함: 그 확대만 막음
- * (손가락으로 벌리는 확대는 iOS가 이 값과 관계없이 허용. 안드로이드는 막히므로 넣지 않음)
+ * (손가락으로 벌리는 확대는 Safari가 이 값과 관계없이 허용, 다른 iOS 앱 안의 브라우저는 막을 수 있음.
+ * 안드로이드는 입력 칸에서 확대하지 않고, 넣으면 벌리는 확대만 막히므로 넣지 않음)
  */
 export default function InputZoomGuard() {
   const pathname = usePathname();

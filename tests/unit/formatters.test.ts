@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fileStamp } from '@/utils/saveFile';
 import {
   formatBytes,
   formatOffset,
@@ -73,4 +74,13 @@ it('EXIF 시각: 적힌 그대로, 없는 날이나 빈 값은 바꾸지 않음'
   expect(getExifDate('2024:03:10')).toBe('2024-03-10 00:00:00');
   for (const raw of ['2024:02:31 00:00:00', '0000:00:00 00:00:00', '    :  '])
     expect(getExifDate(raw)).toBe('');
+});
+
+describe('파일 이름의 시각', () => {
+  it('이 컴퓨터의 시각으로, 자리를 맞춰', () => {
+    expect(fileStamp(new Date(2026, 11, 27, 9, 37, 47))).toBe(
+      '20261227-093747'
+    );
+    expect(fileStamp(new Date(2027, 0, 2, 3, 4, 5))).toBe('20270102-030405');
+  });
 });

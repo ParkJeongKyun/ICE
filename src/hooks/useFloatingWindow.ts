@@ -143,22 +143,24 @@ export function useFloatingWindow(
       if (e.button !== 0) return;
       e.preventDefault();
       stopDrag.current?.();
-      const start = now.current.shown;
+      const { shown: start, placed: kept } = now.current;
       const { clientX, clientY } = e;
-      stopDrag.current = trackDrag(
-        (ev) =>
-          setPlaced(
-            dragRect(
-              start,
-              grip,
-              ev.clientX - clientX,
-              ev.clientY - clientY,
-              { width: minWidth, height: minHeight },
-              readView(bottom)
-            )
-          ),
-        keep
-      );
+      stopDrag.current = trackDrag((ev) => {
+        const moved = dragRect(
+          start,
+          grip,
+          ev.clientX - clientX,
+          ev.clientY - clientY,
+          { width: minWidth, height: minHeight },
+          readView(bottom)
+        );
+        // 자판 등으로 줄어 보이는 동안 옮긴 것은 자리만 (정해 둔 크기는 그대로)
+        setPlaced(
+          grip === 'move'
+            ? { ...moved, width: kept.width, height: kept.height }
+            : moved
+        );
+      }, keep);
     },
     [keep, minWidth, minHeight, bottom]
   );

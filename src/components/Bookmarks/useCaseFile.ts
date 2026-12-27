@@ -2,12 +2,11 @@ import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import eventBus from '@/types/eventBus';
-import { saveFile } from '@/utils/saveFile';
+import { fileStamp, saveFile } from '@/utils/saveFile';
 
 /** 내용을 'ice-시각.확장자' 파일로 내려받음 */
 export function download(content: string, type: string, extension: string) {
-  const stamp = new Date().toISOString().slice(0, 19).replace(/\D/g, '');
-  saveFile(new Blob([content], { type }), `ice-${stamp}.${extension}`);
+  saveFile(new Blob([content], { type }), `ice-${fileStamp()}.${extension}`);
 }
 
 /** 메모와 북마크를 파일(JSON) 하나로 저장하고 불러오기 (북마크 패널과 메모창이 함께 씀) */

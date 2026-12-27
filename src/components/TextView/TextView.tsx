@@ -214,8 +214,12 @@ const TextView: React.FC<{
   }, [rows, most, file]);
 
   // 갈 자리를 하나씩 차례로 (읽는 동안 더 굴리면 모아서 한 번에)
-  const next = useRef<{ by: number; to?: () => Promise<number> }>({ by: 0 });
+  // keep: 보던 자리를 지키는 것 (사용자가 가려던 자리가 아님)
+  type Move = { by: number; to?: () => Promise<number>; keep?: boolean };
+  const next = useRef<Move>({ by: 0 });
   const busy = useRef(false);
+  /** 읽지 못해 가지 못한 자리 (다시 시도하면 거기로) */
+  const missed = useRef<Move>({ by: 0 });
   const current = useRef({ rows, count });
   current.current = { rows, count };
   const ends = useRef(new WeakMap<TextRows, Map<number, Promise<number>>>());
@@ -243,9 +247,10 @@ const TextView: React.FC<{
     try {
       for (;;) {
         const { rows: of, count: lines } = current.current;
-        const { by, to } = next.current;
+        const { by, to, keep } = next.current;
         if (!of || (!by && !to)) break;
         next.current = { by: 0 };
+        missed.current = { by, to };
         let at = to ? await to() : top.current;
         if (by > 0) {
           const down = await of.from(at, by + 1);
@@ -255,7 +260,18 @@ const TextView: React.FC<{
         at = Math.min(at, last);
         const shown = await of.from(at, lines + 1);
         // 그 사이 폭이나 인코딩이 바뀌었으면 새 줄로 다시
-        if (current.current.rows !== of) continue;
+        if (current.current.rows !== of) {
+          // 가려던 자리는 잃지 않게 (그 뒤에 따로 간 곳이 없으면)
+          if (to && !keep && (!next.current.to || next.current.keep))
+            next.current = {
+              by: 0,
+              to: async () => {
+                const at = await to();
+                return (await current.current.rows?.rowAt(at)) ?? at;
+              },
+            };
+          continue;
+        }
         top.current = at;
         remember(file, id, {
           top: at,
@@ -280,8 +296,8 @@ const TextView: React.FC<{
     [pump]
   );
   const goTo = useCallback(
-    (to: () => Promise<number>) => {
-      next.current = { by: 0, to };
+    (to: () => Promise<number>, keep = false) => {
+      next.current = { by: 0, to, keep };
       void pump();
     },
     [pump]
@@ -322,8 +338,8 @@ const TextView: React.FC<{
         return (await rows.before(at, CONTEXT))[0]?.start ?? at;
       });
     // 폭이나 인코딩이 바뀌었으면 줄을 새로 나눔, 아니면 그 자리 그대로
-    else if (laid.current !== rows) goTo(() => rows.rowAt(top.current));
-    else goTo(async () => top.current);
+    else if (laid.current !== rows) goTo(() => rows.rowAt(top.current), true);
+    else goTo(async () => top.current, true);
     laid.current = rows;
   }, [rows, count, target, goTo]);
 
@@ -371,15 +387,22 @@ const TextView: React.FC<{
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
-  // 손가락은 누르고 뗀 뒤에야 마우스 이벤트가 오므로, 눌렀을 때(click) 고르고 끌기는 스크롤로
+  // 손가락과 펜은 누르고 뗀 뒤에야 마우스 이벤트가 오므로, 눌렀을 때(click) 고르고 끌기는 스크롤로
   const finger = useRef(false);
+  /** 누른 것을 이미 뗐는지 */
+  const lifted = useRef(false);
   /** 줄 전체 (줄 바꿈은 빼고, 빈 줄이면 줄 바꿈) */
   const pickRow = ({ start, end, text, at }: TextRow) =>
     pick(start, text ? at[text.length] : end);
   const onMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
+    // 스크롤 막대는 고르는 자리가 아님
+    if ((e.target as Element).closest('[data-bar]')) return;
     port.current?.focus({ preventScroll: true });
-    if (finger.current && e.type === 'mousedown') return;
+    if (e.type === 'mousedown' && lifted.current) {
+      finger.current = true;
+      return;
+    }
     const at = place(e.clientX, e.clientY);
     if (!at) return;
     // 위치를 누르면 그 줄 전체
@@ -428,16 +451,19 @@ const TextView: React.FC<{
     );
     // 끌지 않고 놓으면 그 글자 하나
     const up = () => {
-      finish();
+      end();
       if (!range || range[1] === range[0]) pick(at.start, at.end);
     };
-    window.addEventListener('pointerup', up, { once: true });
-    window.addEventListener('pointercancel', finish, { once: true });
-    stop.current = () => {
-      cancel();
+    const end = () => {
       finish();
       window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', finish);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', end);
+    stop.current = () => {
+      cancel();
+      end();
     };
   };
   const latestPlace = useRef(place);
@@ -492,8 +518,8 @@ const TextView: React.FC<{
         {t('failed')}{' '}
         <InlineButton
           onClick={() => {
-            setFailed(false);
-            goTo(async () => top.current);
+            next.current = missed.current;
+            void pump();
           }}
         >
           {t('retry')}
@@ -520,10 +546,14 @@ const TextView: React.FC<{
     const startY = e.clientY;
     const from = thumbTop;
     setScrolling(true);
-    const end = () => setScrolling(false);
-    window.addEventListener('pointerup', end, { once: true });
-    window.addEventListener('pointercancel', end, { once: true });
-    stop.current = trackDrag(
+    const end = () => {
+      setScrolling(false);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    const cancel = trackDrag(
       (ev) => {
         const ratio = (from + ev.clientY - startY) / (size.height - thumb);
         const byte = Math.round(Math.max(0, Math.min(1, ratio)) * last);
@@ -531,6 +561,10 @@ const TextView: React.FC<{
       },
       () => undefined
     );
+    stop.current = () => {
+      cancel();
+      end();
+    };
   };
 
   const label = (offset: number) =>
@@ -595,7 +629,12 @@ const TextView: React.FC<{
         role="group"
         aria-label={t('label')}
         tabIndex={0}
-        onPointerDown={(e) => (finger.current = e.pointerType === 'touch')}
+        onPointerDown={() => {
+          finger.current = false;
+          lifted.current = false;
+        }}
+        onPointerUp={() => (lifted.current = true)}
+        onPointerCancel={() => (lifted.current = true)}
         onMouseDown={onMouseDown}
         onClick={(e) => finger.current && onMouseDown(e)}
         onKeyDown={onKeyDown}
@@ -625,7 +664,7 @@ const TextView: React.FC<{
           </Line>
         ))}
         {last > 0 && (
-          <VirtualScrollbar data-testid="text-scrollbar">
+          <VirtualScrollbar data-bar data-testid="text-scrollbar">
             <ScrollbarThumb
               data-testid="text-scrollbar-thumb"
               $dragging={String(scrolling)}
