@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMessage } from '@/contexts/MessageContext/MessageContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
@@ -53,10 +53,10 @@ const MessageHistory: React.FC = () => {
   } = useMessage();
   const { config } = useConfig();
 
-  const handleToggle = useCallback(() => {
-    // 목록을 열면 떠 있는 알림은 접음 (목록을 가리지 않게, 내용은 목록에 있음)
-    if (!isOpen) currentMessages.forEach((msg) => hideMessage(msg.id));
-    setIsOpen(!isOpen);
+  const handleToggle = useCallback(() => setIsOpen((open) => !open), []);
+  // 목록이 열려 있는 동안 떠 있거나 새로 뜨는 알림은 접음 (목록을 가리지 않게, 내용은 목록에 있음)
+  useEffect(() => {
+    if (isOpen) currentMessages.forEach((msg) => hideMessage(msg.id));
   }, [isOpen, currentMessages, hideMessage]);
 
   const handleClose = useCallback(() => setIsOpen(false), []);

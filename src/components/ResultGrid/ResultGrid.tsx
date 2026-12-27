@@ -100,6 +100,7 @@ const ResultGrid: React.FC<{
         aria-label={label}
         aria-rowcount={count + 1}
         aria-multiselectable={multiselectable}
+        data-detail={React.Children.toArray(children).length ? '' : undefined}
         // 고른 줄이 그려져 있을 때만 (보이는 줄만 그리므로 스크롤로 빠졌을 수 있음)
         aria-activedescendant={
           cursor >= first && cursor < last ? `${id}-${cursor}` : undefined

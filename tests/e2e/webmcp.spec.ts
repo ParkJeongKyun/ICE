@@ -46,6 +46,8 @@ function runTool(page: Page, name: string, input: object = {}) {
         }
       ).modelContext;
       const tool = (await context.getTools()).find((t) => t.name === name);
+      // 아직 등록되기 전이면 빈 결과 (기다리는 쪽에서 다시 부름)
+      if (!tool) return '';
       return String(await context.executeTool(tool, input));
     },
     [name, input] as const

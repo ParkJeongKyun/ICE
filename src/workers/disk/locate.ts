@@ -91,11 +91,14 @@ export class Locator {
     this.best = offsets.map(() => Infinity);
     this.spots = offsets.map((offset, index) => {
       const spot = this.spot(offset);
-      if (spot.partition >= 0) {
+      const at = image.layout.partitions.find(
+        (p) => p.index === spot.partition
+      );
+      // 읽을 수 없는 파티션의 자리는 주인을 찾을 수 없음 (쓰임만 '알 수 없음'으로, 나머지 자리는 그대로 찾음)
+      if (at?.fs) {
         // APFS는 한 자리를 여러 볼륨이 함께 씀: 모두에서 주인을 찾음
-        const { start } = image.partition(spot.partition);
         for (const p of image.layout.partitions) {
-          if (p.start !== start) continue;
+          if (p.start !== at.start || !p.fs) continue;
           const hits = this.hits.get(p.index) ?? [];
           hits.push({ offset, index });
           this.hits.set(p.index, hits);
@@ -113,19 +116,31 @@ export class Locator {
     return this.walk.failed;
   }
 
-  /** 자리가 든 파티션(겹치면 가장 작은 것)과 쓰임 */
+  /**
+   * 자리가 든 파티션과 쓰임. 겹치면 읽을 수 있는 것 가운데 가장 작은 것
+   * (암호화된 APFS 볼륨이나 남아 있는 옛 파티션 표의 칸이 같은 자리의 읽을 수 있는 볼륨을 가리지 않게)
+   */
   private spot(offset: number): DiskSpot {
-    const p = this.image.layout.partitions
-      .filter((p) => offset >= p.start && offset < p.start + p.size)
-      .sort((a, b) => a.size - b.size)[0];
+    const all = this.image.layout.partitions.filter(
+      (p) => offset >= p.start && offset < p.start + p.size
+    );
+    const p = all.sort((a, b) => +!a.fs - +!b.fs || a.size - b.size)[0];
     if (!p) return { partition: -1, use: 'outside' };
     if (!p.fs) return { partition: p.index, use: 'unknown' };
+    // 같은 자리를 읽을 수 없는 볼륨(암호화된 APFS 볼륨)도 함께 쓰면, 이 볼륨에서 파일이 아니라고 해도
+    // 그 볼륨의 파일일 수 있으므로 모르는 것으로
+    const shared = all.some(
+      (q) => !q.fs && q.start === p.start && q.size === p.size
+    );
     try {
       const { result, damaged, past } = this.image.guard(() =>
         this.image.volume(p.index).usage(offset)
       );
       // 사용 여부를 적은 곳이 손상됐거나 잘렸으면 '빈 자리'로 보이므로 모르는 것으로
-      return { partition: p.index, use: damaged || past ? 'unknown' : result };
+      return {
+        partition: p.index,
+        use: damaged || past || shared ? 'unknown' : result,
+      };
     } catch (error) {
       if (!(error instanceof EngineError)) throw error;
       return { partition: p.index, use: 'unknown' };

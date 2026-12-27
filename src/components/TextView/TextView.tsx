@@ -45,6 +45,7 @@ import {
   ROW,
   Viewport,
 } from './TextView.styles';
+import { useSelectAll } from '@/hooks/useSelectAll';
 
 const NAMES: Record<TextEncoding, string> = {
   'utf-8': 'UTF-8',
@@ -241,6 +242,14 @@ const TextView: React.FC<{
     },
     [file]
   );
+  /** 가려던 자리를 새로 나눈 줄의 처음에 맞춤 */
+  const onNewRows = useCallback(
+    (to: () => Promise<number>) => async () => {
+      const at = await to();
+      return (await current.current.rows?.rowAt(at)) ?? at;
+    },
+    []
+  );
   const pump = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
@@ -263,13 +272,7 @@ const TextView: React.FC<{
         if (current.current.rows !== of) {
           // 가려던 자리는 잃지 않게 (그 뒤에 따로 간 곳이 없으면)
           if (to && !keep && (!next.current.to || next.current.keep))
-            next.current = {
-              by: 0,
-              to: async () => {
-                const at = await to();
-                return (await current.current.rows?.rowAt(at)) ?? at;
-              },
-            };
+            next.current = { by: 0, to: onNewRows(to) };
           continue;
         }
         top.current = at;
@@ -287,7 +290,7 @@ const TextView: React.FC<{
     } finally {
       busy.current = false;
     }
-  }, [file, id, lastTop]);
+  }, [file, id, lastTop, onNewRows]);
   const scroll = useCallback(
     (by: number) => {
       next.current.by += by;
@@ -297,10 +300,14 @@ const TextView: React.FC<{
   );
   const goTo = useCallback(
     (to: () => Promise<number>, keep = false) => {
-      next.current = { by: 0, to, keep };
+      const queued = next.current;
+      // 자리 지키기는 가려고 기다리는 곳을 덮어쓰지 않음 (그곳을 새 줄에 맞추기만)
+      if (keep && queued.to && !queued.keep)
+        next.current = { by: queued.by, to: onNewRows(queued.to) };
+      else next.current = { by: 0, to, keep };
       void pump();
     },
-    [pump]
+    [pump, onNewRows]
   );
 
   // 고른 자리: 헥스 뷰어와 같은 것 (끝은 포함하지 않는 자리로)
@@ -496,12 +503,21 @@ const TextView: React.FC<{
     }
   };
 
+  /** 파일 전체를 고름 (보던 자리 그대로, 브라우저가 화면의 글자를 모두 고르지 않게) */
+  const selectFile = useSelectAll();
+  const selectAll = () => {
+    followed.current = 0;
+    selectFile(file.size);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     const command = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     if (command && key === 'c') void copy();
     else if (command && key === 'f') focusSearch();
-    else if (command || e.altKey) return;
+    else if (command && key === 'a' && !e.shiftKey && !e.altKey) selectAll();
+    // 헥스 뷰어와 같게 Ctrl·⌘와 함께여도 파일의 처음과 끝
+    else if ((command && !['Home', 'End'].includes(e.key)) || e.altKey) return;
     else if (e.key === 'ArrowDown') scroll(1);
     else if (e.key === 'ArrowUp') scroll(-1);
     else if (e.key === 'PageDown' || e.key === ' ') scroll(count - 1 || 1);
@@ -512,6 +528,8 @@ const TextView: React.FC<{
     e.preventDefault();
   };
 
+  if (!file.size)
+    return <NoDataMessage style={{ padding: 10 }}>{t('empty')}</NoDataMessage>;
   if (failed)
     return (
       <NoDataMessage style={{ padding: 10 }}>

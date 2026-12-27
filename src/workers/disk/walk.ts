@@ -1,7 +1,7 @@
 /** 이미지의 모든 폴더를 하나씩 읽음 (전체 찾기, 타임라인, 자리의 주인 찾기) */
 import { EngineError } from './engine';
 import type { DiskImage } from './image';
-import { ORPHANS, type Item } from './volume';
+import { ORPHANS, type Item, type Volume } from './volume';
 
 /** 이보다 긴 경로의 폴더는 들어가지 않음 (조작된 이미지에서 끝없이 길어지지 않게) */
 const MAX_PATH = 4096;
@@ -32,7 +32,15 @@ export class Walker {
   next(): { partition: number; items: Item[] } | undefined {
     for (let at = this.stack.pop(); at; at = this.stack.pop()) {
       const { partition, path } = at;
-      const volume = this.image.volume(partition);
+      let volume: Volume;
+      try {
+        volume = this.image.volume(partition);
+      } catch (error) {
+        // 열리지 않는 볼륨 하나 때문에 나머지를 멈추지 않음 (읽지 못한 것으로 셈)
+        if (!(error instanceof EngineError)) throw error;
+        this.failed++;
+        continue;
+      }
       // 고아 폴더는 마지막에: 나머지 폴더에서 본 것을 엔진에 알려 주어 다시 훑지 않게
       if (path === `/${ORPHANS}` && !volume.fat)
         this.image.engine.number('walked', this.image.id, volume.handle);

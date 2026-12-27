@@ -47,12 +47,26 @@ test('살아 있는 파일, 지워진 파일, 빈 자리의 내용을 찾고 그
   await expect(rows(page).first()).toContainText(
     `0x${at.toString(16).toUpperCase()}`
   );
-  // 고른 자리 주변의 헥스가 디스크의 위치와 함께
-  await expect(panel(page).locator('pre')).toContainText('ICE disk image t');
+  // 줄을 고르면 그 자리 주변의 헥스가 디스크의 위치와 함께 (고르기 전에는 결과 줄만)
+  await expect(panel(page).locator('pre')).toHaveCount(0);
+  await rows(page).first().click();
+  const peek = panel(page).locator('pre');
+  await expect(peek).toContainText('ICE disk image t');
+  // 찾은 바이트가 든 줄이 표시되고, 스크롤하지 않아도 보임
+  const hit = peek.locator('mark').first();
+  await expect(hit).toContainText('ICE disk image t');
+  await expect(hit).toBeInViewport({ ratio: 1 });
 
   await rows(page).first().dblclick();
   await expect(page.getByRole('tab', { name: /readme\.txt/ })).toBeVisible();
   await expect.poll(() => selectedOffset(page)).toBe(0);
+
+  // 읽을 수 없는 파티션에서 찾은 것이 섞여도 나머지의 위치는 그대로 알아냄 (전체가 실패로 끝나지 않음)
+  await find(page, 'FAT');
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).nth(0)).toContainText(t.use_used);
+  await expect(rows(page).nth(1)).toContainText(t.use_unknown);
+  await expect(panel(page).getByText(t.contentFailed)).toHaveCount(0);
 
   await find(page, '비밀 문서');
   await expect(rows(page)).toHaveCount(2);
@@ -110,4 +124,45 @@ test('어느 파일에도 들지 않은 자리: 원시 이미지는 이미지 �
   await expect(
     page.getByRole('tab', { name: /disk\.img/, selected: true })
   ).toBeVisible();
+});
+
+test('줄을 골라 자세한 내용이 열려도 결과가 세 줄은 온전히 보이고, 아래 안내까지 닿을 수 있음', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.disk);
+  await openContents(page);
+  await find(page, 'te');
+  await expect(rows(page).nth(3)).toBeVisible();
+  await rows(page).nth(1).click();
+  await expect(panel(page).locator('pre')).toBeVisible();
+  for (const i of [0, 1, 2])
+    await expect(rows(page).nth(i)).toBeInViewport({ ratio: 1 });
+  // 칸보다 길어지면 칸 안에서 스크롤해 볼 수 있음 (잘려서 닿을 수 없게 되지 않음)
+  await expect(panel(page)).toHaveCSS('overflow-y', 'auto');
+});
+
+test('아직 고른 줄이 없을 때 아래쪽 줄을 더블클릭해도 그 줄이 열림 (자세한 내용이 열리며 줄이 밀리지 않음)', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.disk);
+  await openContents(page);
+  await find(page, 'te');
+  await expect(rows(page).nth(3)).toBeVisible();
+  // 보이는 줄 가운데 맨 아래
+  const last = rows(page).nth((await rows(page).count()) - 1);
+  const offset = parseInt(
+    (await last.getByRole('gridcell').first().innerText()).trim(),
+    16
+  );
+  const inFile = (await last.innerText()).includes('/');
+  await last.dblclick();
+  if (inFile)
+    await expect(
+      page.getByRole('tablist', { name: ko.common.openFiles }).getByRole('tab')
+    ).toHaveCount(2);
+  else await expect.poll(() => selectedOffset(page)).toBe(offset);
+  // 조금 뒤에는 고른 줄의 자세한 내용이 열려 있음
+  await expect(panel(page).locator('pre')).toBeVisible();
 });

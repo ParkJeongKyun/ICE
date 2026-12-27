@@ -24,6 +24,8 @@ const Title = styled.p`
   margin: 0;
   font-size: 0.8rem;
   font-weight: 600;
+  /* 이름의 공백을 합치지 않음 (적힌 그대로) */
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 `;
 
@@ -78,8 +80,13 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
+    // 닫으면 열었던 자리로 (떼어낸 뒤에는 브라우저가 초점을 되돌리지 못함)
+    const before = document.activeElement as HTMLElement | null;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      if (before?.isConnected) before.focus();
+    };
   }, []);
 
   return (

@@ -7,6 +7,8 @@ interface Props {
   text: string;
   disabled?: boolean;
   disabledTxt?: string;
+  /** 메뉴를 여는 단추일 때: 메뉴가 열려 있는지 */
+  expanded?: boolean;
 }
 
 const MenuBtn: React.FC<Props> = ({
@@ -14,9 +16,15 @@ const MenuBtn: React.FC<Props> = ({
   text,
   disabled = false,
   disabledTxt,
+  expanded,
 }) => {
   const button = (
-    <Btn onClick={onClick} disabled={disabled}>
+    <Btn
+      onClick={onClick}
+      disabled={disabled}
+      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-expanded={expanded}
+    >
       {text}
     </Btn>
   );

@@ -14,6 +14,8 @@ export const ModalContainer = styled.div<{ $isOpen: boolean }>`
 
 export const ModalContent = styled.div<{ $top: string; $left: string }>`
   font-size: 0.75rem;
+  /* 열릴 때 초점을 받음 (테두리는 필요 없음) */
+  outline: none;
   position: absolute;
   top: ${({ $top }) => $top};
   left: ${({ $left }) => $left};

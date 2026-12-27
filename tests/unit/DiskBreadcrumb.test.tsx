@@ -19,6 +19,7 @@ vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
 }));
 vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   usePartitionName: () => () => 'C · FAT32',
+  useShownPartitionName: () => () => 'C · FAT32',
   useDisk: () => ({
     reveal: vi.fn(),
     addImage: state.addImage,

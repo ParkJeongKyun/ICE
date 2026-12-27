@@ -124,7 +124,11 @@ test('디스크 이미지: 고른 파일들을 검사하고, 열면 그 자리�
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('readme.txt');
   await expect(rows.first()).toContainText('ice_text');
-  await panel.getByRole('button', { name: '0x0', exact: true }).click();
+  // 줄을 고르면 일치한 자리들이 보임 (고르기 전에는 결과 줄만)
+  const jump = panel.getByRole('button', { name: '0x0', exact: true });
+  await expect(jump).toHaveCount(0);
+  await rows.first().click();
+  await jump.click();
   await expect(page.getByRole('tab', { name: /readme\.txt/ })).toBeVisible();
   await expect.poll(() => selectedOffset(page)).toBe(0);
 

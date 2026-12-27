@@ -18,7 +18,10 @@ import {
 } from '@/components/DiskFileList/DiskFileList.styles';
 import { HintBtn } from '@/components/DiskTree/DiskTree.styles';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
-import { useDisk, usePartitionName } from '@/contexts/DiskContext/DiskContext';
+import {
+  useDisk,
+  useShownPartitionName,
+} from '@/contexts/DiskContext/DiskContext';
 import type { ContentRow } from '@/hooks/useDiskContent';
 import type { PatternInput, PatternKind } from '@/hooks/usePatternInput';
 import { useShowRange } from '@/hooks/useShowRange';
@@ -44,7 +47,7 @@ const ContentPanel: React.FC<{
   const tSearch = useTranslations('searcher');
   const { config } = useConfig();
   const { images, contents, findContent, cancelContent, showFile } = useDisk();
-  const partitionName = usePartitionName();
+  const partitionName = useShownPartitionName();
   const showRange = useShowRange();
   const { kind, matchCase, patterns, problem } = pattern;
   const panelRef = useRef<HTMLElement>(null);
@@ -74,17 +77,21 @@ const ContentPanel: React.FC<{
     o && !o.inRecord && !o.slack && !o.packed ? o.offset : undefined;
   const open = async (r?: ContentRow) => {
     if (!r) return;
-    if (!r.owner) {
-      // 어느 파일에도 들지 않은 자리: 원시 이미지는 이미지 파일의 그 자리가 곧 디스크의 그 자리
-      // (E01은 파일이 압축된 그릇이라 헥스로 갈 수 없음: 위의 미리보기로)
-      if (!image || image.info?.format !== 'raw' || r.disk === undefined)
-        return;
+    const at = inFile(r);
+    // 파일의 내용이 아닌 자리 (어느 파일에도 들지 않음, 파일 슬랙, MFT 레코드 안):
+    // 원시 이미지는 이미지 파일의 그 자리가 곧 디스크의 그 자리이므로 그리로
+    if (
+      at === undefined &&
+      r.disk !== undefined &&
+      image?.info?.format === 'raw'
+    ) {
       const shown = await showFile(image.file);
       if (shown) await showRange(shown, r.disk, r.match.length);
       return;
     }
+    // E01은 파일이 압축된 그릇이라 헥스로 갈 수 없음: 주인 파일이 있으면 열고, 자리는 아래의 미리보기로
+    if (!r.owner) return;
     const tab = await openRow(r.owner);
-    const at = inFile(r);
     if (tab && at !== undefined) await showRange(tab, at, r.match.length);
   };
   const unread = found ? found.failed + found.unread : 0;
@@ -341,14 +348,16 @@ const ContentPanel: React.FC<{
           );
         }}
       >
-        {image && chosen && (
+        {/* 고른 줄이 있을 때만 (처음에는 결과 줄이 자리를 다 쓰게) */}
+        {image && chosen && grid.detail && (
           <>
             <Note>{about(chosen)}</Note>
             {chosen.disk !== undefined && (
               <PeekBox
                 imageKey={imageKey}
-                name={image.file.name}
+                name={shownName(image.file.name)}
                 offset={chosen.disk}
+                length={chosen.match.length}
               />
             )}
           </>

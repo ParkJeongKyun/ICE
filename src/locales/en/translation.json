@@ -157,7 +157,11 @@
     "startOffset": "Start offset",
     "endOffset": "End offset",
     "length": "Length",
-    "radixTooltip": "Toggle 16/10/8/2 radix"
+    "radixTooltip": "Toggle 16/10/8/2 radix",
+    "invalid": "Enter a number.",
+    "empty": "Length must be at least 1.",
+    "outside": "This offset is beyond the end of the file.",
+    "cut": "Only the part up to the end of the file will be selected."
   },
   "footer": {
     "selection": "Selection",
@@ -664,6 +668,7 @@
     "hash": "Calculate Hashes",
     "hashing": "Calculating hashes...",
     "note": "Note",
+    "notes": "Notes",
     "caseName": "Case Name",
     "author": "Examiner",
     "exportHtml": "Report (HTML)",
@@ -806,6 +811,7 @@
     "text": "Text Chunks"
   },
   "textView": {
+    "empty": "This file is empty.",
     "label": "Text of the file",
     "encoding": "Text encoding",
     "detected": "auto",

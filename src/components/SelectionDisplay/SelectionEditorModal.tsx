@@ -22,6 +22,7 @@ import {
   SelectionModalTitle,
   SelectionModalBody,
   SelectionModalClose,
+  SelectionHint,
   SelectionModalActions,
   SelectionModalInput,
   SelectionModalButton,
@@ -33,6 +34,7 @@ import {
   SelectionRowInput,
   SelectionRadixButton,
 } from './SelectionEditorModal.styles';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 const decimal = (value: number): OffsetText => ({
   text: String(value),
@@ -92,39 +94,43 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
   }, [isOpen, activeSelectionState.start, activeSelectionState.end]);
 
   useEscape(isOpen, onClose);
+  const box = useDialogFocus<HTMLDivElement>(isOpen);
 
   if (!isOpen) return null;
 
+  /** 적은 값이 가리키는 범위, 그대로 고를 수 없으면 이유 */
+  const range = (() => {
+    const start = valueOf(fields.start);
+    const other = valueOf(mode === 'range' ? fields.end : fields.length);
+    if (Number.isNaN(start) || start < 0 || Number.isNaN(other) || other < 0)
+      return { problem: 'invalid' as const };
+    if (mode === 'length' && other < 1) return { problem: 'empty' as const };
+    let from = start;
+    let to = mode === 'range' ? other : start + other - 1;
+    if (to < from) [from, to] = [to, from];
+    // 시작이 파일 밖이면 다른 자리를 고르지 않음 (고쳐 적게 창을 남김)
+    if (from >= fileSize) return { problem: 'outside' as const };
+    // 끝은 파일 끝까지만 (그렇게 줄였다고 알림)
+    return { from, to: Math.min(to, fileSize - 1), cut: to > fileSize - 1 };
+  })();
+  const hint =
+    'problem' in range
+      ? t(`selectionEditor.${range.problem}`)
+      : range.cut
+        ? t('selectionEditor.cut')
+        : '';
+
   const handleApply = () => {
-    const parsedStart = valueOf(fields.start);
-    if (Number.isNaN(parsedStart) || parsedStart < 0) return;
-
-    let parsedEnd = parsedStart;
-    if (mode === 'range') {
-      parsedEnd = valueOf(fields.end);
-      if (Number.isNaN(parsedEnd) || parsedEnd < 0) return;
-    } else {
-      const parsedLength = valueOf(fields.length);
-      if (Number.isNaN(parsedLength) || parsedLength < 1) return;
-      parsedEnd = parsedStart + parsedLength - 1;
-    }
-
-    let resultStart = parsedStart;
-    let resultEnd = parsedEnd;
-
-    if (resultEnd < resultStart) {
-      [resultStart, resultEnd] = [resultEnd, resultStart];
-    }
-
-    // 끝은 파일 끝까지만, 시작이 파일 밖이면 jump가 알림 (다른 자리를 고르지 않고 고쳐 적게 창을 남김)
+    if ('problem' in range) return;
     // (목록만 보고 있었으면 헥스 뷰어도 보이게)
-    resultEnd = Math.min(resultEnd, fileSize - 1);
-    jump(resultStart, resultEnd - resultStart + 1);
-    if (resultStart < fileSize) onClose();
+    jump(range.from, range.to - range.from + 1);
+    onClose();
   };
   return (
     <SelectionModalOverlay onClick={onClose}>
       <SelectionModalBox
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t('selectionEditor.title')}
@@ -173,10 +179,17 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                 {t('selectionEditor.startOffset')}
               </SelectionRowLabel>
               <SelectionRowInput>
-                <SelectionRadixButton onClick={toggleRadix}>
+                <SelectionRadixButton
+                  title={t('selectionEditor.radixTooltip')}
+                  onClick={toggleRadix}
+                >
                   {radixLabel}
                 </SelectionRadixButton>
-                <SelectionModalInput {...input('start')} />
+                <SelectionModalInput
+                  {...input('start')}
+                  aria-label={t('selectionEditor.startOffset')}
+                  data-autofocus
+                />
               </SelectionRowInput>
             </SelectionRow>
 
@@ -186,10 +199,16 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                   {t('selectionEditor.endOffset')}
                 </SelectionRowLabel>
                 <SelectionRowInput>
-                  <SelectionRadixButton onClick={toggleRadix}>
+                  <SelectionRadixButton
+                    title={t('selectionEditor.radixTooltip')}
+                    onClick={toggleRadix}
+                  >
                     {radixLabel}
                   </SelectionRadixButton>
-                  <SelectionModalInput {...input('end')} />
+                  <SelectionModalInput
+                    {...input('end')}
+                    aria-label={t('selectionEditor.endOffset')}
+                  />
                 </SelectionRowInput>
               </SelectionRow>
             ) : (
@@ -198,17 +217,30 @@ const SelectionEditorModal: React.FC<SelectionEditorModalProps> = ({
                   {t('selectionEditor.length')}
                 </SelectionRowLabel>
                 <SelectionRowInput>
-                  <SelectionRadixButton onClick={toggleRadix}>
+                  <SelectionRadixButton
+                    title={t('selectionEditor.radixTooltip')}
+                    onClick={toggleRadix}
+                  >
                     {radixLabel}
                   </SelectionRadixButton>
-                  <SelectionModalInput {...input('length')} />
+                  <SelectionModalInput
+                    {...input('length')}
+                    aria-label={t('selectionEditor.length')}
+                  />
                 </SelectionRowInput>
               </SelectionRow>
             )}
           </SelectionModalGrid>
 
+          <SelectionHint role="status" $bad={'problem' in range}>
+            {hint}
+          </SelectionHint>
           <SelectionModalActions>
-            <SelectionModalButton type="button" onClick={handleApply}>
+            <SelectionModalButton
+              type="button"
+              disabled={'problem' in range}
+              onClick={handleApply}
+            >
               {t('common.confirm')}
             </SelectionModalButton>
           </SelectionModalActions>

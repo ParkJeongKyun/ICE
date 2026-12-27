@@ -118,12 +118,33 @@ export const Row = styled.button.attrs({ type: 'button' })`
     flex-shrink: 0;
     color: var(--ice-main-color);
   }
+  /* 찾은 글자는 늘 보이게: 좁으면 뒤의 글부터 줄이고, 그다음 앞의 글을 왼쪽부터 가림 */
   > :nth-child(2) {
+    display: flex;
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: pre;
+
+    > :first-child {
+      display: flex;
+      flex: 0 1 auto;
+      justify-content: flex-end;
+      min-width: 0;
+      overflow: hidden;
+    }
+    > mark {
+      flex: 0 0 auto;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    > :last-child {
+      flex: 0 1000 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
   small {
     flex-shrink: 0;

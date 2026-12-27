@@ -35,11 +35,12 @@ const STYLE = `
 body{font:14px/1.5 system-ui,sans-serif;color:#1a1a1a;max-width:900px;margin:32px auto;padding:0 16px}
 h1{font-size:22px;border-bottom:2px solid #1a1a1a;padding-bottom:8px}
 h2{font-size:17px;margin-top:32px}
-h3{font-size:14px;margin:0 0 6px;overflow-wrap:anywhere}
+h3{font-size:14px;margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
 article{border:1px solid #ccc;border-radius:4px;padding:12px;margin:12px 0;break-inside:avoid}
 table{border-collapse:collapse;width:100%}
 th{width:150px;text-align:left;font-weight:500;color:#555}
 th,td{padding:2px 8px 2px 0;vertical-align:top;overflow-wrap:anywhere}
+td{white-space:pre-wrap}
 pre{background:#f5f5f5;padding:8px;overflow-x:auto;font-size:11px;line-height:1.4}
 .note{white-space:pre-wrap;background:#fffbe6;padding:6px 8px;margin:0 0 8px;overflow-wrap:anywhere}
 @media print{body{margin:0;max-width:none}pre{white-space:pre-wrap}}

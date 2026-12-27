@@ -1,4 +1,5 @@
 import styled, { css } from 'styled-components';
+import { COARSE } from '@/constants/touch';
 
 // 브레이크포인트 변수
 export const BREAKPOINTS = {
@@ -233,6 +234,20 @@ export const Separator = styled.div<{
   background-color: var(--main-line-color);
   position: relative;
   z-index: 1;
+  /* 손가락으로 끌 때 브라우저가 스크롤로 가져가지 않게 */
+  touch-action: none;
+
+  /* 손가락: 1px는 잡을 수 없어 잡는 자리를 양쪽으로 넓힘 (옆의 단추를 가리지 않을 만큼만) */
+  @media ${COARSE} {
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -6px;
+      right: -6px;
+    }
+  }
 
   &:hover::before {
     background-color: var(--ice-main-color);

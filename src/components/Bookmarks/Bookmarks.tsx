@@ -90,6 +90,12 @@ const Bookmarks: React.FC = () => {
   const { html, csv, place } = useReport();
   // 메모를 적은 북마크는 지우기 전에 물어봄 (되돌릴 수 없으므로)
   const [asked, setAsked] = useState<Bookmark | null>(null);
+  // 지운 뒤에는 지운 단추가 사라지므로 초점을 목록으로 (키보드로 이어서)
+  const list = useRef<HTMLUListElement>(null);
+  const removeOne = (id: string) => {
+    remove(id);
+    setTimeout(() => list.current?.focus());
+  };
   // 새로 연 탭까지 보도록 최신 값으로
   const tabs = useRef(tabData);
   tabs.current = tabData;
@@ -122,7 +128,7 @@ const Bookmarks: React.FC = () => {
       {bookmarks.length === 0 ? (
         <NoDataMessage style={{ marginTop: 8 }}>{t('empty')}</NoDataMessage>
       ) : (
-        <List aria-label={t('title')}>
+        <List ref={list} tabIndex={-1} aria-label={t('title')}>
           {bookmarks.map((b) => {
             const key = tabOf(b);
             const file = key && tabData[key].file;
@@ -135,7 +141,9 @@ const Bookmarks: React.FC = () => {
                   <IconButton
                     aria-label={`${t('remove')}: ${shownName(b.file.name)}`}
                     title={t('remove')}
-                    onClick={() => (b.note.trim() ? setAsked(b) : remove(b.id))}
+                    onClick={() =>
+                      b.note.trim() ? setAsked(b) : removeOne(b.id)
+                    }
                   >
                     <TrashIcon width={14} height={14} />
                   </IconButton>
@@ -209,7 +217,7 @@ const Bookmarks: React.FC = () => {
           title={t('removeTitle', { name: shownName(asked.file.name) })}
           text={t('removeText')}
           action={t('removeLeftover')}
-          onConfirm={() => remove(asked.id)}
+          onConfirm={() => removeOne(asked.id)}
           onClose={() => setAsked(null)}
         />
       )}

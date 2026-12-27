@@ -12,7 +12,7 @@ import {
   isSourceOf,
   placeKey,
   useDisk,
-  usePartitionName,
+  useShownPartitionName,
   type DiskImage,
   type DiskPlace,
 } from '@/contexts/DiskContext/DiskContext';
@@ -178,7 +178,7 @@ const DiskTree: React.FC = () => {
   } = useDisk();
   const { upper } = useCenterView();
   const { config } = useConfig();
-  const partitionName = usePartitionName();
+  const partitionName = useShownPartitionName();
   // 보여 달라고 한 줄 (폴더를 읽어 그 줄이 그려지면 스크롤)
   const pending = useRef<string | null>(null);
 
@@ -611,7 +611,7 @@ const DiskTree: React.FC = () => {
         // E01은 압축을 푼 디스크 크기, 날 이미지는 파일 크기
         const size = info?.size ?? image.file.size;
         const tip = [
-          image.file.name,
+          shownName(image.file.name),
           image.segments.length > 0 &&
             t('segments', { count: image.segments.length + 1 }),
           `${table} · ${getBytes(size)}`,
@@ -732,8 +732,9 @@ const DiskTree: React.FC = () => {
         );
       }
       case 'plain': {
-        const { name, size } = row.file;
-        const kind = fileKind(name);
+        const { size } = row.file;
+        const kind = fileKind(row.file.name);
+        const name = shownName(row.file.name);
         const active = row.file === activeData?.file;
         return (
           <TreeRow
@@ -748,7 +749,7 @@ const DiskTree: React.FC = () => {
             <IconBox $kind={kind}>
               <FileIcon kind={kind} />
             </IconBox>
-            <Name>{shownName(name)}</Name>
+            <Name>{name}</Name>
             <Meta>{formatBytes(size)}</Meta>
             <RowBtn
               aria-label={t('remove')}

@@ -12,6 +12,7 @@ import {
 import { copyText } from '@/utils/copyText';
 import { getRadix } from '@/utils/formatters';
 import type { LayoutConfig } from '@/components/HexViewer/hexViewerConstants';
+import { useSelectAll } from '@/hooks/useSelectAll';
 
 /** 아직 선택이 없는 탭의 선택 (그릴 때마다 새로 만들지 않게 하나만 둠: 콜백이 매번 다시 만들어지지 않도록) */
 const EMPTY_SELECTION: SelectionState = {
@@ -354,9 +355,19 @@ export const useHexViewerSelection = ({
     [getByteIndexFromMouse, selection, pick]
   );
 
+  /** 키보드(메뉴 키, Shift+F10)로 여는 메뉴: 고른 것이 있을 때만 */
+  const openContextMenuAt = useCallback(
+    (x: number, y: number) => {
+      if (selection.start !== null && selection.end !== null)
+        setContextMenu({ x, y });
+    },
+    [selection.start, selection.end]
+  );
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
   }, []);
+  // 다른 탭으로 바뀌면 닫음 (메뉴가 다른 파일의 선택에 동작하지 않게)
+  useEffect(() => setContextMenu(null), [activeKey]);
 
   // --- Copy Logic ---
   const handleCopy = useCallback(
@@ -379,7 +390,8 @@ export const useHexViewerSelection = ({
           result +=
             format === 'hex'
               ? Array.from(chunk)
-                  .map((b) => b.toString(16).padStart(2, '0'))
+                  // 화면에 보이는 것과 같은 대문자
+                  .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
                   .join(' ') + ' '
               : Array.from(chunk)
                   .map((b) =>
@@ -414,23 +426,18 @@ export const useHexViewerSelection = ({
   }, [selection.start, selection.end, numberBase]);
 
   // --- Keyboard ---
+  const selectAll = useSelectAll();
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const { key } = e;
-      if (!fileSize) return; // 빈 파일에는 고를 바이트가 없음
       const command = e.ctrlKey || e.metaKey;
       // 전체 선택, 복사 (Hex 문자열). Shift·Alt와 함께면 브라우저의 단축키 (검사 도구 등)
       const plain = command && !e.shiftKey && !e.altKey;
+      // 빈 파일에서도 브라우저가 화면의 글자를 모두 고르지 않게
+      if (plain && key.toLowerCase() === 'a') e.preventDefault();
+      if (!fileSize) return; // 빈 파일에는 고를 바이트가 없음
       if (plain && key.toLowerCase() === 'a') {
-        e.preventDefault();
-        // 커서는 그대로 (보던 자리가 파일의 끝으로 옮겨 가지 않게)
-        updateSelectionState({
-          start: 0,
-          end: fileSize - 1,
-          cursor: selection.cursor ?? 0,
-          isDragging: false,
-          dragStart: null,
-        });
+        selectAll(fileSize);
         return;
       }
       if (plain && key.toLowerCase() === 'c') {
@@ -494,6 +501,7 @@ export const useHexViewerSelection = ({
       selection,
       updateSelectionState,
       pick,
+      selectAll,
       bytesPerRow,
       pageRows,
       handleCopy,
@@ -521,6 +529,7 @@ export const useHexViewerSelection = ({
   return {
     contextMenu, // State 값을 반환
     closeContextMenu,
+    openContextMenuAt,
     handleMouseDown,
     handleMouseMove,
     handleMouseMoveAt,

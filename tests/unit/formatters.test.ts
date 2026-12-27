@@ -96,6 +96,11 @@ describe('이름에 숨은 문자', () => {
     // 이름은 한 줄: 줄 바꿈과 탭 뒤의 확장자가 가려지지 않게
     expect(shownName('invoice.pdf\n.exe')).toBe('invoice.pdf[U+000A].exe');
     expect(shownName('a\tb\u2028c')).toBe('a[U+0009]b[U+2028]c');
+    // 보이지 않는 문자 (부드러운 하이픈, 낱말 이음표, C1 제어 문자)
+    expect(shownName('invoice\u00ad.pdf')).toBe('invoice[U+00AD].pdf');
+    expect(shownName('a\u2060b\u0090c')).toBe('a[U+2060]b[U+0090]c');
+    // 빈 이름처럼 보이는 한글 채움 문자
+    expect(shownName('\u3164\u115f.txt')).toBe('[U+3164][U+115F].txt');
     // 여러 줄의 글에서는 줄 바꿈과 탭을 그대로
     expect(shownText('첫 줄\n\t둘째\u202e 줄')).toBe(
       '첫 줄\n\t둘째[U+202E] 줄'

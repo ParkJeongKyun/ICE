@@ -12,7 +12,7 @@ import {
   isSourceOf,
   placeKey,
   useDisk,
-  usePartitionName,
+  useShownPartitionName,
   type DiskPlace,
 } from '@/contexts/DiskContext/DiskContext';
 import { formatBytes } from '@/utils/formatters';
@@ -104,7 +104,7 @@ const DiskFileList: React.FC = () => {
     exporting,
     losts,
   } = useDisk();
-  const partitionName = usePartitionName();
+  const partitionName = useShownPartitionName();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({
     key: 'name',
     desc: false,
@@ -158,6 +158,7 @@ const DiskFileList: React.FC = () => {
   });
   const moveTo = useRef(grid.moveTo);
   moveTo.current = grid.moveTo;
+  const focusGrid = grid.gridRef;
   useEffect(() => {
     if (!selected || !entries || !visible) return;
     const before = came.current;
@@ -172,8 +173,12 @@ const DiskFileList: React.FC = () => {
       before.place,
     ].find(inHere);
     const at = target ? rows.findIndex((e) => e.path === target.path) : -1;
-    if (at >= 0) moveTo.current(at);
-  }, [selected, entries, visible, key, revealed, rows]);
+    if (at < 0) return;
+    moveTo.current(at);
+    // 결과 목록에서 넘어와 초점이 사라졌으면 여기로 (키보드로 이어서)
+    if (document.activeElement === document.body)
+      focusGrid.current?.focus({ preventScroll: true });
+  }, [selected, entries, visible, key, revealed, rows, focusGrid]);
 
   if (!visible || !selected || !image || !part) return null;
 

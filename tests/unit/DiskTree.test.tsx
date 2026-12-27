@@ -38,6 +38,7 @@ vi.mock('@/contexts/CenterViewContext/CenterViewContext', () => ({
 vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   placeKey,
   usePartitionName: () => () => 'C · FAT32',
+  useShownPartitionName: () => () => 'C · FAT32',
   isSourceOf: () => false,
   useDisk: () => ({
     images: [

@@ -3,15 +3,16 @@ import type { Columns } from '@/components/DiskFileList/DiskFileList.styles';
 
 /** 이름 · 위치 · 크기 · 수정 · 만든 · (단추), 좁으면 이름과 위치만 (같은 이름의 파일을 가릴 수 있게) */
 export const SEARCH_COLUMNS: Columns = [
-  'minmax(140px, 2fr) minmax(140px, 3fr) 76px 176px 176px calc(24px + var(--touch-row))',
-  'minmax(120px, 2fr) minmax(120px, 3fr) 70px calc(24px + var(--touch-row))',
-  'minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + var(--touch-row))',
+  'minmax(140px, 2fr) minmax(140px, 3fr) 76px 176px 176px calc(24px + 2 * var(--touch-row))',
+  'minmax(120px, 2fr) minmax(120px, 3fr) 70px calc(24px + 2 * var(--touch-row))',
+  'minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + 2 * var(--touch-row))',
 ];
 /** 시각 · 기록 · 이름 · 위치 · 크기 · (단추), 좁아도 기록(어느 시각인지)은 남김 */
 export const TIMELINE_COLUMNS: Columns = [
-  '176px minmax(110px, 3fr) minmax(130px, 3fr) minmax(130px, 4fr) 76px calc(24px + var(--touch-row))',
-  '176px minmax(90px, 1fr) minmax(110px, 2fr) calc(24px + var(--touch-row))',
-  '176px minmax(56px, 1fr) minmax(70px, 1fr) calc(24px + var(--touch-row))',
+  '176px minmax(110px, 3fr) minmax(130px, 3fr) minmax(130px, 4fr) 76px calc(24px + 2 * var(--touch-row))',
+  '176px minmax(90px, 1fr) minmax(110px, 2fr) calc(24px + 2 * var(--touch-row))',
+  // 가운데가 가장 좁을 때(240px)와 작은 휴대폰(320px)에서도 옆으로 넘치지 않게 시각 칸도 줄어듦
+  'minmax(110px, 176px) minmax(40px, 1fr) minmax(50px, 1fr) calc(24px + 2 * var(--touch-row))',
 ];
 
 export const Controls = styled.div`
@@ -21,10 +22,8 @@ export const Controls = styled.div`
   gap: 4px 6px;
   padding: 4px 6px;
   border-bottom: 1px solid var(--main-line-color);
-  /* 칸이 낮으면 결과 줄에 자리를 내주고 이 안에서 스크롤 */
-  flex-shrink: 1;
-  min-height: calc(30px + var(--touch-row));
-  overflow-y: auto;
+  /* 줄지 않음 (좁아서 여러 줄이 되어도 눌려 가려지지 않게, 모자라면 칸 전체가 스크롤) */
+  flex-shrink: 0;
 
   & > input[type='search'] {
     flex: 1 1 140px;
@@ -116,9 +115,10 @@ export const Mismatch = styled.span`
 
 /** 디스크 위치 · 내용 · 어디 · 인코딩 · (단추) */
 export const CONTENT_COLUMNS: Columns = [
-  '110px minmax(160px, 3fr) minmax(160px, 3fr) 76px calc(24px + var(--touch-row))',
-  '100px minmax(120px, 1fr) minmax(120px, 1fr) calc(24px + var(--touch-row))',
-  '92px minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + var(--touch-row))',
+  '110px minmax(160px, 3fr) minmax(160px, 3fr) 76px calc(24px + 2 * var(--touch-row))',
+  '100px minmax(120px, 1fr) minmax(120px, 1fr) calc(24px + 2 * var(--touch-row))',
+  // 가운데가 가장 좁을 때(240px)에도 옆으로 넘치지 않게
+  '84px minmax(56px, 1fr) minmax(56px, 1fr) calc(24px + 2 * var(--touch-row))',
 ];
 
 /** 찾은 곳과 앞뒤 (찾은 곳은 바탕색으로) */
@@ -134,12 +134,14 @@ export const ContentText = styled.span`
 
 /** 고른 자리 주변의 헥스 */
 export const Peek = styled.pre`
-  /* 칸의 3분의 1까지만 (결과 줄이 여러 개 보이게) */
+  /* 칸의 3분의 1까지만 (결과 줄이 여러 개 보이게), 줄어도 세 줄은 온전히 (찾은 줄이 둘째 줄) */
   flex: 0 1 auto;
-  min-height: 44px;
+  min-height: 60px;
   max-height: min(120px, 33%);
+  box-sizing: border-box;
   margin: 0;
-  padding: 6px 8px;
+  /* 가장 좁은 PC 화면(가운데 503px)에서도 한 줄(16바이트)이 다 보이게 */
+  padding: 6px;
   overflow: auto;
   border-top: 1px solid var(--main-line-color);
   color: var(--main-color);
@@ -151,13 +153,18 @@ export const Peek = styled.pre`
     display: block;
     color: var(--ice-main-color-warning);
   }
+  /* 찾은 바이트가 든 줄 */
+  mark {
+    color: inherit;
+    background-color: var(--main-hover-color);
+  }
 `;
 
 /** 이름 · 규칙 · 위치 · (단추) */
 export const YARA_COLUMNS: Columns = [
-  'minmax(140px, 2fr) minmax(140px, 3fr) minmax(140px, 3fr) calc(24px + var(--touch-row))',
-  'minmax(120px, 1fr) minmax(120px, 1fr) minmax(100px, 1fr) calc(24px + var(--touch-row))',
-  'minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + var(--touch-row))',
+  'minmax(140px, 2fr) minmax(140px, 3fr) minmax(140px, 3fr) calc(24px + 2 * var(--touch-row))',
+  'minmax(120px, 1fr) minmax(120px, 1fr) minmax(100px, 1fr) calc(24px + 2 * var(--touch-row))',
+  'minmax(90px, 1fr) minmax(90px, 1fr) calc(24px + 2 * var(--touch-row))',
 ];
 
 /** 고른 파일의 일치 내용: 칸의 5분의 2까지만 (결과 줄이 보이게), 넘치면 이 안에서 스크롤 */
@@ -165,7 +172,8 @@ export const YaraBox = styled.div`
   padding: 5px 8px;
   border-bottom: 1px solid var(--main-line-color);
   flex-shrink: 1;
-  min-height: calc(34px + var(--touch-row));
+  /* 줄어도 경로와 규칙 이름은 보이게 (모자라면 칸 전체가 스크롤) */
+  min-height: calc(72px + var(--touch-row));
   max-height: 40%;
   overflow-y: auto;
 

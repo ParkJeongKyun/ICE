@@ -13,7 +13,7 @@ import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
   isSourceOf,
   useDisk,
-  usePartitionName,
+  useShownPartitionName,
 } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { isExporting } from '@/hooks/useDiskExport';
@@ -191,7 +191,7 @@ const SearchPanel: React.FC<{
   const { timeZone } = config.ui;
   const { activeData } = useTab();
   const { images, scans, losts, query, exporting } = useDisk();
-  const partitionName = usePartitionName();
+  const partitionName = useShownPartitionName();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => onShow(panelRef.current));
   const image = images.find((i) => i.key === imageKey);
@@ -483,7 +483,8 @@ const SearchPanel: React.FC<{
     return r.event
       ? [
           <Cell key="time" role="gridcell">
-            {eventDate(r)}
+            {/* 칸이 좁아 잘리면 잘렸다는 표시를 (날짜만 남아 다른 값으로 읽히지 않게) */}
+            <span>{eventDate(r)}</span>
           </Cell>,
           <Cell key="event" role="gridcell" $muted>
             <span>{eventText(r.event.keys)}</span>

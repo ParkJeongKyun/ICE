@@ -16,9 +16,9 @@ export type Columns = readonly [wide: string, narrow: string, tiny: string];
 
 /** 이름 · 크기 · 수정 · 만든 · 접근 · 번호 · (단추), 아주 좁으면 이름 · 크기만 */
 const FILE_COLUMNS: Columns = [
-  'minmax(160px, 3fr) 76px 176px 176px 176px 64px calc(24px + var(--touch-row))',
-  'minmax(120px, 1fr) 70px 176px calc(24px + var(--touch-row))',
-  'minmax(100px, 1fr) 64px calc(24px + var(--touch-row))',
+  'minmax(160px, 3fr) 76px 176px 176px 176px 64px calc(24px + 2 * var(--touch-row))',
+  'minmax(120px, 1fr) 70px 176px calc(24px + 2 * var(--touch-row))',
+  'minmax(100px, 1fr) 64px calc(24px + 2 * var(--touch-row))',
 ];
 
 export const ListContainer = styled.section`
@@ -74,6 +74,8 @@ export const Crumbs = styled.nav`
     padding: 0 2px;
     font: inherit;
     color: inherit;
+    /* 이름의 공백을 합치지 않음 (적힌 그대로) */
+    white-space: pre;
     cursor: pointer;
   }
   & > button:hover {
@@ -129,6 +131,13 @@ export const Grid = styled.div`
   /* 칸의 남는 자리를 채움 (가상 스크롤은 실제 높이를 다시 잼) */
   flex: 1 1 0;
   min-height: calc((${ROW_HEIGHT}px + var(--touch-row)) * 2);
+  /* 아래에 고른 줄의 자세한 내용이 열려도 머리 줄 아래로 결과 세 줄은 온전히 보이게 */
+  &[data-detail] {
+    min-height: calc(
+      ${HEAD_HEIGHT}px + var(--touch-bar) +
+        (${ROW_HEIGHT}px + var(--touch-row)) * 3
+    );
+  }
 
   &:focus-visible {
     box-shadow: inset 0 0 0 1px var(--ice-main-color);

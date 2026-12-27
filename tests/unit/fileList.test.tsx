@@ -20,6 +20,7 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   placeKey: (p: { path: string }) => p.path,
   isSourceOf: () => false,
   usePartitionName: () => () => '',
+  useShownPartitionName: () => () => '',
   useDisk: () => ({
     images: [
       {

@@ -138,7 +138,7 @@ const FileInfoCollapse: React.FC = () => {
               <>
                 <ContentDiv>
                   <CellHeaderDiv>{t('diskExplorer.pathInImage')}</CellHeaderDiv>
-                  <CellBodyDiv>
+                  <CellBodyDiv style={{ whiteSpace: 'pre-wrap' }}>
                     {shownName(source.entry.path)}
                     {source.entry.deleted && ` (${t('diskExplorer.deleted')})`}
                   </CellBodyDiv>

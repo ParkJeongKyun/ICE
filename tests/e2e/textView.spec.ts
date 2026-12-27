@@ -455,3 +455,16 @@ test.describe('손가락', () => {
     expect(await selectedLength(page)).toBe(1);
   });
 });
+
+test('Ctrl/⌘+A는 파일 전체를 고름 (화면의 글자를 모두 고르지 않음)', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, { name: '메모.txt', mimeType: '', buffer: CP949 });
+  await expect(text(page)).toContainText('통장 사본 A');
+  await text(page).focus();
+  await text(page).press('ControlOrMeta+a');
+  await expect.poll(() => selectedLength(page)).toBe(CP949.length);
+  expect(await selectedOffset(page)).toBe(0);
+  expect(await page.evaluate(() => `${window.getSelection()}`)).toBe('');
+});

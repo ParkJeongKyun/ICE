@@ -47,9 +47,15 @@ const DataConverter: React.FC = () => {
   /** 디코딩한 바이트를 글로: UTF-8 글이 아니면 그렇다고 알림 (�로 바뀐 것을 원래 값으로 알지 않게) */
   const showDecoded = (bytes: Uint8Array) => {
     try {
-      setOutputValue(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      // BOM도 바이트이므로 버리지 않음 (다시 인코딩하면 같은 바이트가 되게)
+      setOutputValue(
+        new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+      );
     } catch {
-      setOutputValue(new TextDecoder().decode(bytes), true);
+      setOutputValue(
+        new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes),
+        true
+      );
     }
   };
 

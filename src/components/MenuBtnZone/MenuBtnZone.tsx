@@ -17,6 +17,7 @@ import { useRefs } from '@/contexts/RefContext/RefContext';
 import { useOpenFiles } from '@/hooks/useOpenFiles';
 import { useShowIp } from '@/hooks/useShowIp';
 import SettingsModal from '@/components/SettingsModal/SettingsModal';
+import { useEscape } from '@/hooks/useEscape';
 
 export interface MenuBtnZoneRef {
   openBtnClick: () => void;
@@ -85,6 +86,7 @@ const MenuBtnZone: React.FC = () => {
     return undefined;
   }, [setMenuBtnZoneRef, menuMethods]);
 
+  useEscape(showToolsMenu, () => setShowToolsMenu(false));
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -138,6 +140,7 @@ const MenuBtnZone: React.FC = () => {
         <MenuBtn
           onClick={() => setShowToolsMenu(!showToolsMenu)}
           text={t('menu.tools')}
+          expanded={showToolsMenu}
         />
         {showToolsMenu && (
           <ToolsDropdownMenu>

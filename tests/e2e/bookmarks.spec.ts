@@ -151,6 +151,8 @@ test('탭을 닫은 파일의 북마크를 누르면 탐색기에 있는 파일�
   await remove.click();
   await dialog.getByRole('button', { name: ko.common.cancel }).click();
   await expect(items).toHaveCount(1);
+  // 닫으면 초점은 열었던 단추로
+  await expect(remove).toBeFocused();
   await remove.click();
   await dialog.getByRole('button', { name: t.removeLeftover }).click();
   await expect(items).toHaveCount(0);

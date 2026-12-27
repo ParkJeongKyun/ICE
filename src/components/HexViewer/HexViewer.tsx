@@ -105,8 +105,17 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
       activeData?.file?.size,
     ]
   );
-  const { bytesPerRow, rowHeight, headerHeight, rowCount, MIN_HEX_WIDTH } =
-    layoutConfig;
+  const {
+    bytesPerRow,
+    rowHeight,
+    headerHeight,
+    rowCount,
+    MIN_HEX_WIDTH,
+    HEX_START_X,
+    hexByteWidth,
+    ASCII_START_X,
+    asciiCharWidth,
+  } = layoutConfig;
 
   // Derived States
   const file = activeData?.file;
@@ -136,6 +145,16 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
 
   // Guard Refs (Infinite Loop Prevention)
   const isManualScrollRef = useRef(false);
+  // 방금 커서를 옮긴 것이 키보드인지 (마우스면 가로로 따라가지 않음)
+  const movedByKeyRef = useRef(false);
+  // 마지막에 누른 쪽 (헥스, 글자)
+  const areaRef = useRef<'hex' | 'text'>('hex');
+  // 가려져 있어 가로로 맞추지 못한 자리
+  const pendingColumnRef = useRef<{
+    index: number;
+    jump: boolean;
+    length: number;
+  } | null>(null);
   const manualScrollTimeoutRef = useRef<number | null>(null);
   const lastAutoScrollCursorRef = useRef<number | null>(null);
   const lastAutoScrollTabKeyRef = useRef<string | null>(null);
@@ -288,6 +307,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
   const {
     contextMenu,
     closeContextMenu,
+    openContextMenuAt,
     handleMouseDown,
     handleMouseMove,
     handleMouseMoveAt,
@@ -570,6 +590,44 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     };
   }, []);
 
+  /**
+   * 가로로 넘치는 폭에서 그 바이트의 열이 보이게
+   * 키보드로 옮길 때는 마지막에 누른 쪽(헥스, 글자)의 열을 (헥스의 첫 열이면 오프셋 칸까지)
+   * jump: 위치로 바로 간 것(검색 결과 등)은 헥스 쪽에, 그 줄에 든 범위(length)가 다 보이게 앞쪽에 둠
+   */
+  const showColumn = useCallback(
+    (index: number, jump: boolean, length = 1) => {
+      const box = containerRef.current;
+      // 가려져 있으면 (목록만 보던 중 등) 보일 때 맞춤
+      pendingColumnRef.current = box?.clientWidth
+        ? null
+        : { index, jump, length };
+      if (!box || box.scrollWidth <= box.clientWidth) return;
+      const column = index % bytesPerRow;
+      const text = !jump && areaRef.current === 'text';
+      const [from, cell] = text
+        ? [ASCII_START_X, asciiCharWidth]
+        : [HEX_START_X, hexByteWidth];
+      const left = from + column * cell;
+      const last = Math.min(bytesPerRow, column + length) - 1;
+      // 오른쪽 끝의 세로 스크롤 막대에 가리지 않을 만큼
+      const right = box.scrollLeft + box.clientWidth - 16;
+      const end = from + (last + 1) * cell;
+      if (!column && !text) box.scrollLeft = 0;
+      else if (left < box.scrollLeft || (jump && end > right))
+        box.scrollLeft = jump ? Math.max(0, left - cell * 2) : left;
+      else if (end > right) box.scrollLeft += end - right;
+    },
+    [bytesPerRow, HEX_START_X, hexByteWidth, ASCII_START_X, asciiCharWidth]
+  );
+
+  // 가려진 동안 간 자리는 다시 보일 때 가로로도 맞춤
+  useEffect(() => {
+    const pending = pendingColumnRef.current;
+    if (visibleRows && pending)
+      showColumn(pending.index, pending.jump, pending.length);
+  }, [visibleRows, showColumn]);
+
   // --- Auto-Scroll Logic ---
   const cursorIndex = activeSelectionState?.cursor ?? null;
   useEffect(() => {
@@ -582,6 +640,11 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     // 가려진 동안에는 다시 보일 때 따라감
     if (cursorIndex === null || visibleRows === 0) return;
     if (lastAutoScrollCursorRef.current === cursorIndex) return;
+    // 키보드로 옮겼으면 가로로도 따라감 (마우스로 누른 자리는 이미 보이고, 옮기면 누른 곳이 달라짐)
+    // 위치로 바로 간 것은 그쪽에서 이미 맞춤
+    if (movedByKeyRef.current && !isManualScrollRef.current)
+      showColumn(cursorIndex, false);
+    movedByKeyRef.current = false;
     // 위치로 바로 간 것은 이미 보이는 자리
     if (isManualScrollRef.current) {
       lastAutoScrollCursorRef.current = cursorIndex;
@@ -620,6 +683,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     setScrollPositions,
     fileSize,
     handleDragRepaint,
+    showColumn,
   ]);
 
   // --- Exposed Methods ---
@@ -641,6 +705,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
         }
 
         updateScrollPosition(targetRow);
+        showColumn(index, true, Math.max(1, offset));
         const endIndex =
           offset > 0 ? Math.min(index + offset - 1, fileSize - 1) : index;
         setSelection(index, endIndex);
@@ -662,6 +727,7 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
     }),
     [
       updateScrollPosition,
+      showColumn,
       bytesPerRow,
       fileSize,
       setSelection,
@@ -694,9 +760,53 @@ const HexViewer: React.ForwardRefRenderFunction<HexViewerRef> = (
         ref={containerRef}
         data-testid="hex-viewer"
         tabIndex={0}
-        onMouseDown={(e) => e.currentTarget.focus()}
+        onMouseDown={(e) => {
+          movedByKeyRef.current = false;
+          // 헥스와 글자 가운데 어느 쪽을 눌렀는지 (키보드로 옮길 때 그쪽을 따라감)
+          const box = e.currentTarget;
+          const x =
+            e.clientX - box.getBoundingClientRect().left + box.scrollLeft;
+          areaRef.current = x >= ASCII_START_X ? 'text' : 'hex';
+          box.focus();
+        }}
+        onContextMenu={(e) => {
+          // 키보드(메뉴 키, Shift+F10)로 연 것: 커서가 보이면 그 칸 아래에, 아니면 가운데에
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          const box = e.currentTarget.getBoundingClientRect();
+          const at = activeSelectionState?.cursor ?? null;
+          const row =
+            at === null
+              ? -1
+              : Math.floor(at / bytesPerRow) - firstRowRef.current;
+          const seen = at !== null && row >= 0 && row < visibleRows;
+          openContextMenuAt(
+            seen
+              ? // 가로로 밀려 보이지 않는 열이면 뷰어의 가장자리에
+                Math.min(
+                  box.right - 8,
+                  Math.max(
+                    box.left,
+                    box.left +
+                      HEX_START_X +
+                      (at % bytesPerRow) * hexByteWidth -
+                      e.currentTarget.scrollLeft
+                  )
+                )
+              : box.left + box.width / 2,
+            seen
+              ? box.top + headerHeight + (row + 1) * rowHeight
+              : box.top + box.height / 2
+          );
+        }}
         onKeyDown={(e) => {
+          // 커서를 옮기는 키만 (Ctrl+F처럼 다른 키 뒤의 위치 이동이 글자 쪽으로 가지 않게)
+          const moves = /^(Arrow|Home|End|Page)/.test(e.key);
+          movedByKeyRef.current = moves;
           handleKeyDown(e);
+          // 커서가 옮겨 가지 않는 누름(끝에서 End를 다시 등)에도 커서의 열은 보이게
+          const at = activeSelectionState?.cursor ?? null;
+          if (at !== null && moves) showColumn(at, false);
           // 헥스는 그림이라 브라우저의 찾기로는 찾을 수 없음 → 검색 칸으로
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')
             if (focusSearch()) e.preventDefault();

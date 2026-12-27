@@ -55,8 +55,9 @@ const Searcher: React.FC = () => {
   useEffect(() => {
     if (caseBefore.current === matchCase) return;
     caseBefore.current = matchCase;
-    if (!result || kind !== 'text') return;
-    // 다시 찾을 수 없으면 (검색어를 지웠거나 잘못 적음) 조건이 다른 결과를 남기지 않음
+    // 텍스트로 찾은 결과만 (Hex로 찾은 결과는 대소문자와 상관없으므로 그대로)
+    if (!result?.id.startsWith('text:')) return;
+    // 다시 찾을 수 없으면 조건이 다른 결과를 남기지 않음
     if (ready) run();
     else clear();
   });
@@ -189,9 +190,9 @@ const Searcher: React.FC = () => {
                 >
                   <span>{shortOffset(m.index, config.ui.numberBase)}</span>
                   <span>
-                    {before}
+                    <span>{before}</span>
                     <mark>{match}</mark>
-                    {after}
+                    <span>{after}</span>
                   </span>
                   {m.encoding !== 'hex' && <small>{m.encoding}</small>}
                 </Row>

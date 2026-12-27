@@ -54,7 +54,7 @@ const Menu = styled.div`
 
 /**
  * 누른 자리에 뜨는 메뉴 (탭, 헥스 뷰어): 화면 밖으로 나가지 않게 놓고, 방향키로 고름
- * Esc, 바깥 누름, 굴림, 창 크기 변경에 닫히고 초점은 열기 전의 자리로
+ * Esc, 바깥 누름, 굴림, 창 크기 변경에 닫히고, Esc나 고른 뒤의 초점은 열기 전의 자리로
  */
 const ContextMenu: React.FC<{
   x: number;
@@ -79,10 +79,21 @@ const ContextMenu: React.FC<{
 
   // 굴리거나 창이 바뀌면 메뉴가 가리키던 자리가 달라지므로 닫음
   useEffect(() => {
+    // 초점을 옮기지 않는 누름(스크롤 막대 등)에도 닫음. 이 메뉴를 여닫는 단추(data-menu-toggle)는 스스로 처리
+    const press = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (
+        !ref.current?.contains(target) &&
+        !target?.closest('[data-menu-toggle]')
+      )
+        onClose();
+    };
+    document.addEventListener('pointerdown', press, true);
     document.addEventListener('wheel', onClose, { passive: true });
     window.addEventListener('resize', onClose);
     window.addEventListener('blur', onClose);
     return () => {
+      document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('wheel', onClose);
       window.removeEventListener('resize', onClose);
       window.removeEventListener('blur', onClose);

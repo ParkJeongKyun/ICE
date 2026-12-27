@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import {
   IceContent,
@@ -62,8 +68,14 @@ const FOLD_SIDER_AT = 180;
  * 오프셋 10자리까지 (16진수로 1TB 미만의 이미지): 8자리의 720에 한 자리마다 9
  */
 const HEX_ROOM = 742;
+/** 옆 칸을 끌어 넓힐 때 가운데에 남기는 가장 좁은 폭 */
+const CENTRE_MIN = 240;
 /** 헥스 한 줄을 보이려고 옆 칸을 줄일 때의 가장 좁은 폭 (1280 화면에서 269) */
 const TIGHT_SIDER = 260;
+/** 화면에서 차지하는 폭 (접힌 칸은 0) */
+const shown = (side: number) => (side < FOLD_SIDER_AT ? 0 : side);
+/** 휴대폰 배치인지 (옆 칸이 아래로 내려가 폭을 쓰지 않음) */
+const isPhone = () => window.innerWidth <= parseInt(BREAKPOINTS.mobile);
 /** 옆 칸의 처음 폭: 화면의 4분의 1, 너무 좁거나 넓지 않게, 될 수 있으면 헥스 한 줄이 다 보이게 */
 const siderWidth = (screen: number) => {
   const quarter = Math.min(MIN_SIDER_WIDTH * 5, Math.max(300, screen / 4));
@@ -97,11 +109,11 @@ const ToolsSider: React.FC<React.ComponentProps<typeof IceRightSider>> = ({
   ...props
 }) => {
   const { bookmarks } = useBookmarks();
-  const shown = bookmarks.length > 0;
+  const hasBookmarks = bookmarks.length > 0;
   return (
     <IceRightSider
       {...props}
-      $isEmpty={$isEmpty && !shown}
+      $isEmpty={$isEmpty && !hasBookmarks}
       // 연 파일이 없으면 끄는 줄이 없으므로 구분선을 따로
       style={{
         ...props.style,
@@ -151,6 +163,48 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
     max: MIN_SIDER_WIDTH * 8,
   });
 
+  // 가운데가 CENTRE_MIN보다 좁아지게는 끌 수 없음 (양쪽을 끝까지 넓혀도 가운데가 사라지지 않게)
+  // 끌고 있는 쪽을, 끄는 중이 아니면 넓은 쪽을 줄임. 접힌 칸을 끌어 펼 자리가 없으면 다른 칸을 줄여 자리를 냄
+  const keepCentre = useCallback(
+    (left: number, right: number, dragging?: 'left' | 'right') => {
+      if (isPhone()) return;
+      const room = window.innerWidth - CENTRE_MIN;
+      if (shown(left) + shown(right) <= room) return;
+      const mine = dragging ?? (right >= left ? 'right' : 'left');
+      const [other, setMine, setOther] =
+        mine === 'right'
+          ? ([left, setRightSide, setLeftSide] as const)
+          : ([right, setLeftSide, setRightSide] as const);
+      const most = room - shown(other);
+      if (most >= FOLD_SIDER_AT) setMine(most);
+      // 펼 자리가 없으면 다른 칸이 펴지는 폭만큼만 내줌 (얼마나 빨리 끌었는지와 상관없이 같게)
+      else setOther(room - FOLD_SIDER_AT);
+    },
+    [setLeftSide, setRightSide]
+  );
+  useLayoutEffect(() => {
+    keepCentre(
+      leftSidePosition,
+      rightSidePosition,
+      isRightSideDragging ? 'right' : isLeftSideDragging ? 'left' : undefined
+    );
+  }, [
+    keepCentre,
+    leftSidePosition,
+    rightSidePosition,
+    isLeftSideDragging,
+    isRightSideDragging,
+  ]);
+
+  // 끄는 중에 브라우저가 누름을 가져가면(pointercancel) 끌기를 끝냄
+  // (끄는 중인 채로 남아 그다음 손짓이 옆 칸을 움직이지 않게)
+  useEffect(() => {
+    if (!isLeftSideDragging && !isRightSideDragging) return;
+    const end = () => document.dispatchEvent(new PointerEvent('pointerup'));
+    window.addEventListener('pointercancel', end);
+    return () => window.removeEventListener('pointercancel', end);
+  }, [isLeftSideDragging, isRightSideDragging]);
+
   // 처음 폭은 화면에 맞춰: 가운데(목록, 헥스 뷰어)가 가장 넓게
   useEffect(() => {
     const width = siderWidth(window.innerWidth);
@@ -160,24 +214,61 @@ const Layout: React.FC<{ idle: boolean }> = React.memo(({ idle }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 창을 줄여 가운데에 헥스 한 줄이 들어가지 않게 되면 옆 칸을 그 크기의 처음 폭까지 줄임
-  // (가운데가 넉넉하면 넓혀 둔 옆 칸은 그대로, 접은 칸도 그대로)
+  // 창의 폭을 줄일 때: 가운데가 헥스 한 줄 폭(그보다 좁게 쓰고 있었으면 그 폭) 아래로 줄지 않게
+  // 옆 칸을 모자란 만큼만 줄임 (그 화면의 처음 폭 아래로는 줄이지 않고, 접은 칸은 그대로)
+  // 높이만 바뀌거나 창을 넓힐 때는 끌어 둔 폭 그대로
   const sides = useRef({ left: 0, right: 0 });
   sides.current = { left: leftSidePosition, right: rightSidePosition };
   useEffect(() => {
+    // 마지막으로 PC 배치였을 때의 창 폭 (휴대폰 배치에서는 옆 칸의 폭을 쓰지 않음)
+    let before = window.innerWidth;
     const fit = () => {
-      // 휴대폰 배치에서는 옆 칸의 폭을 쓰지 않음 (창을 잠깐 좁혔다 넓혀도 그대로 돌아오게)
-      if (window.innerWidth <= parseInt(BREAKPOINTS.mobile)) return;
-      const shown = (width: number) => (width < FOLD_SIDER_AT ? 0 : width);
+      const width = window.innerWidth;
+      if (isPhone()) return;
+      const from = before;
+      before = width;
       const { left, right } = sides.current;
-      if (window.innerWidth - shown(left) - shown(right) >= HEX_ROOM) return;
-      const most = siderWidth(window.innerWidth);
-      if (left > most) setLeftSide(most);
-      if (right > most) setRightSide(most);
+      // 넓히기만 했으면 그대로 (휴대폰 배치에 있던 동안 달라진 폭만 가운데가 남게 맞춤)
+      if (width >= from) return keepCentre(left, right);
+      const used = shown(left) + shown(right);
+      const lack = Math.min(HEX_ROOM, from - used) - (width - used);
+      const most = siderWidth(width);
+      const spare = [left, right].map((side) =>
+        Math.max(0, shown(side) - most)
+      );
+      const give = Math.min(lack, spare[0] + spare[1]);
+      if (give <= 0) return;
+      // 넓혀 둔 만큼에 비례해 나눠 줄임 (둘의 합이 꼭 모자란 만큼이 되게)
+      const fromLeft = Math.round((give * spare[0]) / (spare[0] + spare[1]));
+      if (fromLeft) setLeftSide(left - fromLeft);
+      if (give - fromLeft) setRightSide(right - (give - fromLeft));
     };
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 입력 칸 밖에서 누른 Ctrl·⌘+A가 화면의 글자를 모두 고르지 않게: 창(정보, 설정 등) 안이면 그 창의 글만
+  // (헥스 뷰어와 텍스트 보기는 스스로 파일 전체를 고름)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() !== 'a') return;
+      const target = e.target as Element | null;
+      // 글을 적는 칸은 그 칸의 글을 고름 (체크 상자 같은 입력은 아님)
+      const typing =
+        target instanceof HTMLInputElement
+          ? !['checkbox', 'radio', 'button', 'file', 'range'].includes(
+              target.type
+            )
+          : !!target?.closest('textarea, [contenteditable="true"]');
+      if (typing) return;
+      e.preventDefault();
+      const dialog = target?.closest('[role="dialog"], dialog');
+      if (dialog) window.getSelection()?.selectAllChildren(dialog);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
 
   // 헥스 뷰어의 Ctrl+F: 접었거나 휴대폰에서 다른 탭을 보고 있어도 도구가 보이게

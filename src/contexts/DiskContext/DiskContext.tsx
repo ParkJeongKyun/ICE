@@ -51,6 +51,7 @@ import type {
   DiskQueryResult,
   DiskQueryRow,
 } from '@/types/worker/analysis.worker.types';
+import { shownName } from '@/utils/shownName';
 
 /** 탐색기에 열린 디스크 이미지 (info가 없으면 여는 중) */
 export interface DiskImage {
@@ -1162,6 +1163,13 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
  * 파티션 이름 ("볼륨 · NTFS", "파티션 2 · 지원하지 않는 파일시스템 (exFAT)")
  * 탐색기 상태는 언어보다 위(전역)에 있으므로 이름은 그리는 쪽에서 지금 언어로 만듦
  */
+/** 화면에 보이는 파티션 이름 (볼륨 레이블의 숨은 문자를 드러냄) */
+export const useShownPartitionName = () => {
+  const name = usePartitionName();
+  return useCallback((p: DiskPartition) => shownName(name(p)), [name]);
+};
+
+/** 파티션 이름 그대로 (내보내는 표, 도구가 읽는 값) */
 export const usePartitionName = () => {
   const t = useTranslations('diskExplorer');
   return useCallback(

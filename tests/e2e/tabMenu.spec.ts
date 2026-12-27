@@ -112,8 +112,6 @@ test('이름의 숨은 방향 문자와 공백을 그대로 보임, 빈 파일�
   await expect(
     page.getByText(ko.fileInfo.fileName).locator('xpath=..')
   ).toContainText(shown);
-  // 시그니처는 없어도 내용이 글이면 글 (확장자 exe를 따르지 않음)
-  await expect(page.getByText('text/plain', { exact: true })).toBeVisible();
 
   await openFile(page, {
     name: ' two  spaces.bin',

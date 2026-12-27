@@ -15,6 +15,7 @@ import { useRefs } from '@/contexts/RefContext/RefContext';
 import { useEscape } from '@/hooks/useEscape';
 import ICEMarkDown from '@/components/markdown';
 import Tooltip from '../Tooltip/Tooltip';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 export interface ModalProps {
   top?: string;
@@ -69,6 +70,7 @@ const Modal: React.FC<ModalProps> = ({
   }, []);
 
   useEscape(isOpen, close);
+  const box = useDialogFocus<HTMLDivElement>(isOpen);
 
   // register modal methods into RefContext
   useEffect(() => {
@@ -100,6 +102,8 @@ const Modal: React.FC<ModalProps> = ({
   return (
     <ModalContainer $isOpen={isOpen} onClick={handleContainerClick}>
       <ModalContent
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}

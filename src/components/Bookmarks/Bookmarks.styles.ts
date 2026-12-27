@@ -44,6 +44,8 @@ export const ItemLink = styled.button.attrs({ type: 'button' })`
   color: var(--ice-main-color);
   font: inherit;
   text-align: left;
+  /* 이름의 공백을 합치지 않음 (적힌 그대로) */
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   cursor: pointer;
 
@@ -71,6 +73,7 @@ export const Detail = styled.div`
   color: var(--main-color);
   opacity: 0.7;
   font-size: 0.7rem;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 `;
 

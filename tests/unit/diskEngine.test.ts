@@ -479,6 +479,30 @@ describe('자리', () => {
     });
   });
 
+  it('읽을 수 없는 파티션의 자리가 섞여 있어도 나머지 자리는 그대로 찾음', () => {
+    const { session, partitions } = open('disk.img');
+    const broken = partitions.find((p) => !p.fs)!;
+    const photo = all(session).find((e) => e.name === 'IMG_0001.JPG')!;
+    const { extents } = disks.extents(session, 1, photo.path);
+    const offsets = [broken.start + 3, extents![0].offset + 5];
+    let step = disks.locate(session, offsets, true, 10_000);
+    const { spots } = step;
+    const owners = [...step.owners];
+    while (!step.done) {
+      step = disks.locate(session, null, true, 10_000);
+      owners.push(...step.owners);
+    }
+    expect(spots).toEqual([
+      { partition: broken.index, use: 'unknown' },
+      { partition: 1, use: 'used' },
+    ]);
+    expect(owners.filter((o) => o.hit === 0)).toEqual([]);
+    expect(owners.find((o) => o.hit === 1)).toMatchObject({
+      offset: 5,
+      entry: { path: photo.path },
+    });
+  });
+
   it('같은 자리를 쓴 다른 파일만 겹친 것으로', () => {
     expect(
       overlapping([

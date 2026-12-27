@@ -10,6 +10,7 @@ import messages from '../../src/locales/ko/messages/messages.json';
 import {
   FIXTURES,
   PNG_TEXT,
+  dragSider,
   openFile,
   selectedOffset,
   choose,
@@ -205,4 +206,64 @@ test('변환: 텍스트가 아닌 바이트를 디코딩하면 그렇다고 알�
   await decode.click();
   await expect(page.getByText('Hello', { exact: true })).toBeVisible();
   await expect(note).toHaveCount(0);
+});
+
+test('검색: Hex로 찾은 결과는 종류를 텍스트로 바꿔 대소문자 구분을 눌러도 남음', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.jpeg);
+  await search(page, 'hex', 'FFD9');
+  await expect.poll(() => selectedOffset(page)).not.toBeNull();
+  const at = await selectedOffset(page);
+  const shown = page.getByText('FFD9', { exact: false }).last();
+  await expect(shown).toBeVisible();
+  await choose(
+    page.getByRole('combobox', { name: ko.searcher.typeLabel }),
+    ko.searcher.textOption
+  );
+  await page.getByRole('button', { name: ko.searcher.matchCase }).click();
+  // 시키지 않은 텍스트 검색이 돌거나 결과가 지워지지 않음
+  await expect(shown).toBeVisible();
+  expect(await selectedOffset(page)).toBe(at);
+});
+
+test('검색 결과 줄: 옆 칸이 좁아도 찾은 글자가 잘리지 않고 보임', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.jpeg);
+  await search(page, 'text', 'E2E');
+  // 도구 칸을 더 좁힘
+  await dragSider(page, 'right', 60);
+  const row = page
+    .getByRole('list', { name: ko.searcher.results })
+    .getByRole('button')
+    .first();
+  await expect(row).toBeVisible();
+  const mark = (await row.locator('mark').boundingBox())!;
+  const box = (await row.boundingBox())!;
+  expect(mark.width).toBeGreaterThan(10);
+  expect(mark.x).toBeGreaterThanOrEqual(box.x);
+  expect(mark.x + mark.width).toBeLessThanOrEqual(box.x + box.width);
+  // 인코딩 표시에 가리지도 않음
+  const tag = await row.locator('small').boundingBox();
+  if (tag) expect(mark.x + mark.width).toBeLessThanOrEqual(tag.x);
+});
+
+test('변환: BOM도 바이트로 남겨, 교체해 다시 인코딩하면 같은 바이트', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(page, FIXTURES.png);
+  await page.getByRole('tab', { name: ko.tools.convert }).click();
+  await page.getByRole('button', { name: 'HEX', exact: true }).click();
+  const input = page.getByPlaceholder(ko.dataConverter.inputPlaceholder);
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  await input.fill('EF BB BF 48 69');
+  await button(ko.dataConverter.decode).click();
+  await button(ko.dataConverter.swap).click();
+  await button(ko.dataConverter.encode).click();
+  await expect(page.getByText('EF BB BF 48 69', { exact: true })).toBeVisible();
 });

@@ -241,7 +241,7 @@ const CaseMemo: React.FC = () => {
         onClick={() => setMemoOpen(!memoOpen)}
       >
         <NoteIcon width={14} height={14} />
-        {t('note')}
+        {t('notes')}
         {losing && <Dot />}
       </MemoButton>
       {made && <MemoWindow />}

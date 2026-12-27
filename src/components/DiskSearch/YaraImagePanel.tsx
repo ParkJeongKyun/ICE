@@ -257,7 +257,8 @@ const YaraImagePanel: React.FC<{
           );
         }}
       >
-        {chosen && (
+        {/* 고른 줄이 있을 때만 (처음에는 결과 줄이 자리를 다 쓰게) */}
+        {chosen && grid.detail && (
           <YaraBox>
             <Note>
               {entryLabel(

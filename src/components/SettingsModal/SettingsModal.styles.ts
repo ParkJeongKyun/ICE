@@ -25,6 +25,8 @@ export const SettingsWrapper = styled.div`
 `;
 
 export const SettingsPanel = styled.div`
+  /* 열릴 때 초점을 받음 (테두리는 필요 없음) */
+  outline: none;
   position: absolute;
   top: 50%;
   left: 50%;

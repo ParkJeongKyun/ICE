@@ -29,10 +29,16 @@ export function useVirtualRows({
   const [viewHeight, setViewHeight] = useState(0);
 
   // 사용자가 줄을 골랐는지 (처음의 맨 윗줄은 고른 것이 아님)
-  const picked = useRef(false);
+  const [picked, setPicked] = useState(false);
+  // 고른 줄의 자세한 내용을 보일 때: 마우스로 처음 고를 때는 더블클릭이 끝날 만큼 뒤에
+  // (자세한 내용이 열리며 줄이 밀려 두 번째 누름이 빗나가지 않게)
+  const [detail, setDetail] = useState(false);
+  const detailSoon = useRef(0);
   useEffect(() => {
     setCursor(0);
-    picked.current = false;
+    setPicked(false);
+    setDetail(false);
+    return () => window.clearTimeout(detailSoon.current);
   }, [resetKey]);
   // 가렸다 다시 보이면 보던 자리로
   const seen = useRef({ resetKey, top: 0, height: 0 });
@@ -67,7 +73,8 @@ export function useVirtualRows({
   // 고른 줄이 보이도록 스크롤 (열 머리 줄에 가리지 않게)
   const moveTo = (i: number, scroll = true) => {
     const next = Math.max(0, Math.min(count - 1, i));
-    picked.current = true;
+    setPicked(true);
+    setDetail(true);
     setCursor(next);
     const grid = gridRef.current;
     if (!grid || !scroll) return;
@@ -96,10 +103,16 @@ export function useVirtualRows({
   return {
     gridRef,
     cursor,
+    /** 고른 줄의 자세한 내용을 보여도 되는지 (줄을 고른 뒤) */
+    detail,
     setCursor,
     /** 줄을 고르고 표에 초점 (키보드로 이어서) */
     pick: (i: number) => {
-      picked.current = true;
+      setPicked(true);
+      if (!detail) {
+        window.clearTimeout(detailSoon.current);
+        detailSoon.current = window.setTimeout(() => setDetail(true), 400);
+      }
       setCursor(i);
       gridRef.current?.focus({ preventScroll: true });
     },
@@ -108,7 +121,7 @@ export function useVirtualRows({
     moveTo,
     /** 고른 줄을 다른 번호로 (고르지 않았으면 그대로) */
     follow: (i: number) => {
-      if (!picked.current) return;
+      if (!picked) return;
       // 다른 곳을 보고 있었으면 끌고 오지 않음
       const grid = gridRef.current;
       const at = grid ? (cursor + 1) * rowHeight - grid.scrollTop : 0;

@@ -157,7 +157,11 @@
     "startOffset": "시작 위치",
     "endOffset": "끝 위치",
     "length": "길이",
-    "radixTooltip": "16/10/8/2진수 전환"
+    "radixTooltip": "16/10/8/2진수 전환",
+    "invalid": "숫자를 입력하세요.",
+    "empty": "길이는 1 이상이어야 합니다.",
+    "outside": "파일 크기를 벗어난 위치입니다.",
+    "cut": "파일 끝까지만 선택됩니다."
   },
   "footer": {
     "selection": "선택",
@@ -664,6 +668,7 @@
     "hash": "해시 계산",
     "hashing": "해시 계산 중...",
     "note": "메모",
+    "notes": "메모",
     "caseName": "사건 이름",
     "author": "작성자",
     "exportHtml": "보고서 (HTML)",
@@ -806,6 +811,7 @@
     "text": "텍스트 청크"
   },
   "textView": {
+    "empty": "빈 파일입니다.",
     "label": "파일 텍스트",
     "encoding": "문자 인코딩",
     "detected": "자동",

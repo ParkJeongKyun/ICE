@@ -74,7 +74,7 @@ const PeBasicCollapse: React.FC = () => {
         <>
           <SubHeader>{t('hashes.name')}</SubHeader>
           <PeInfoRow field="impHash" mono>
-            {hashes.impHash}
+            {hashes.impHash || '-'}
           </PeInfoRow>
           <PeInfoRow field="authentihash" mono>
             {hashes.authentihash}

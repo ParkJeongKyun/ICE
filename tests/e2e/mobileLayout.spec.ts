@@ -3,7 +3,7 @@
  */
 import { expect, test } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import { FIXTURES, openFile, waitForAppReady } from './helpers';
+import { FIXTURES, openFile, siderEdge, waitForAppReady } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -160,6 +160,54 @@ for (const [name, userAgent, guarded] of [
         .toBe(guarded);
     });
   });
+
+test.describe('손가락으로 쓰는 기기의 파일 목록', () => {
+  test.use({ isMobile: true });
+
+  test('줄 끝의 단추가 칸 밖으로 나가지 않음 (목록이 옆으로 밀리지 않음)', async ({
+    page,
+  }) => {
+    await page.goto('/ko');
+    await waitForAppReady(page);
+    await openFile(page, FIXTURES.disk);
+    await page.getByRole('treeitem', { name: /ICETEST/ }).tap();
+    const list = page.getByRole('grid', { name: ko.diskExplorer.fileList });
+    await expect(list.getByRole('row').nth(1)).toBeVisible();
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0
+    );
+  });
+});
+
+test.describe('손가락으로 쓰는 태블릿', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, isMobile: true });
+
+  test('옆 칸의 경계를 손가락으로 끌어 폭을 바꿈', async ({ page }) => {
+    await page.goto('/ko');
+    await waitForAppReady(page);
+    await openFile(page, FIXTURES.jpeg);
+    const edge = async () => (await siderEdge(page, 'left')).x;
+    const from = await edge();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, x: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type: type as 'touchStart',
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: 400 }],
+      });
+    // 손가락은 선에서 조금 벗어난 곳을 누름
+    await touch('touchStart', from + 6);
+    for (let x = from + 20; x <= from + 150; x += 20)
+      await touch('touchMove', x);
+    await touch('touchEnd', 0);
+    await expect.poll(edge).toBeGreaterThan(from + 100);
+    // 끌기가 끝났으므로 그다음 손짓은 옆 칸을 움직이지 않음
+    const after = await edge();
+    await touch('touchStart', 600);
+    await touch('touchMove', 700);
+    await touch('touchEnd', 0);
+    expect(await edge()).toBe(after);
+  });
+});
 
 test.describe('휴대폰의 메모창', () => {
   test.use({ isMobile: true });

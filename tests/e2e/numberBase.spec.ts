@@ -1,7 +1,6 @@
 /** 오프셋 진법을 바꿔도 적은 값과 가리키는 자리가 그대로인지 */
 import { expect, test } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import messages from '../../src/locales/ko/messages/messages.json';
 import { FIXTURES, openFile, selectedOffset, choose } from './helpers';
 
 test('진법을 바꾸면 적은 글자가 아니라 값이 남음', async ({ page }) => {
@@ -32,16 +31,24 @@ test('진법을 바꾸면 적은 글자가 아니라 값이 남음', async ({ pa
   await dialog.getByRole('button', { name: '0b' }).first().click();
   await expect(start).toHaveValue('80');
   await start.fill('FFFFFF');
-  await dialog.getByRole('button', { name: ko.common.confirm }).click();
-  await expect(
-    page
-      .getByText(messages.SEARCH_OFFSET_OUT_OF_RANGE.title)
-      .filter({ visible: true })
-      .first()
-  ).toBeVisible();
+  const confirm = dialog.getByRole('button', { name: ko.common.confirm });
+  await expect(dialog.getByText(ko.selectionEditor.outside)).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await start.press('Enter');
   await expect(dialog).toBeVisible();
   expect(await selectedOffset(page)).toBe(0x12);
+  // 숫자가 없거나, 파일 끝을 넘는 길이도 말없이 넘기지 않음
+  await start.fill('');
+  await expect(dialog.getByText(ko.selectionEditor.invalid)).toBeVisible();
+  await expect(confirm).toBeDisabled();
   await start.fill('80');
+  const length = dialog.getByRole('textbox').nth(1);
+  const kept = await length.inputValue();
+  await length.fill('FFFFFFFF');
+  await expect(dialog.getByText(ko.selectionEditor.cut)).toBeVisible();
+  await expect(confirm).toBeEnabled();
+  await length.fill(kept);
+  await expect(dialog.getByText(ko.selectionEditor.cut)).toHaveCount(0);
   await dialog.getByRole('button', { name: ko.common.confirm }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => selectedOffset(page)).toBe(0x80);

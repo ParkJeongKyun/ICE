@@ -60,6 +60,7 @@ const TabWindow: React.FC = () => {
   const close = useCallback(
     (keys: TabKey[]) => {
       closedHere.current = true;
+      setMenu(null);
       closeTabs(keys);
     },
     [closeTabs]
@@ -344,6 +345,7 @@ const TabWindow: React.FC = () => {
             aria-label={t('tabMenu.title')}
             title={t('tabMenu.title')}
             aria-haspopup="menu"
+            data-menu-toggle
             aria-expanded={!!menu}
             // 열린 메뉴의 초점을 뺏지 않게 (다시 누르면 닫힘)
             onMouseDown={(e) => menu && e.preventDefault()}

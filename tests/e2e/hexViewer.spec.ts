@@ -11,6 +11,7 @@ import { getLayoutConfig } from '../../src/components/HexViewer/hexViewerConstan
 import ko from '../../src/locales/ko/translation.json';
 import {
   dragLeftSider,
+  dragSider,
   leftSiderEdge,
   openFile,
   patternFile,
@@ -278,6 +279,40 @@ test('오른쪽 클릭 메뉴는 Esc로 닫힘', async ({ page }) => {
   await expect.poll(() => selectedOffset(page)).toBe(before! + 1);
 });
 
+test('오른쪽 클릭 메뉴는 스크롤 막대를 누르거나 다른 탭으로 가면 닫힘', async ({
+  page,
+}) => {
+  const open = async () => {
+    await clickVisibleRow(page, 1);
+    await page.getByTestId('hex-canvas').click({
+      button: 'right',
+      position: { x: layout.HEX_START_X + 4, y: layout.rowHeight * 1.5 },
+    });
+  };
+  const menu = page.getByRole('menu', { name: ko.hexViewer.contextMenu.title });
+  await open();
+  await expect(menu).toBeVisible();
+  // 초점을 옮기지 않는 누름
+  const thumb = (await page.getByTestId('hex-scrollbar-thumb').boundingBox())!;
+  await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(menu).toHaveCount(0);
+
+  // 키보드로 다른 탭을 열어도 (메뉴가 다른 파일의 선택에 동작하지 않게)
+  await openFile(page, patternFile(64));
+  const tabs = page
+    .getByRole('tablist', { name: ko.common.openFiles })
+    .getByRole('tab');
+  await expect(tabs).toHaveCount(2);
+  await open();
+  await expect(menu).toBeVisible();
+  await page.evaluate(() =>
+    document.querySelector<HTMLElement>('[role="tab"]')!.click()
+  );
+  await expect(menu).toHaveCount(0);
+});
+
 test('오른쪽 클릭 메뉴는 구석에서도 화면 안에 다 보이고 방향키로 고름', async ({
   page,
   context,
@@ -285,7 +320,9 @@ test('오른쪽 클릭 메뉴는 구석에서도 화면 안에 다 보이고 방
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const canvas = page.getByTestId('hex-canvas');
   const box = (await canvas.boundingBox())!;
-  await clickVisibleRow(page, 0);
+  // 값이 A0인 바이트 (복사한 글자가 화면처럼 대문자인지 보려고)
+  await clickVisibleRow(page, 10);
+  await expect.poll(() => selectedOffset(page)).toBe(0xa0);
   // 가운데 칸의 오른쪽 아래 구석 (바이트가 없는 자리여도 고른 것에 대한 메뉴가 뜸)
   await canvas.click({
     button: 'right',
@@ -311,7 +348,7 @@ test('오른쪽 클릭 메뉴는 구석에서도 화면 안에 다 보이고 방
   await expect(menu).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toMatch(/^[0-9A-F]{2}$/);
+    .toBe('A0');
 });
 
 for (const width of [1280, 1366, 1440, 1920])
@@ -321,7 +358,9 @@ for (const width of [1280, 1366, 1440, 1920])
     await page.setViewportSize({ width, height: 800 });
     await page.reload();
     await openFile(page, patternFile(4096));
-    await expect(page.getByTestId('hex-canvas')).toBeVisible();
+    // 그려진 뒤에 (크기를 재기 전에는 막대가 없음)
+    await clickVisibleRow(page, 1);
+    await expect.poll(() => selectedOffset(page)).toBe(BYTES_PER_ROW);
     await expect(page.getByTestId('hex-scrollbar-x')).toHaveCount(0);
   });
 
@@ -392,22 +431,209 @@ test('큰 창에서 열고 창을 줄여도 헥스가 찌그러지지 않음', a
   await openFile(page, patternFile(4096));
   const hex = page.getByTestId('hex-viewer');
   await expect(hex).toBeVisible();
+  /** 창 크기를 바꾸고, 페이지가 그 크기를 처리할 때까지 (이어서 바꾼 크기와 합쳐지지 않게) */
+  const resize = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(
+      (wanted) =>
+        new Promise<void>((done) => {
+          const check = () =>
+            window.innerWidth === wanted
+              ? requestAnimationFrame(() => requestAnimationFrame(() => done()))
+              : requestAnimationFrame(check);
+          check();
+        }),
+      width
+    );
+  };
   // 넓혀 둔 옆 칸은 가운데가 넉넉한 동안 그대로
   const at = async () => (await leftSiderEdge(page)).x;
   const from = await at();
   await dragLeftSider(page, 100);
   const widened = await at();
   expect(widened).toBeGreaterThan(from + 80);
-  await page.setViewportSize({ width: 1880, height: 900 });
+  await resize(1880, 900);
   await expect(hex).toBeVisible();
   expect(await at()).toBe(widened);
   // 휴대폰 배치로 잠깐 좁혔다 넓혀도 그대로
-  await page.setViewportSize({ width: 900, height: 900 });
-  await page.setViewportSize({ width: 1880, height: 900 });
+  await resize(900, 900);
+  await resize(1880, 900);
   await expect(hex).toBeVisible();
   expect(await at()).toBe(widened);
-  await page.setViewportSize({ width: 1100, height: 900 });
+  await resize(1100, 900);
   await expect
     .poll(async () => (await hex.boundingBox())!.width)
     .toBeGreaterThan(450);
+  // 좁은 창에서 넓혀 둔 옆 칸은 높이만 바꾸거나 창을 넓혀도 그대로
+  await dragLeftSider(page, 100);
+  const again = await at();
+  await resize(1100, 700);
+  await resize(1200, 700);
+  await expect(hex).toBeVisible();
+  expect(await at()).toBe(again);
+  // 줄이면 가운데가 더 좁아지지 않게 그만큼만
+  await resize(1150, 700);
+  await expect.poll(at).toBe(again - 50);
+});
+
+test('양쪽 옆 칸을 끝까지 넓혀도 가운데가 남고, 다시 끌어 줄일 수 있음', async ({
+  page,
+}) => {
+  const hex = page.getByTestId('hex-viewer');
+  const width = async () => (await hex.boundingBox())!.width;
+  await dragSider(page, 'left', 900);
+  await dragSider(page, 'right', -900);
+  await expect.poll(width).toBeGreaterThanOrEqual(200);
+  expect(
+    await page.evaluate(() => document.querySelector('main')!.scrollWidth)
+  ).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const narrow = await width();
+  await dragSider(page, 'right', 200);
+  await expect.poll(width).toBeGreaterThan(narrow + 150);
+});
+
+test('가로로 넘치는 폭에서도 키보드로 옮긴 커서의 열이 보임', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.reload();
+  await openFile(page, patternFile(4096));
+  const hex = page.getByTestId('hex-viewer');
+  // 가운데를 헥스 칸의 끝 열이 가려질 만큼 좁힘
+  await dragLeftSider(page, 150);
+  await expect(page.getByTestId('hex-scrollbar-x')).toBeVisible();
+  const left = () => hex.evaluate((el) => el.scrollLeft);
+  await clickVisibleRow(page, 1);
+  await page.keyboard.press('End');
+  await expect.poll(() => selectedOffset(page)).toBe(2 * BYTES_PER_ROW - 1);
+  await expect.poll(left).toBeGreaterThan(0);
+  // 첫 열로 가면 오프셋 칸까지 다시 보임
+  await page.keyboard.press('Home');
+  await expect.poll(left).toBe(0);
+
+  // 끝 열에서 End를 다시 눌러도 (커서는 그대로여도) 그 열이 다시 보임
+  await page.keyboard.press('End');
+  await expect.poll(left).toBeGreaterThan(0);
+  await hex.evaluate((el) => (el.scrollLeft = 0));
+  await page.keyboard.press('End');
+  await expect.poll(left).toBeGreaterThan(0);
+
+  // 마우스로 글자 영역을 누를 때는 화면이 옮겨 가지 않음 (누른 바이트 하나만 골라짐)
+  await hex.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  const scrolled = await left();
+  expect(scrolled).toBeGreaterThan(0);
+  const box = (await hex.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 60, box.y + 60);
+  await expect(
+    page.getByText(`${ko.footer.selection}:1`, { exact: false }).first()
+  ).toBeVisible();
+  expect(await left()).toBe(scrolled);
+  // 글자 영역에서 일하던 중이면 방향키로 옮겨도 글자 영역이 그대로 보임 (헥스 쪽으로 옮겨 가지 않음)
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowDown');
+  expect(await left()).toBe(scrolled);
+});
+
+test('빈 파일에서 Ctrl/⌘+A를 눌러도 화면의 글자를 모두 고르지 않음', async ({
+  page,
+}) => {
+  await openFile(page, {
+    name: 'empty.bin',
+    mimeType: '',
+    buffer: Buffer.alloc(0),
+  });
+  await expect(
+    page
+      .getByRole('tablist', { name: ko.common.openFiles })
+      .getByRole('tab', { name: 'empty.bin' })
+  ).toBeVisible();
+  await page.getByTestId('hex-viewer').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  expect(await page.evaluate(() => `${window.getSelection()}`)).toBe('');
+});
+
+test('선택 창: 열면 초점이 창 안에, Tab은 창 안에서만, 닫으면 열었던 단추로', async ({
+  page,
+}) => {
+  await clickVisibleRow(page, 1);
+  const opener = page.getByRole('button', {
+    name: ko.selectionEditor.title,
+    exact: true,
+  });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: ko.selectionEditor.title });
+  await expect(dialog).toBeVisible();
+  const inside = () =>
+    dialog.evaluate((el) => el.contains(document.activeElement));
+  expect(await inside()).toBe(true);
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await inside()).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test('보기 탭의 단추를 누른 뒤 Ctrl/⌘+A를 눌러도 화면의 글자를 모두 고르지 않음', async ({
+  page,
+}) => {
+  await page
+    .getByRole('button', { name: ko.centerView.hex, exact: true })
+    .click();
+  await page.keyboard.press('ControlOrMeta+a');
+  expect(await page.evaluate(() => `${window.getSelection()}`)).toBe('');
+});
+
+test('오른쪽 클릭 메뉴는 키보드(메뉴 키)로도 열림: 고른 바이트 아래에', async ({
+  page,
+}) => {
+  await clickVisibleRow(page, 2);
+  const hex = page.getByTestId('hex-viewer');
+  await hex.focus();
+  await hex.dispatchEvent('contextmenu');
+  const menu = page.getByRole('menu', { name: ko.hexViewer.contextMenu.title });
+  await expect(menu).toBeVisible();
+  const at = (await menu.boundingBox())!;
+  const box = (await hex.boundingBox())!;
+  expect(at.x).toBeGreaterThanOrEqual(box.x);
+  expect(at.y).toBeGreaterThan(box.y + layout.rowHeight * 2);
+  expect(at.y).toBeLessThan(box.y + layout.rowHeight * 6);
+  await page.keyboard.press('Escape');
+  await expect(hex).toBeFocused();
+});
+
+test('창(정보) 안에서 Ctrl/⌘+A는 그 창의 글만 고름', async ({ page }) => {
+  await page.getByRole('button', { name: ko.menu.about, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: ko.menu.about });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+a');
+  const picked = await page.evaluate(() => `${window.getSelection()}`.trim());
+  expect(picked.length).toBeGreaterThan(100);
+  // 창 뒤의 화면(파일 정보)은 고르지 않음
+  expect(picked).not.toContain(ko.fileInfo.fileName);
+});
+
+test('설정은 키보드로 열어도 Esc 한 번에 닫히고, 도구 메뉴도 Esc로 닫힘', async ({
+  page,
+}) => {
+  const gear = page.getByRole('button', {
+    name: ko.settings.title,
+    exact: true,
+  });
+  await gear.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(gear).toBeFocused();
+
+  const tools = page.getByRole('button', { name: ko.menu.tools, exact: true });
+  await tools.click();
+  await expect(tools).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(ko.menu.showIp)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(ko.menu.showIp)).toHaveCount(0);
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
 });

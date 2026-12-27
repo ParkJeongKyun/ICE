@@ -187,20 +187,29 @@ export async function choose(box: Locator, label: string) {
   await expect(box).toHaveText(label);
 }
 
-/** 왼쪽 옆 칸과 가운데 사이 경계의 자리 */
-export async function leftSiderEdge(page: Page) {
-  const box = (await page
+/** 옆 칸과 가운데 사이 경계의 자리 */
+export async function siderEdge(page: Page, side: 'left' | 'right') {
+  const bar = page
     .locator('main > [role="separator"]')
-    .first()
-    .boundingBox())!;
+    .nth(side === 'left' ? 0 : 1);
+  // 파일을 열기 전에는 경계가 없음
+  await bar.waitFor();
+  const box = (await bar.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + 200 };
 }
+export const leftSiderEdge = (page: Page) => siderEdge(page, 'left');
 
-/** 왼쪽 옆 칸의 경계를 가로로 끌어 폭을 바꿈 (가운데를 좁히거나 넓힘) */
-export async function dragLeftSider(page: Page, dx: number) {
-  const from = await leftSiderEdge(page);
+/** 옆 칸의 경계를 가로로 끌어 폭을 바꿈 (가운데를 좁히거나 넓힘) */
+export async function dragSider(
+  page: Page,
+  side: 'left' | 'right',
+  dx: number
+) {
+  const from = await siderEdge(page, side);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + dx, from.y, { steps: 5 });
   await page.mouse.up();
 }
+export const dragLeftSider = (page: Page, dx: number) =>
+  dragSider(page, 'left', dx);

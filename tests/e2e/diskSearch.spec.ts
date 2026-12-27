@@ -157,11 +157,20 @@ test('폴더에서 보기는 그 파일에, 상위 폴더로 올라가면 나온
     const id = await list.getAttribute('aria-activedescendant');
     if (!id) return null;
     const row = page.locator(`[id="${id}"]`);
-    await expect(row).toBeInViewport();
+    // 가는 도중의 줄은 건너뜀 (다 가서 보이는 자리에 놓인 줄만)
+    const seen = await row
+      .evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        const box = el.closest('[role="grid"]')!.getBoundingClientRect();
+        return top >= box.top && bottom <= box.bottom;
+      })
+      .catch(() => false);
+    if (!seen) return null;
     return (await row.getByRole('gridcell').first().innerText()).trim();
   };
   await expect.poll(current).toBe('F300.TXT');
-  await list.focus();
+  // 결과 줄의 단추가 사라져도 초점은 목록에 (키보드로 이어서)
+  await expect(list).toBeFocused();
   await page.keyboard.press('Backspace');
   await expect.poll(current).toBe('MANY');
 });

@@ -14,6 +14,8 @@ export const SelectionModalOverlay = styled.div`
 
 export const SelectionModalBox = styled.div`
   position: fixed;
+  /* 열릴 때 초점을 받음 (테두리는 필요 없음) */
+  outline: none;
   bottom: 30px;
   left: 5px;
   width: 350px;
@@ -145,6 +147,18 @@ export const SelectionModalInput = styled.input`
   &::placeholder {
     font-size: 0.65rem;
     opacity: 0.5;
+  }
+`;
+
+/** 적은 값을 그대로 고를 수 없는 이유, 파일 끝에서 줄였다는 안내 */
+export const SelectionHint = styled.div<{ $bad: boolean }>`
+  font-size: 0.68rem;
+  text-align: left;
+  color: ${({ $bad }) =>
+    $bad ? 'var(--ice-main-color-warning)' : 'var(--main-color-reverse)'};
+
+  &:empty {
+    display: none;
   }
 `;
 

@@ -70,7 +70,8 @@ const Tooltip: React.FC<TooltipProps> = ({
 
   const focus = useFocus(context);
 
-  const dismiss = useDismiss(context);
+  // Esc는 말풍선만 닫고 끝나지 않게 (그 아래의 창도 한 번에 닫히게)
+  const dismiss = useDismiss(context, { bubbles: { escapeKey: true } });
   const role = useRole(context, { role: 'tooltip' });
 
   const { getReferenceProps, getFloatingProps } = useInteractions([

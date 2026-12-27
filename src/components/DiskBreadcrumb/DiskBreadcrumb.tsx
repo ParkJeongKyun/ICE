@@ -4,7 +4,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslations } from 'next-intl';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import { useDisk, usePartitionName } from '@/contexts/DiskContext/DiskContext';
+import {
+  useDisk,
+  useShownPartitionName,
+} from '@/contexts/DiskContext/DiskContext';
 import { looksLikeDiskImage, pathCrumbs } from '@/utils/diskImage';
 import { shownName } from '@/utils/shownName';
 
@@ -26,6 +29,8 @@ const Crumb = styled.button`
   padding: 0 2px;
   font: inherit;
   color: inherit;
+  /* 이름의 공백을 합치지 않음 (적힌 그대로) */
+  white-space: pre;
   cursor: pointer;
 
   &:hover {
@@ -63,7 +68,7 @@ const DiskBreadcrumb: React.FC = () => {
   const t = useTranslations('diskExplorer');
   const { activeData } = useTab();
   const { reveal, addImage, imageFor, autoAdd, autoHandled } = useDisk();
-  const partitionName = usePartitionName();
+  const partitionName = useShownPartitionName();
   const source = activeData?.diskSource;
 
   // 경로가 넘치면 끝(지금 파일)이 보이게 (앞의 이미지·파티션 이름이 가려짐)
