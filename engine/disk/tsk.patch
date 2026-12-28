@@ -372,7 +372,22 @@
      m_sectorSize = tsk_getu16(TSK_LIT_ENDIAN, volHeader->bytesPerSector);
      if (m_sectorSize < 16) {
          // A sector size of 16 is almost certainly incorrect, but we're just protecting against
-@@ -1078,8 +1091,9 @@
+@@ -1044,6 +1057,14 @@
+         return BITLOCKER_STATUS::GENERAL_ERROR;
+     }
+ 
++    // ICE: readAndDecryptSectors never ends (and writes past its buffer) when the size is not a whole number of sectors
++    const uint64_t offset = offsetAndSizeValue->getOffset();
++    const uint64_t size = offsetAndSizeValue->getSize();
++    if (offset == 0 || size == 0 || offset % m_sectorSize || size % m_sectorSize || size > INT_MAX) {
++        writeError("BitlockerParser::parseVolumeHeader: Volume header offset or size is not plausible");
++        return BITLOCKER_STATUS::GENERAL_ERROR;
++    }
++
+     // Store the new offset for the start of the volume and the number of bytes moved. We will need this to read
+     // the beginning of the volume.
+     m_volumeHeaderOffset = offsetAndSizeValue->getOffset();
+@@ -1078,8 +1099,9 @@
  
          // Convert to UTF16
          string utf8password(password);
@@ -384,3 +399,24 @@
          utf16password = converter.from_bytes(utf8password);
  
          // Hash twice
+--- a/tsk/util/Bitlocker/MetadataValueAesCcmEncryptedKey.cpp
++++ b/tsk/util/Bitlocker/MetadataValueAesCcmEncryptedKey.cpp
+@@ -50,7 +50,8 @@
+ BITLOCKER_STATUS MetadataValueAesCcmEncryptedKey::decrypt(uint8_t* key, size_t keyLen, MetadataEntry** keyEntry) {
+ 
+     // The expectation is that we'll have a 16-byte MAC and then an FVE key entry of variable length
+-    if (keyLen < BITLOCKER_KEY_MAC_LEN + 8) { // Key entry header is 8 bytes
++    // ICE: the length of the data was not checked (only that of the key, which has to be 256 bits)
++    if (keyLen < 32 || m_encryptedDataLen < BITLOCKER_KEY_MAC_LEN + 8) { // Key entry header is 8 bytes
+         writeError("MetadataValueAesCcmEncryptedKey::decrypt: Encrypted data is not long enough to contain MAC and MetadataEntry");
+         return BITLOCKER_STATUS::GENERAL_ERROR;
+     }
+@@ -71,7 +72,7 @@
+     }
+ 
+     // Try to create the key entry
+-    *keyEntry = MetadataEntry::createMetadataEntry(&(decryptedData[BITLOCKER_KEY_MAC_LEN]), m_encryptedDataLen);
++    *keyEntry = MetadataEntry::createMetadataEntry(&(decryptedData[BITLOCKER_KEY_MAC_LEN]), m_encryptedDataLen - BITLOCKER_KEY_MAC_LEN);
+     std::fill_n<volatile uint8_t*>(decryptedData, m_encryptedDataLen, 0);
+     free(decryptedData);
+     decryptedData = nullptr;

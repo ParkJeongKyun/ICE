@@ -192,7 +192,12 @@ export class Engine {
   unlock(id: number, unlock: Unlock): UnlockAnswer {
     const { start, size, secret } = unlock;
     const answer = this.call<UnlockAnswer>('unlock', id, start, size, secret);
-    if (answer.state === 'open') this.sources.get(id)!.unlocks.push(unlock);
+    const source = this.sources.get(id)!;
+    if (answer.state === 'open')
+      source.unlocks = [
+        ...source.unlocks.filter((u) => u.start !== start),
+        unlock,
+      ];
     return answer;
   }
 

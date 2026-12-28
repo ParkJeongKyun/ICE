@@ -66,7 +66,10 @@ struct Image {
   std::set<TSK_FS_INFO *> hazy;             // 사용 표시에 손상되거나 없는 곳이 있음
   std::map<TSK_FS_INFO *, std::set<TSK_INUM_T>> named; // 폴더에서 이름을 본 지워진 파일의 번호
   double marks = 0;                         // 손상되거나 이미지 밖인 곳을 읽은 횟수 (어느 폴더가 일부만 읽혔는지)
-  std::set<int64_t> corruptPages;           // 손상된 조각 (libewf는 처음 읽을 때만 알려 주므로 기억함)
+  std::set<int64_t> corruptPages;           // 손상된 조각이 든 자리
+  std::set<int64_t> pastPages;              // 이미지 끝을 넘어 읽어 채우지 못한 것이 든 자리 (잘린 이미지의 BitLocker 볼륨)
+  // E01의 손상된 조각: libewf는 처음 읽을 때만 알려 주므로, 같은 E01을 읽는 통로가 모두 함께 기억함
+  std::shared_ptr<std::set<int64_t>> badChunks = std::make_shared<std::set<int64_t>>();
   int64_t page = 64 << 10;                  // 한 번에 읽어 두는 크기 (E01은 압축 조각의 크기)
   // 읽어 둔 조각들: 폴더와 MFT는 가까운 자리를 잘게 여러 번 읽음
   struct Page {
@@ -81,7 +84,8 @@ struct Image {
 
 // 잠금을 푼 볼륨: 디스크의 자리는 그대로이고 그 구간만 복호화한 내용으로 읽힘
 struct Image::Unlocked {
-  int64_t start, size;
+  int64_t start, size;                             // size는 섹터 단위로 떨어지는 데까지
+  int64_t whole = 0;                               // 잘린 이미지에서 섹터가 되지 못하고 남은 끝까지
   int64_t sector;                                  // 복호화하는 단위
   std::unique_ptr<Image> cipher;                   // 암호화된 그대로 읽는 통로 (원래 이미지와 같은 파일)
   std::unique_ptr<BitlockerParser> key;
@@ -137,7 +141,7 @@ const char *failure() {
 
 const char *refuse(const char *why) { return answer(std::string("{\"error\":") + quote(why) + "}"); }
 
-enum class Got { ok, corrupt, fault };
+enum class Got { ok, past, corrupt, fault }; // 뒤의 것일수록 앞의 것보다 먼저 알림
 
 // 이미지에 적힌 그대로: off부터 len만큼 (이미지 안), 손상된 자리는 0
 Got fetchStored(Image *img, int64_t off, char *buf, size_t len) {
@@ -152,7 +156,9 @@ Got fetchStored(Image *img, int64_t off, char *buf, size_t len) {
   // 파일을 읽지 못한 것(USB를 뺌)을 손상으로 보지 않게: libewf는 둘을 구별하지 않음
   if (sourceFault) return Got::fault;
   if (n < static_cast<int64_t>(len)) memset(buf + std::max<int64_t>(n, 0), 0, len - std::max<int64_t>(n, 0));
-  return n < static_cast<int64_t>(len) || after != before ? Got::corrupt : Got::ok;
+  // (한 번에 한 조각 안에서만 읽음)
+  if (n < static_cast<int64_t>(len) || after != before) img->badChunks->insert(off / img->page);
+  return img->badChunks->count(off / img->page) ? Got::corrupt : Got::ok;
 }
 
 int64_t readAt(Image *img, int64_t off, char *buf, size_t size);
@@ -175,6 +181,11 @@ template <typename Do> void overlaps(const Ranges &all, int64_t from, int64_t to
 
 // 잠금을 푼 볼륨 안의 off부터 len만큼
 Got decrypt(Image::Unlocked &u, int64_t off, char *buf, int64_t len) {
+  if (off + len > u.size) { // 잘려서 온전하지 않은 마지막 섹터는 풀 수 없음
+    auto rest = std::max<int64_t>(u.size - off, 0);
+    memset(buf + rest, 0, len - rest);
+    return rest ? std::max(decrypt(u, off, buf, rest), Got::past) : Got::past;
+  }
   int64_t from = off / u.sector * u.sector, to = std::min((off + len + u.sector - 1) / u.sector * u.sector, u.size);
   std::vector<char> whole;
   char *at = buf;
@@ -182,7 +193,7 @@ Got decrypt(Image::Unlocked &u, int64_t off, char *buf, int64_t len) {
     whole.resize(to - from);
     at = whole.data();
   }
-  u.cipher->fault = u.cipher->corrupt = false;
+  u.cipher->fault = u.cipher->corrupt = u.cipher->past = false;
   auto n = u.key->readAndDecryptSectors(static_cast<TSK_DADDR_T>(from), static_cast<size_t>(to - from), reinterpret_cast<uint8_t *>(at));
   tsk_error_reset();
   if (u.cipher->fault) return Got::fault;
@@ -202,7 +213,8 @@ Got decrypt(Image::Unlocked &u, int64_t off, char *buf, int64_t len) {
   }
   overlaps(u.blank, from, to, [&](int64_t a, int64_t b) { memset(at + (a - from), 0, b - a); });
   if (at != buf) memcpy(buf, at + (off - from), len);
-  return n < to - from || u.cipher->corrupt ? Got::corrupt : Got::ok;
+  if (n < to - from || u.cipher->corrupt) return Got::corrupt;
+  return u.cipher->past ? Got::past : Got::ok;
 }
 
 // off부터 len만큼, 잠금을 푼 볼륨의 구간은 복호화한 내용으로
@@ -212,13 +224,13 @@ Got fetch(Image *img, int64_t off, char *buf, size_t len) {
     Image::Unlocked *inside = nullptr;
     int64_t to = end;
     for (auto &u : img->unlocked) {
-      if (at >= u.start && at < u.start + u.size) inside = &u;
+      if (at >= u.start && at < u.start + u.whole) inside = &u;
       else if (u.start > at) to = std::min(to, u.start);
     }
-    if (inside) to = std::min(end, inside->start + inside->size);
+    if (inside) to = std::min(end, inside->start + inside->whole);
     auto part = inside ? decrypt(*inside, at - inside->start, buf + (at - off), to - at) : fetchStored(img, at, buf + (at - off), to - at);
     if (part == Got::fault) return part;
-    if (part == Got::corrupt) got = part;
+    got = std::max(got, part);
     at = to;
   }
   return got;
@@ -236,6 +248,7 @@ Image::Page *load(Image *img, int64_t index) {
     return nullptr;
   }
   if (got == Got::corrupt) img->corruptPages.insert(index);
+  if (got == Got::past) img->pastPages.insert(index);
   const size_t most = std::max<int64_t>(8, kCache / img->page);
   if (img->pages.size() > most) // 오래 쓰지 않은 것을 버림
     for (auto it = img->pages.begin(); it != img->pages.end();)
@@ -244,6 +257,10 @@ Image::Page *load(Image *img, int64_t index) {
 }
 
 void markCorrupt(Image *img, int64_t index) {
+  if (img->pastPages.count(index)) {
+    img->past = true;
+    img->marks++;
+  }
   if (!img->corruptPages.count(index)) return;
   img->corrupt = true;
   img->marks++;
@@ -271,6 +288,7 @@ int64_t readAt(Image *img, int64_t off, char *buf, size_t size) {
         return -1;
       }
       if (got == Got::corrupt) img->corruptPages.insert(index);
+      if (got == Got::past) img->pastPages.insert(index);
       markCorrupt(img, index);
       done += whole;
       continue;
@@ -741,6 +759,7 @@ bool readBlockMaps(Image::Unlocked &u, const uint8_t *head, int64_t whole) {
   };
   auto blank = [&](int64_t at, int64_t size) { u.blank.emplace_back(at, (size + 4095) / 4096 * 4096); };
   constexpr int64_t kMost = 16 << 20;
+  constexpr int64_t kLeast = 32 << 10; // 블록의 크기 (Windows 11은 8MB)
 
   std::vector<uint8_t> top;
   for (int i = 0; i < 2; i++) {
@@ -754,7 +773,7 @@ bool readBlockMaps(Image::Unlocked &u, const uint8_t *head, int64_t whole) {
   }
   if (top.empty()) return false;
   auto sector = u32(top, 16), block = u32(top, 20), log = u32(top, 24), count = u32(top, 32);
-  if (sector < 512 || sector > 4096 || block < 512 || block % u.sector || log > kMost || 56 + 8 * count > static_cast<int64_t>(top.size())) return false;
+  if (sector < 512 || sector > 4096 || block < kLeast || block % u.sector || log > kMost || 56 + 8 * count > static_cast<int64_t>(top.size())) return false;
   int64_t covered = u.head; // 구간들이 차례로 이어져 있음
   for (int64_t i = 0; i < count; i++) {
     auto at = u64(top, 56 + 8 * i);
@@ -765,16 +784,21 @@ bool readBlockMaps(Image::Unlocked &u, const uint8_t *head, int64_t whole) {
     covered += size;
     blank(at, u32(map, 12));
     if (auto place = u64(map, 36)) blank(place, log);
+    auto blocks = (size + block - 1) / block;
+    if (records > 36 + blocks / 8 + 8192) return false; // 필요한 것보다 훨씬 큼
     // 번갈아 쓰는 두 벌 가운데 온전하고 나중에 쓴 것
     std::vector<uint8_t> best;
     for (int j = 0; j < 2; j++) {
       auto b = read(at + u32(map, 44 + 4 * j), records);
       if (!b.empty() && sound(b, "FVE-EOWBR", records, 32) && (best.empty() || u64(b, 20) > u64(best, 20))) best = std::move(b);
     }
-    auto blocks = (size + block - 1) / block;
     if (best.empty() || u32(best, 16) < blocks || 36 + (blocks + 7) / 8 > records) return false;
     for (int64_t j = 0; j < blocks; j++)
-      if (!(best[36 + j / 8] >> (j % 8) & 1)) u.plain.emplace_back(start + j * block, std::min(block, size - j * block));
+      if (!(best[36 + j / 8] >> (j % 8) & 1)) {
+        auto from = start + j * block, length = std::min(block, size - j * block);
+        if (!u.plain.empty() && u.plain.back().first + u.plain.back().second == from) u.plain.back().second += length;
+        else u.plain.emplace_back(from, length);
+      }
   }
   return covered >= whole;
 }
@@ -808,10 +832,10 @@ EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, c
   auto state = [](const char *name, const std::string &text = "") { return answer(std::string("{\"state\":") + quote(name) + ",\"text\":" + quote(text.c_str()) + "}"); };
   Image::Unlocked u;
   u.start = static_cast<int64_t>(start);
-  u.size = std::min(static_cast<int64_t>(size), img->size - u.start) / 512 * 512;
+  u.whole = u.size = std::min(static_cast<int64_t>(size), img->size - u.start);
   u.cipher = std::make_unique<Image>();
   auto cipher = u.cipher.get();
-  cipher->id = img->id, cipher->size = img->size, cipher->ewf = img->ewf, cipher->page = img->page;
+  cipher->id = img->id, cipher->size = img->size, cipher->ewf = img->ewf, cipher->page = img->page, cipher->badChunks = img->badChunks;
   if (!tsk_img_open_external(&cipher->tsk, int64_t{1} << 60, 512, tskRead, tskClose, tskStat)) return failure();
   // 이동식 드라이브(BitLocker To Go)는 식별자가 다른 자리에 있음
   constexpr uint8_t kFull[16] = {0x3b, 0xd6, 0x67, 0x49, 0x29, 0x2e, 0xd8, 0x4a, 0x83, 0x99, 0xf6, 0xa3, 0x39, 0xe3, 0xd0, 0x01};
@@ -826,6 +850,7 @@ EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, c
   if (!u.usedOnly && memcmp(head + at, kFull, 16)) return state("unsupported");
   u.sector = tsk_getu16(TSK_LIT_ENDIAN, head + 11);
   if (u.sector < 512 || u.sector > 4096 || u.sector & (u.sector - 1)) return state("unsupported");
+  u.size = u.size / u.sector * u.sector;
   bool busy = false;
   auto whole = u.size;
   for (int i = 0; i < 3; i++) {
@@ -877,6 +902,8 @@ EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, c
     img->fault = true;
     return refuse("image could not be read");
   }
+  // 거듭 풀면 앞의 것을 바꿈
+  img->unlocked.erase(std::remove_if(img->unlocked.begin(), img->unlocked.end(), [&](auto &old) { return old.start == u.start; }), img->unlocked.end());
   img->unlocked.push_back(std::move(u));
   img->pages.clear(); // 암호화된 채로 읽어 둔 것
   return answer("{\"state\":\"open\",\"text\":" + quote(text.c_str()) + ",\"mixed\":" + (mixed ? "true" : "false") + "}");

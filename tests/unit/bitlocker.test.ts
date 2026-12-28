@@ -15,6 +15,7 @@ import {
   RECOVERY_ID,
   type BitLockerOptions,
 } from '../fixtures/bitlocker';
+import { toEwf } from '../fixtures/ewf';
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
@@ -53,6 +54,16 @@ function all(session: number) {
     done = step.done;
   }
   return out;
+}
+const open = (bytes: Uint8Array) =>
+  disks.open([{ ...source(bytes), name: 'a.E01' }]);
+/** 디스크 전체의 해시를 계산할 때처럼 적힌 그대로 읽음 (손상된 곳이 있었는지) */
+function hash(session: number) {
+  const part = new Uint8Array(1 << 20);
+  let damaged = false;
+  for (let at = 0; at < plain.length; at += part.length)
+    damaged = disks.raw(session, at, part, true).damaged || damaged;
+  return damaged;
 }
 const lock = (options?: BitLockerOptions) =>
   lockPartition(plain, start, size, options);
@@ -208,6 +219,110 @@ describe('BitLocker', () => {
     ]);
     expect(partitions).toMatchObject([{ index: 0, kind: 'BitLocker' }]);
     expect(disks.unlock(session, 0, PASSWORD)).toEqual({ state: 'usedOnly' });
+  });
+
+  it('옮겨 둔 앞부분의 크기가 망가져도 끝없이 돌지 않고, 다른 곳에 적힌 크기로 엶', () => {
+    const volume = bitLocker(plain.subarray(start, start + size), {
+      clearKey: true,
+    });
+    for (const i of [0, 1, 2]) {
+      const meta = Number(volume.readBigUInt64LE(176 + 8 * i));
+      const moved = volume.subarray(meta + 56, meta + 64);
+      const at = volume.indexOf(moved, meta + 112);
+      expect(at).toBeLessThan(meta + 700);
+      // 섹터 단위로 떨어지지 않는 크기
+      volume.writeBigUInt64LE(8192n + 0x74n, at + 8);
+    }
+    const { session } = disks.open([source(volume)]);
+    expect(disks.unlock(session, 0, '')).toMatchObject({
+      state: 'open',
+      info: { partitions: [{ fs: 'fat12' }] },
+    });
+  });
+
+  it('손상된 E01: 잠금을 풀어도, 무엇을 먼저 읽어도 손상된 곳은 손상된 것으로', () => {
+    // 잠근 파티션 뒤의 자리와, 그 안의 자리
+    const outside = start + size + 500_000;
+    const inside = start + 1_500_000;
+    const { bytes, at } = toEwf(lock());
+    const whole = open(bytes);
+    expect(whole.format).toBe('ewf');
+    expect(disks.unlock(whole.session, 1, PASSWORD).state).toBe('open');
+    expect(hash(whole.session)).toBe(false);
+
+    for (const place of [outside, inside]) {
+      const bad = Buffer.from(bytes);
+      bad[at(place)] ^= 0xff;
+      const read = (session: number) =>
+        disks.raw(session, place, new Uint8Array(64)).damaged;
+      // 해시를 먼저 계산한 뒤에 읽음
+      const a = open(bad).session;
+      disks.unlock(a, 1, PASSWORD);
+      expect(hash(a)).toBe(true);
+      expect(read(a)).toBe(true);
+      // 읽은 뒤에 잠금을 풀고 해시를 계산함
+      const b = open(bad).session;
+      expect(read(b)).toBe(true);
+      disks.unlock(b, 1, PASSWORD);
+      expect(hash(b)).toBe(true);
+      expect(read(b)).toBe(true);
+    }
+  });
+
+  it('다른 곳의 손상을 읽은 뒤에 잠금을 풀어도 시작 부분의 손상으로 알리지 않음', () => {
+    const { bytes, at } = toEwf(
+      bitLocker(plain.subarray(start, start + size), { clearKey: true })
+    );
+    bytes[at(1_500_000)] ^= 0xff;
+    const { session, notes } = open(bytes);
+    expect(notes).not.toContain('startCorrupt');
+    const part = new Uint8Array(64);
+    expect(disks.raw(session, 1_500_000, part).damaged).toBe(true);
+    const { info } = disks.unlock(session, 0, '');
+    expect(info!.notes).not.toContain('startCorrupt');
+  });
+
+  it('안의 파일시스템을 몰라도 풀린 것으로', () => {
+    const volume = Buffer.from(plain.subarray(start, start + size));
+    volume.fill(0x37, 0, 8192);
+    const { session } = disks.open([source(bitLocker(volume))]);
+    const { state, info } = disks.unlock(session, 0, PASSWORD);
+    expect(state).toBe('open');
+    expect(info!.partitions).toMatchObject([{ fs: '', unlocked: 'password' }]);
+    expect(info!.partitions[0].kind).toBeUndefined();
+    expect(info!.partitions[0].encrypted).toBeUndefined();
+    const part = new Uint8Array(512);
+    disks.raw(session, 0, part);
+    expect(part.every((v) => v === 0x37)).toBe(true);
+  });
+
+  it('잘린 이미지: 옮겨 둔 앞부분이 없으면 엉뚱한 값을 내용으로 보이지 않음', () => {
+    // 맨 앞(부트 섹터)이 이미지 밖으로 잘림
+    const locked = bitLocker(plain.subarray(start, start + size), {
+      clearKey: true,
+    });
+    const meta = Number(locked.readBigUInt64LE(176));
+    const moved = Number(locked.readBigUInt64LE(meta + 56));
+    // 옮겨 둔 자리를 뒤로 보내고 그 가운데에서 자름
+    const tail = Buffer.concat([locked, locked.subarray(moved, moved + 8192)]);
+    expect(tail.length).toBe(size + 8192);
+    for (const i of [0, 1, 2]) {
+      const at = Number(tail.readBigUInt64LE(176 + 8 * i));
+      const entry = tail.indexOf(tail.subarray(at + 56, at + 64), at + 112);
+      tail.writeBigUInt64LE(BigInt(size), entry);
+      tail.writeBigUInt64LE(BigInt(size), at + 56);
+    }
+    const { session } = disks.open([source(tail.subarray(0, size + 4096))]);
+    expect(disks.unlock(session, 0, '').state).toBe('open');
+    const step = () => disks.list(session, 0, '/');
+    // 열지 못하거나, 열렸으면 일부만 읽은 것으로
+    let partial = true;
+    try {
+      ({ partial } = step());
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+    }
+    expect(partial).toBe(true);
   });
 
   it('같은 볼륨을 거듭 풀어도 그대로 열림', () => {

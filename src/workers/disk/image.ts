@@ -73,14 +73,22 @@ export class DiskImage {
 
   private readLayout() {
     const { engine, id } = this;
-    this.layout = this.guard(() =>
-      readLayout(engine, id, this.size, (offset, length) => {
-        const b = new Uint8Array(length);
-        const n = offset < this.size ? engine.fill('raw', [id], offset, b) : 0;
-        return b.subarray(0, Math.max(n, 0));
-      })
-    ).result;
-    if (this.corrupt) this.layout.notes.push('startCorrupt');
+    // 다른 곳을 읽다가 만난 손상을 시작 부분의 것으로 알리지 않게 (잠금을 풀고 다시 읽을 때)
+    const before = this.corrupt;
+    this.corrupt = false;
+    try {
+      this.layout = this.guard(() =>
+        readLayout(engine, id, this.size, (offset, length) => {
+          const b = new Uint8Array(length);
+          const n =
+            offset < this.size ? engine.fill('raw', [id], offset, b) : 0;
+          return b.subarray(0, Math.max(n, 0));
+        })
+      ).result;
+      if (this.corrupt) this.layout.notes.push('startCorrupt');
+    } finally {
+      this.corrupt ||= before;
+    }
     if (this.info.read_errors) this.layout.notes.push('readErrors');
     for (const p of this.layout.partitions) {
       Object.assign(p, this.unlocked.get(p.start));
@@ -119,7 +127,16 @@ export class DiskImage {
           : 'clear',
       ...(mixed && { mixed }),
     });
-    this.readLayout();
+    try {
+      this.readLayout();
+    } catch (error) {
+      if (!(error instanceof EngineError)) throw error;
+      // 파티션 표 없이 볼륨 하나인데 안의 파일시스템을 모름 (ReFS 등): 풀리기는 했으므로 잠겼다고 하지 않음
+      Object.assign(p, this.unlocked.get(start), {
+        kind: undefined,
+        encrypted: undefined,
+      });
+    }
     return { state };
   }
 
