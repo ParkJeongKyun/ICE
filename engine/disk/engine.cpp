@@ -1,4 +1,4 @@
-// 디스크 엔진: The Sleuth Kit(파일시스템, 파티션), libewf(E01), wimlib(윈도우 압축)를 브라우저에 연결
+// 디스크 엔진: The Sleuth Kit(파일시스템, 파티션, BitLocker), libewf(E01), wimlib(윈도우 압축)를 브라우저에 연결
 // 해석은 모두 이 라이브러리들이 하고, 여기서는 값을 JSON으로 꺼내 주기만 함 (화면을 위한 규칙은 src/workers/disk)
 //
 // 이미지 파일은 JS가 필요한 만큼 읽어 줌 (E01은 libewf가 파일로 열므로 emscripten의 파일시스템에 연결)
@@ -10,6 +10,7 @@
 #include <tsk/fs/tsk_iso9660.h>
 #include <tsk/img/pool.hpp>
 #include <tsk/pool/tsk_pool.h>
+#include <tsk/util/Bitlocker/BitlockerParser.h>
 #include <libewf.h>
 #include <emscripten.h>
 #include <algorithm>
@@ -73,6 +74,17 @@ struct Image {
   };
   std::unordered_map<int64_t, Page> pages;
   uint64_t clock = 0;
+  struct Unlocked;
+  std::vector<Unlocked> unlocked; // 잠금을 푼 BitLocker 볼륨들 (이 구간은 복호화해 읽음)
+};
+
+// 잠금을 푼 볼륨: 디스크의 자리는 그대로이고 그 구간만 복호화한 내용으로 읽힘
+struct Image::Unlocked {
+  int64_t start, size;
+  int64_t sector;                                  // 복호화하는 단위
+  std::unique_ptr<Image> cipher;                   // 암호화된 그대로 읽는 통로 (원래 이미지와 같은 파일)
+  std::unique_ptr<BitlockerParser> key;
+  std::vector<std::pair<int64_t, int64_t>> blank;  // BitLocker가 쓰는 자리 (볼륨 안의 시작, 크기): 내용이 아니므로 0으로
 };
 
 constexpr int64_t kCache = 64 << 20; // 읽어 두는 양 (E01의 압축 조각은 16MB까지도 있어 수가 아니라 크기로 정함)
@@ -122,8 +134,8 @@ const char *refuse(const char *why) { return answer(std::string("{\"error\":") +
 
 enum class Got { ok, corrupt, fault };
 
-// off부터 len만큼 (이미지 안), 손상된 자리는 0
-Got fetch(Image *img, int64_t off, char *buf, size_t len) {
+// 이미지에 적힌 그대로: off부터 len만큼 (이미지 안), 손상된 자리는 0
+Got fetchStored(Image *img, int64_t off, char *buf, size_t len) {
   if (!img->ewf) return js_read(img->id, static_cast<double>(off), reinterpret_cast<uint8_t *>(buf), static_cast<int>(len)) == static_cast<int>(len) ? Got::ok : Got::fault;
   libewf_error_t *error = nullptr;
   uint32_t before = 0, after = 0;
@@ -136,6 +148,45 @@ Got fetch(Image *img, int64_t off, char *buf, size_t len) {
   if (sourceFault) return Got::fault;
   if (n < static_cast<int64_t>(len)) memset(buf + std::max<int64_t>(n, 0), 0, len - std::max<int64_t>(n, 0));
   return n < static_cast<int64_t>(len) || after != before ? Got::corrupt : Got::ok;
+}
+
+// 잠금을 푼 볼륨 안의 off부터 len만큼
+Got decrypt(Image::Unlocked &u, int64_t off, char *buf, int64_t len) {
+  int64_t from = off / u.sector * u.sector, to = std::min((off + len + u.sector - 1) / u.sector * u.sector, u.size);
+  std::vector<char> whole;
+  char *at = buf;
+  if (from != off || to != off + len) { // 섹터 단위로만 풀 수 있음
+    whole.resize(to - from);
+    at = whole.data();
+  }
+  u.cipher->fault = u.cipher->corrupt = false;
+  auto n = u.key->readAndDecryptSectors(static_cast<TSK_DADDR_T>(from), static_cast<size_t>(to - from), reinterpret_cast<uint8_t *>(at));
+  tsk_error_reset();
+  if (u.cipher->fault) return Got::fault;
+  if (n < to - from) memset(at + std::max<int64_t>(n, 0), 0, to - from - std::max<int64_t>(n, 0));
+  for (auto [start, size] : u.blank)
+    if (auto a = std::max(start, from), b = std::min(start + size, to); a < b) memset(at + (a - from), 0, b - a);
+  if (at != buf) memcpy(buf, at + (off - from), len);
+  return n < to - from || u.cipher->corrupt ? Got::corrupt : Got::ok;
+}
+
+// off부터 len만큼, 잠금을 푼 볼륨의 구간은 복호화한 내용으로
+Got fetch(Image *img, int64_t off, char *buf, size_t len) {
+  auto got = Got::ok;
+  for (int64_t at = off, end = off + static_cast<int64_t>(len); at < end;) {
+    Image::Unlocked *inside = nullptr;
+    int64_t to = end;
+    for (auto &u : img->unlocked) {
+      if (at >= u.start && at < u.start + u.size) inside = &u;
+      else if (u.start > at) to = std::min(to, u.start);
+    }
+    if (inside) to = std::min(end, inside->start + inside->size);
+    auto part = inside ? decrypt(*inside, at - inside->start, buf + (at - off), to - at) : fetchStored(img, at, buf + (at - off), to - at);
+    if (part == Got::fault) return part;
+    if (part == Got::corrupt) got = part;
+    at = to;
+  }
+  return got;
 }
 
 // 조각 하나 (기억해 둔 것이 있으면 그것), 읽지 못하면 null
@@ -475,6 +526,13 @@ ssize_t tsk_img_read(TSK_IMG_INFO *img, TSK_OFF_T off, char *buf, size_t len) {
   return n;
 }
 
+// 자동 판별에서 YAFFS2를 뺌: ICE가 다루지 않는데, 이미지의 끝이 없다고 알려 주므로 (ice_open) 끝없이 훑는 일이 있음
+TSK_FS_INFO *yaffs2_open(TSK_IMG_INFO *, TSK_OFF_T, TSK_FS_TYPE_ENUM, const char *, uint8_t) {
+  tsk_error_reset();
+  tsk_error_set_errno(TSK_ERR_FS_UNSUPTYPE);
+  return nullptr;
+}
+
 // JS가 E01의 파일을 읽지 못했음을 알림 (libewf가 읽는 도중에 불림)
 EMSCRIPTEN_KEEPALIVE int ice_fault() {
   sourceFault = true;
@@ -625,6 +683,71 @@ EMSCRIPTEN_KEEPALIVE const char *ice_volume(int id, double start) {
                 ",\"entries\":" + num(TSK_FS_TYPE_ISFAT(fs->ftype) ? static_cast<int64_t>(reinterpret_cast<FATFS_INFO *>(fs)->firstdatasect) * fs->block_size : 0) + "}");
 }
 
+// 암호나 복구 키로 BitLocker 볼륨의 잠금을 풂 (빈 글이면 키가 필요한지, 어느 복구 키인지만 알아봄)
+// 풀리면 그 구간이 복호화한 내용으로 읽히므로, 이 뒤로는 암호화되지 않은 볼륨과 같음
+// state: open 풀림, need 키가 필요함, wrong 키가 다름, usedOnly·busy·unsupported 풀 수 없는 볼륨
+EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, const char *secret) {
+  auto img = find(id);
+  if (!img) return refuse("disk image is not open");
+  auto state = [](const char *name, const std::string &text = "") { return answer(std::string("{\"state\":") + quote(name) + ",\"text\":" + quote(text.c_str()) + "}"); };
+  Image::Unlocked u;
+  u.start = static_cast<int64_t>(start);
+  u.size = std::min(static_cast<int64_t>(size), img->size - u.start) / 512 * 512;
+  u.cipher = std::make_unique<Image>();
+  auto cipher = u.cipher.get();
+  cipher->id = img->id, cipher->size = img->size, cipher->ewf = img->ewf, cipher->page = img->page;
+  if (!tsk_img_open_external(&cipher->tsk, int64_t{1} << 60, 512, tskRead, tskClose, tskStat)) return failure();
+  // 이동식 드라이브(BitLocker To Go)는 식별자가 다른 자리에 있음
+  constexpr uint8_t kFull[16] = {0x3b, 0xd6, 0x67, 0x49, 0x29, 0x2e, 0xd8, 0x4a, 0x83, 0x99, 0xf6, 0xa3, 0x39, 0xe3, 0xd0, 0x01};
+  constexpr uint8_t kUsedOnly[16] = {0x3b, 0x4d, 0xa8, 0x92, 0x80, 0xdd, 0x0e, 0x4d, 0x9e, 0x4e, 0xb1, 0xe3, 0x28, 0x4e, 0xae, 0xd8};
+  uint8_t head[512];
+  if (readAt(cipher, u.start, reinterpret_cast<char *>(head), sizeof head) < 0) {
+    img->fault = true;
+    return refuse("image could not be read");
+  }
+  int at = !memcmp(head + 424, kFull, 16) ? 424 : 160;
+  // 쓰는 곳만 암호화한 볼륨은 나머지 자리가 평문이라, 복호화하면 지워진 파일이 있던 곳이 엉뚱한 값이 됨
+  if (!memcmp(head + at, kUsedOnly, 16)) return state("usedOnly");
+  if (memcmp(head + at, kFull, 16)) return state("unsupported");
+  u.sector = tsk_getu16(TSK_LIT_ENDIAN, head + 11);
+  if (u.sector < 512 || u.sector > 4096 || u.sector & (u.sector - 1)) return state("unsupported");
+  bool busy = false;
+  for (int i = 0; i < 3; i++) {
+    auto place = static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, head + at + 16 + 8 * i));
+    uint8_t meta[64];
+    if (place <= 0 || place > u.size - static_cast<int64_t>(sizeof meta)) continue;
+    u.blank.emplace_back(place, 64 << 10);
+    if (readAt(cipher, u.start + place, reinterpret_cast<char *>(meta), sizeof meta) < 0 || memcmp(meta, "-FVE-FS-", 8)) continue;
+    // 4: 볼륨 전체가 암호화됨. 암호화하거나 푸는 도중이면 평문과 섞여 있음
+    if (tsk_getu16(TSK_LIT_ENDIAN, meta + 12) != 4 || tsk_getu16(TSK_LIT_ENDIAN, meta + 14) != 4) busy = true;
+    // 볼륨의 맨 앞을 옮겨 둔 자리 (이동식 드라이브는 겉의 FAT32를 두느라 몇 MB)
+    auto moved = static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, meta + 56));
+    auto count = static_cast<int64_t>(tsk_getu32(TSK_LIT_ENDIAN, meta + 28)) * u.sector;
+    if (moved > 0 && moved < u.size && count < u.size) u.blank.emplace_back(moved, count);
+  }
+  if (busy) return state("busy");
+  u.key = std::make_unique<BitlockerParser>();
+  tsk_error_reset();
+  auto status = BITLOCKER_STATUS::GENERAL_ERROR;
+  try {
+    status = u.key->initialize(&cipher->tsk, static_cast<uint64_t>(u.start), secret);
+  } catch (...) { // 망가진 메타데이터
+  }
+  tsk_error_reset();
+  if (cipher->fault) {
+    img->fault = true;
+    return refuse("image could not be read");
+  }
+  if (status == BITLOCKER_STATUS::NEED_PASSWORD) return state("need", u.key->getRecoveryKeyIdStr());
+  if (status == BITLOCKER_STATUS::WRONG_PASSWORD) return state("wrong", u.key->getRecoveryKeyIdStr());
+  if (status == BITLOCKER_STATUS::UNSUPPORTED_KEY_PROTECTION_TYPE) return state("unsupported", u.key->getUnsupportedProtectionTypes());
+  if (status != BITLOCKER_STATUS::SUCCESS) return state("unsupported");
+  auto text = u.key->getDescription();
+  img->unlocked.push_back(std::move(u));
+  img->pages.clear(); // 암호화된 채로 읽어 둔 것
+  return state("open", text);
+}
+
 // 폴더 하나의 항목들
 EMSCRIPTEN_KEEPALIVE const char *ice_dir(int id, double start, double inode) {
   auto img = find(id);
@@ -742,6 +865,19 @@ EMSCRIPTEN_KEEPALIVE int ice_raw(int id, double off, uint8_t *buf, int len) {
   auto at = static_cast<int64_t>(off);
   auto size = std::clamp<int64_t>(img->size - at, 0, len);
   return size ? static_cast<int>(readAt(img, at, reinterpret_cast<char *>(buf), size)) : 0;
+}
+
+// 이미지에 적힌 그대로 읽음 (잠금을 푼 볼륨도 암호화된 채로: 취득할 때의 해시와 비교하는 데 씀)
+EMSCRIPTEN_KEEPALIVE int ice_stored(int id, double off, uint8_t *buf, int len) {
+  auto img = find(id);
+  if (!img || img->unlocked.empty()) return ice_raw(id, off, buf, len);
+  auto cipher = img->unlocked[0].cipher.get();
+  auto at = static_cast<int64_t>(off);
+  auto size = std::clamp<int64_t>(img->size - at, 0, len);
+  cipher->fault = cipher->corrupt = false;
+  auto n = size ? static_cast<int>(readAt(cipher, at, reinterpret_cast<char *>(buf), size)) : 0;
+  img->fault |= cipher->fault, img->corrupt |= cipher->corrupt;
+  return n;
 }
 
 // first부터 count개의 블록 가운데 쓰는 것이 있는지 (1), 모두 비었는지 (0), 알 수 없는지 (-1)

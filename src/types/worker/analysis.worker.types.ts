@@ -32,6 +32,7 @@ export type AnalysisWorkerRequestType =
   | 'DISK_LOCATE'
   | 'DISK_PEEK'
   | 'DISK_LOST'
+  | 'DISK_UNLOCK'
   | 'DISK_CLOSE';
 
 // disk: 디스크 이미지 탐색 엔진 (설정과 상관없이 탐색기를 열 때만 로드)
@@ -64,6 +65,10 @@ export interface AnalysisWorkerRequest {
   offsets?: number[] | null;
   // 디스크 크기
   size?: number;
+  /** DISK_UNLOCK: 암호나 복구 키 (비면 키가 필요한지만 알아봄) */
+  secret?: string;
+  /** DISK_OPEN: 다시 열 때 함께 풀 볼륨 */
+  secrets?: DiskSecret[];
 }
 
 // ============================================================================
@@ -148,7 +153,34 @@ export interface DiskPartition {
   label?: string;
   kind?: string; // 알아보지만 읽지 못하는 볼륨 (XFS, LVM, BitLocker…)
   encrypted?: boolean; // 볼륨 전체가 암호화됨 (BitLocker, LUKS, APFS의 FileVault)
+  /** BitLocker 잠금을 푼 볼륨: 푼 방법 (clear: 보호가 일시 중지되어 키가 이미지 안에 있음) */
+  unlocked?: 'password' | 'recovery' | 'clear';
   also?: string; // 같은 자리에 흔적이 남은 다른 파일시스템 (보이는 것이 옛것일 수 있음)
+}
+
+/**
+ * BitLocker 볼륨의 잠금을 풀려고 한 결과
+ * open: 풀림, need: 키가 필요함, wrong: 키가 다름, usedOnly: 쓰는 곳만 암호화해 나머지가 평문임,
+ * busy: 암호화하거나 푸는 도중, unsupported: 풀 수 없는 방식이거나 망가짐
+ */
+export type DiskUnlockState =
+  | 'open'
+  | 'need'
+  | 'wrong'
+  | 'usedOnly'
+  | 'busy'
+  | 'unsupported';
+export interface DiskUnlockResult {
+  state: DiskUnlockState;
+  /** 이 볼륨의 복구 키를 찾는 번호 (복구 키와 함께 저장되는 키 ID) */
+  keyId?: string;
+  /** 풀렸을 때 다시 읽은 이미지 정보 */
+  info?: DiskImageInfo;
+}
+/** 다시 열 때 함께 풀 볼륨 */
+export interface DiskSecret {
+  partition: number;
+  secret: string;
 }
 
 export type DiskNote =

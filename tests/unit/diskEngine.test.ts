@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { vi, beforeAll, describe, expect, it } from 'vitest';
 import { DISK_RUNTIME_PATH, WASM_MANIFEST } from '@/constants/wasm';
 import { mismatched } from '@/workers/disk/content';
-import { Engine, type DiskSource } from '@/workers/disk/engine';
+import { Engine, EngineError, type DiskSource } from '@/workers/disk/engine';
 import { EWF_MISSING } from '@/workers/disk/ewf';
 import { DiskSessions, NoSession } from '@/workers/disk/sessions';
 import { overlapping, type Item } from '@/workers/disk/volume';
@@ -217,7 +217,8 @@ describe('읽기 문제', () => {
     const bytes = fixture('ntfs.E01');
     for (let i = 0; i < 16; i++) bytes[123066 + i] ^= 0xff;
     const { session, notes } = disks.open([source('a.E01', bytes)]);
-    expect(notes).toContain('startCorrupt');
+    // 여는 동안에는 읽지 않는 조각
+    expect(notes).not.toContain('startCorrupt');
     expect(() => disks.read(session, 0, '/$UpCase', 0, 131_072)).toThrow(
       'damaged'
     );
@@ -225,6 +226,13 @@ describe('읽기 문제', () => {
       expect(disks.list(session, 0, '/').partial).toBe(true);
     const b = new Uint8Array(4 << 20);
     expect(disks.raw(session, 0, b).damaged).toBe(true);
+  });
+
+  it('볼륨의 시작 부분이 손상된 E01: 이미지에 안내', () => {
+    const bytes = fixture('ntfs.E01');
+    for (let i = 0; i < 16; i++) bytes[22925 + i] ^= 0xff;
+    const { notes } = disks.open([source('a.E01', bytes)]);
+    expect(notes).toContain('startCorrupt');
   });
 
   it('취득 때 읽지 못한 섹터가 적힌 E01: 수를 보이고 이미지에 안내', () => {
@@ -662,5 +670,93 @@ describe('유닉스 계열 (리눅스와 macOS로 만든 작은 이미지)', () 
       'long'
     );
     expect([...items.values()].some((e) => e.deleted)).toBe(false);
+  });
+
+  // engine/disk/tsk.patch가 고친 것: 라이브러리를 올리다 패치가 빠지면 여기서 드러남
+  it('ext2: 확장된 시각과 만든 시각, 아주 큰 빈 구간, 크기가 망가진 폴더', () => {
+    // 리눅스 커널이 쓴 시각 (32비트를 넘는 연도, 나노초)
+    const began = performance.now();
+    const { info, items } = load('ext2.img');
+    // 빈 구간을 블록마다 세면 몇 초가 걸림
+    expect(performance.now() - began).toBeLessThan(3000);
+    expect(items.get('/y1950.txt')!.modified).toBe(
+      Date.UTC(1950, 2, 4, 5, 6, 7, 123)
+    );
+    expect(items.get('/y2200.txt')!.modified).toBe(
+      Date.UTC(2200, 0, 2, 3, 4, 5, 250)
+    );
+    expect(items.get('/y1950.txt')!.created).toBeGreaterThan(
+      Date.UTC(2026, 0, 1)
+    );
+    const { index } = info.partitions[0];
+    expect(items.get('/hole.bin')!.size).toBe(16 * 2 ** 30);
+    const far = disks.read(info.session, index, '/hole.bin', 2 ** 33, 4096);
+    expect(far.every((v) => !v)).toBe(true);
+    expect(() => disks.list(info.session, index, '/sub')).toThrow();
+  });
+
+  it('UFS2: 만든 시각', () => {
+    const { info, items } = load('ufs2.img');
+    expect(info.partitions).toMatchObject([{ fs: 'ufs2' }]);
+    expect(items.get('/y2060.txt')).toMatchObject({
+      created: Date.UTC(2009, 1, 13, 23, 31, 30),
+      modified: Date.UTC(2060, 0, 2, 3, 4, 5),
+    });
+  });
+
+  it('UFS2: 폴더의 크기가 망가져도 끝없이 읽지 않음', () => {
+    const bytes = gunzipSync(fixture('ufs2.img.gz'));
+    // 맨 위 폴더(inode 2)의 크기
+    bytes.writeBigUInt64LE(1n << 40n, 33_280 + 16);
+    const { session, partitions } = disks.open([source('a.img', bytes)]);
+    expect(() => disks.list(session, partitions[0].index, '/')).toThrow();
+  });
+
+  it('HFS+: 폴더가 많아도 모두 열림', () => {
+    const { info } = load('hfsFolders.img');
+    const { index } = info.partitions[0];
+    const { entries } = disks.list(info.session, index, '/');
+    const folders = entries.filter((e) => e.name.startsWith('folder number'));
+    expect(folders).toHaveLength(1500);
+    for (const { path } of folders)
+      expect(disks.list(info.session, index, path).partial).toBe(false);
+  });
+
+  it('CD: 이름이 길어 여러 조각에 나뉘어도 끝까지', () => {
+    const { items } = load('longNames.iso');
+    const names = [...items.values()].map((e) => e.name);
+    for (const length of [230, 249, 250, 251, 255])
+      expect(names.filter((n) => n.length === length)).toHaveLength(1);
+  });
+
+  it.each([
+    ['apfs.img', 397_386, 0],
+    ['apfs.img', 397_349, 212],
+    ['apfs.img', 397_546, 0],
+    ['disc.iso', 32_907, 0],
+  ])('한 바이트가 망가진 %s (%d)에서도 엔진이 죽지 않음', (name, at, value) => {
+    const bytes = gunzipSync(fixture(`${name}.gz`));
+    bytes[at] = value;
+    try {
+      all(disks.open([source(name, bytes)]).session);
+    } catch (error) {
+      expect(error).toBeInstanceOf(EngineError);
+    }
+    // 그 뒤로도 다른 이미지를 읽음
+    expect(all(open('disk.img').session).length).toBeGreaterThan(300);
+  });
+
+  it('다루지 않는 파일시스템을 알아보느라 멈추지 않음', () => {
+    // FAT처럼 보이지만 안이 엉뚱한 값인 볼륨 (YAFFS2로 알아보려다 끝없이 훑던 것)
+    const bytes = Buffer.alloc(8 << 20);
+    let seed = 7;
+    for (let i = 0; i < bytes.length; i++)
+      bytes[i] = (seed = (seed * 48271) % 2147483647) >> 8;
+    bytes.set(fixture('disk.img').subarray(32_768, 32_768 + 512));
+    try {
+      disks.open([source('noise.img', bytes)]);
+    } catch (error) {
+      expect(error).toBeInstanceOf(EngineError);
+    }
   });
 });

@@ -2,6 +2,7 @@
 import type {
   DiskFileExtents,
   DiskPartition,
+  DiskUnlockResult,
 } from '@/types/worker/analysis.worker.types';
 import {
   EngineError,
@@ -20,11 +21,17 @@ import { Volume, type Item, type Kept, type Listing } from './volume';
 const cleanPath = (path: string) =>
   `/${path.split('/').filter(Boolean).join('/')}`;
 
+/** 복구 키를 빈칸으로 나누거나 붙여 적어도 되게 (엔진은 여섯 자리마다 -가 있어야 알아봄) */
+const withDashes = (secret: string) => {
+  const digits = secret.replace(/[\s-]/g, '');
+  return /^\d{48}$/.test(digits) ? digits.match(/\d{6}/g)!.join('-') : secret;
+};
+
 export class DiskImage {
   readonly size: number;
   readonly ewf: boolean;
   readonly info: Record<string, string>;
-  readonly layout: Layout;
+  layout!: Layout;
   private volumes = new Map<number, Volume>();
   /** 파티션마다 빈 자리에서 찾은 것 */
   private kept = new Map<number, Kept>();
@@ -32,6 +39,8 @@ export class DiskImage {
   private stale = false;
   /** 마지막으로 읽은 압축 파일 (조각의 위치를 다시 읽지 않게) */
   private wof?: Wof;
+  /** 잠금을 푼 BitLocker 볼륨: 시작 자리 → 푼 방법 */
+  private unlocked = new Map<number, DiskPartition['unlocked']>();
   /** 한 번이라도 E01의 손상된 조각을 읽음 */
   corrupt = false;
 
@@ -52,25 +61,62 @@ export class DiskImage {
     this.ewf = answer.ewf;
     this.info = ewf ? ewfInfo(answer.info, parts[0]) : {};
     try {
-      this.layout = this.guard(() =>
-        readLayout(engine, id, this.size, (offset, length) => {
-          const b = new Uint8Array(length);
-          const n =
-            offset < this.size ? engine.fill('raw', [id], offset, b) : 0;
-          return b.subarray(0, Math.max(n, 0));
-        })
-      ).result;
-      if (this.corrupt) this.layout.notes.push('startCorrupt');
-      if (this.info.read_errors) this.layout.notes.push('readErrors');
-      for (const p of this.layout.partitions)
-        if (p.fs && !p.label) {
-          const label = this.guard(() => this.volume(p.index).label()).result;
-          if (label) p.label = label;
-        }
+      this.readLayout();
     } catch (error) {
       engine.close(id);
       throw error;
     }
+  }
+
+  private readLayout() {
+    const { engine, id } = this;
+    this.layout = this.guard(() =>
+      readLayout(engine, id, this.size, (offset, length) => {
+        const b = new Uint8Array(length);
+        const n = offset < this.size ? engine.fill('raw', [id], offset, b) : 0;
+        return b.subarray(0, Math.max(n, 0));
+      })
+    ).result;
+    if (this.corrupt) this.layout.notes.push('startCorrupt');
+    if (this.info.read_errors) this.layout.notes.push('readErrors');
+    for (const p of this.layout.partitions) {
+      const by = this.unlocked.get(p.start);
+      if (by) p.unlocked = by;
+      if (p.fs && !p.label) {
+        const label = this.guard(() => this.volume(p.index).label()).result;
+        if (label) p.label = label;
+      }
+    }
+  }
+
+  /**
+   * BitLocker 파티션의 잠금을 풂. 디스크의 자리는 그대로이고 내용만 복호화되어 읽히므로
+   * 파티션을 다시 알아보면 보통 볼륨으로 나옴 (secret이 비면 키가 필요한지만 알아봄)
+   */
+  unlock(index: number, secret: string): DiskUnlockResult {
+    const p = this.layout.partitions.find((q) => q.index === index);
+    if (p?.kind !== 'BitLocker') throw new EngineError('not a locked volume');
+    const { start, size } = p;
+    const { result } = this.guard(() =>
+      this.engine.unlock(this.id, { start, size, secret: withDashes(secret) })
+    );
+    const { state, text } = result;
+    if (state !== 'open') {
+      const keyId = /[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}/i.exec(
+        text
+      )?.[0];
+      return { state, ...(keyId && { keyId }) };
+    }
+    this.unlocked.set(
+      start,
+      /recovery/i.test(text)
+        ? 'recovery'
+        : /password/i.test(text)
+          ? 'password'
+          : 'clear'
+    );
+    this.readLayout();
+    return { state };
   }
 
   close() {
@@ -164,7 +210,9 @@ export class DiskImage {
   /** 파일 내용의 이미지 안 위치 (잘린 이미지에 없는 부분은 0 구간으로, 그 크기는 missing) */
   extents(index: number, it: Item): DiskFileExtents {
     const { result } = this.guard(() => this.volume(index).extents(it));
-    if (!result) return { size: it.size, extents: null, missing: 0 };
+    // 잠금을 푼 볼륨은 이미지 파일을 잘라 쓰면 암호화된 내용이 나오므로 엔진으로 읽게 함
+    if (!result || this.partition(index).unlocked)
+      return { size: it.size, extents: null, missing: 0 };
     const extents: NonNullable<DiskFileExtents['extents']> = [];
     let missing = 0;
     const add = (offset: number, length: number, zero?: boolean) => {
@@ -244,12 +292,15 @@ export class DiskImage {
     return done;
   }
 
-  /** 디스크 전체에서 읽음 (damaged: 0으로 채운 손상된 조각이 섞임) */
-  raw(offset: number, target: Uint8Array) {
+  /**
+   * 디스크 전체에서 읽음 (damaged: 0으로 채운 손상된 조각이 섞임)
+   * stored: 잠금을 푼 볼륨도 이미지에 적힌 그대로 (취득할 때의 해시와 비교할 때)
+   */
+  raw(offset: number, target: Uint8Array, stored = false) {
     const { result, damaged } = this.guard(() =>
       offset >= this.size
         ? 0
-        : this.engine.fill('raw', [this.id], offset, target)
+        : this.engine.fill(stored ? 'stored' : 'raw', [this.id], offset, target)
     );
     return { read: Math.max(result, 0), damaged };
   }

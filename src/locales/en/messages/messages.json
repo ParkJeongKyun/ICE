@@ -171,7 +171,7 @@
   },
   "DISK_FILE_TOO_LARGE": {
     "title": "File Too Large",
-    "message": "Compressed files and files inside E01 images can be opened or downloaded up to 1 GB."
+    "message": "Compressed files and files inside E01 images or BitLocker volumes can be opened or downloaded up to 1 GB."
   },
   "DISK_EWF_SEGMENTS": {
     "title": "More E01 Files Needed",

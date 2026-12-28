@@ -40,7 +40,7 @@
     },
     {
       "q": "Can it open disk images (dd, E01)?",
-      "a": "Yes. Browse NTFS, FAT, exFAT, ext2/3/4, HFS+, APFS and UFS partitions and CDs (ISO 9660) in raw (dd, img) and E01 images, including split sets (E01, E02…), as a folder tree. Open files inside them in a new tab or export them as a ZIP. XFS and Btrfs partitions, and encrypted volumes such as BitLocker or FileVault, cannot be viewed."
+      "a": "Yes. Browse NTFS, FAT, exFAT, ext2/3/4, HFS+, APFS and UFS partitions and CDs (ISO 9660) in raw (dd, img) and E01 images, including split sets (E01, E02…), as a folder tree. Open files inside them in a new tab or export them as a ZIP. BitLocker volumes can be unlocked with their password or 48-digit recovery key. XFS and Btrfs partitions, and volumes encrypted with FileVault or LUKS, cannot be viewed."
     },
     {
       "q": "Can I see deleted files?",
@@ -471,6 +471,24 @@
     "encryptedHint": "Encrypted with EFS: the content shown is still encrypted. Decrypting it needs the certificate and private key of the user who encrypted it",
     "encryptedFolderHint": "New files in this folder are encrypted with EFS",
     "encryptedVolume": "Encrypted volume",
+    "unlock": "Unlock",
+    "unlockHint": "Can be opened with its password or recovery key",
+    "unlockTitle": "Unlock {name}",
+    "unlockPlaceholder": "Password or 48-digit recovery key",
+    "unlocking": "Checking...",
+    "recoveryKeyId": "Recovery key ID",
+    "unlockStates": {
+      "wrong": "The password or recovery key does not match",
+      "usedOnly": "Volumes with only the used space encrypted are not supported. The rest is not encrypted, so decrypting it would show wrong values where deleted files were",
+      "busy": "Volumes acquired while being encrypted or decrypted are not supported. Encrypted and unencrypted areas are mixed",
+      "unsupported": "The volume is encrypted in an unsupported way, or its BitLocker metadata is damaged. Volumes protected only by a TPM or an external key (.BEK) cannot be opened"
+    },
+    "unlocked": "BitLocker unlocked with",
+    "unlockedBy": {
+      "password": "password",
+      "recovery": "recovery key",
+      "clear": "no key (BitLocker protection was suspended)"
+    },
     "partitionColumn": "Partition",
     "status": "State",
     "searchAll": "Search Whole Image · Timeline",

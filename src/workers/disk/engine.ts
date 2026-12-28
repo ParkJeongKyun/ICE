@@ -3,6 +3,8 @@
  * 이미지 파일은 엔진이 달라는 만큼만 읽어 줌 (통째로 메모리에 올리지 않음)
  */
 
+import type { DiskUnlockState } from '@/types/worker/analysis.worker.types';
+
 /** 원하는 자리에서 읽을 수 있는 파일 (읽지 못하면 예외) */
 export interface DiskSource {
   name: string;
@@ -48,11 +50,26 @@ export class ImageFault extends Error {}
 /** 엔진이 해석하지 못함 */
 export class EngineError extends Error {}
 
+/** BitLocker 볼륨의 잠금을 풀려고 한 결과 (엔진의 ice_unlock) */
+interface UnlockAnswer {
+  state: DiskUnlockState;
+  /** 푼 방법, 필요한 복구 키의 번호 (라이브러리가 영어로 적은 것) */
+  text: string;
+}
+interface Unlock {
+  start: number;
+  size: number;
+  secret: string;
+}
+
 /** 한 번에 읽는 최대 크기 */
 const CHUNK = 1 << 20;
 
 export class Engine {
-  private sources = new Map<number, { files: DiskSource[]; ewf: boolean }>();
+  private sources = new Map<
+    number,
+    { files: DiskSource[]; ewf: boolean; unlocks: Unlock[] }
+  >();
   private buffer = 0;
 
   private constructor(private wasm: EngineModule) {
@@ -107,7 +124,7 @@ export class Engine {
 
   /** target을 채움, 읽은 크기 (모자라면 끝, -1이면 읽지 못함) */
   fill(
-    name: 'raw' | 'read',
+    name: 'raw' | 'read' | 'stored',
     args: number[],
     offset: number,
     target: Uint8Array
@@ -144,7 +161,7 @@ export class Engine {
   }
 
   open(id: number, files: DiskSource[], ewf: boolean) {
-    this.sources.set(id, { files, ewf });
+    this.sources.set(id, { files, ewf, unlocks: [] });
     try {
       if (ewf) files.forEach((file, i) => this.mount(id, i, file));
       return this.start(id);
@@ -165,6 +182,16 @@ export class Engine {
   reopen(id: number) {
     this.number('close', id);
     this.start(id);
+    for (const { start, size, secret } of this.sources.get(id)!.unlocks)
+      this.call('unlock', id, start, size, secret);
+  }
+
+  /** BitLocker 볼륨의 잠금을 풂 (풀리면 그 구간은 복호화한 내용으로 읽힘) */
+  unlock(id: number, unlock: Unlock): UnlockAnswer {
+    const { start, size, secret } = unlock;
+    const answer = this.call<UnlockAnswer>('unlock', id, start, size, secret);
+    if (answer.state === 'open') this.sources.get(id)!.unlocks.push(unlock);
+    return answer;
   }
 
   close(id: number) {

@@ -3,7 +3,7 @@ export const WASM_MANIFEST = {
   image: '/wasm/ice_image_261227.wasm',
   pe: '/wasm/ice_pe_260616.wasm',
   // 디스크 이미지 탐색 (탐색기를 열 때만 내려받음, DISK_RUNTIME_PATH와 함께)
-  disk: '/wasm/ice_tsk_261227.wasm',
+  disk: '/wasm/ice_tsk_261228.wasm',
 } as const;
 
 export type WasmType = keyof typeof WASM_MANIFEST;
@@ -18,4 +18,4 @@ export const DISK_WORKER_NAME = 'ice-disk';
 export const GO_RUNTIME_PATH = '/js/wasm_exec.js?v=go1.25.6';
 
 /** 디스크 엔진의 런타임 (emscripten): wasm과 한 번에 만들어지는 짝이라 이름의 날짜를 함께 바꿈 */
-export const DISK_RUNTIME_PATH = '/js/ice_tsk_261227.js';
+export const DISK_RUNTIME_PATH = '/js/ice_tsk_261228.js';

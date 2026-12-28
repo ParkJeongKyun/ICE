@@ -38,7 +38,7 @@ export interface Bookmark {
     image: string;
     /** 디스크 크기: 이름이 같은 다른 이미지와 구별 */
     imageSize?: number;
-    partition: Pick<DiskPartition, 'index' | 'fs' | 'label'>;
+    partition: Pick<DiskPartition, 'index' | 'fs' | 'label' | 'unlocked'>;
     path: string;
     mft?: number;
     deleted?: boolean;
@@ -93,6 +93,7 @@ export function createBookmark(
         index: diskSource.partition,
         fs: diskSource.partitionInfo.fs,
         label: diskSource.partitionInfo.label,
+        unlocked: diskSource.partitionInfo.unlocked,
       },
       path: diskSource.entry.path,
       mft: mftNumber(diskSource.entry),
@@ -312,6 +313,9 @@ function parseOne(value: unknown): Bookmark | null {
         index,
         fs: text(partition.fs, 20) ?? '',
         label: text(partition.label, 200),
+        unlocked: (['password', 'recovery', 'clear'] as const).find(
+          (by) => by === partition.unlocked
+        ),
       },
       mft: count(disk.mft),
       deleted: disk.deleted === true || undefined,

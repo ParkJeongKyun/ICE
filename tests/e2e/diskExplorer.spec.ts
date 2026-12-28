@@ -211,7 +211,7 @@ test.describe('디스크 이미지 탐색기', () => {
       ).toBeVisible();
   });
 
-  test('BitLocker 파티션: 암호화된 볼륨이라고 알리고 펼칠 수 없음', async ({
+  test('BitLocker 파티션: 암호화된 볼륨이라고 알리고, 풀 수 없으면 이유를 보임', async ({
     page,
   }, testInfo) => {
     const bytes = readFileSync(FIXTURES.disk);
@@ -223,12 +223,17 @@ test.describe('디스크 이미지 탐색기', () => {
 
     await page.goto('/ko');
     await openFile(page, image);
-    await expect(
-      node(
-        page,
-        `${t.partition.replace('{index}', '2')} · ${t.encryptedVolume} (BitLocker)`
-      )
-    ).toHaveAttribute('aria-disabled', 'true', { timeout: 60_000 });
+    const part = node(
+      page,
+      `${t.partition.replace('{index}', '2')} · ${t.encryptedVolume} (BitLocker)`
+    );
+    await expect(part).toBeVisible({ timeout: 60_000 });
+    await expect(part).not.toHaveAttribute('aria-expanded');
+    // BitLocker 정보가 없는 볼륨이라 키를 묻지 않고 이유를 알림
+    await part.click();
+    await expect(page.getByRole('dialog')).toContainText(
+      t.unlockStates.unsupported
+    );
   });
 
   test('지워진 파일의 자리를 다른 파일이 쓰면 덮어써짐을 알림', async ({

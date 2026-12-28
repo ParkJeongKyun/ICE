@@ -75,15 +75,21 @@ const ContentPanel: React.FC<{
   /** 파일 내용 안의 위치 (레코드·남은 자리·압축된 바이트면 없음) */
   const inFile = ({ owner: o }: ContentRow) =>
     o && !o.inRecord && !o.slack && !o.packed ? o.offset : undefined;
+  const partOf = (r: ContentRow) =>
+    image?.info?.partitions.find(
+      (p) => p.index === (r.owner?.partition ?? r.spot?.partition)
+    );
   const open = async (r?: ContentRow) => {
     if (!r) return;
     const at = inFile(r);
     // 파일의 내용이 아닌 자리 (어느 파일에도 들지 않음, 파일 슬랙, MFT 레코드 안, 압축된 바이트):
     // 원시 이미지는 이미지 파일의 그 자리가 곧 디스크의 그 자리이므로 그리로
+    // (잠금을 푼 볼륨은 이미지 파일의 그 자리에 암호화된 값이 있으므로 아래의 미리보기로)
     if (
       at === undefined &&
       r.disk !== undefined &&
-      image?.info?.format === 'raw'
+      image?.info?.format === 'raw' &&
+      !partOf(r)?.unlocked
     ) {
       const shown = await showFile(image.file);
       if (shown) await showRange(shown, r.disk, r.match.length);
@@ -116,8 +122,7 @@ const ContentPanel: React.FC<{
       .filter(Boolean)
       .join(', ');
   const partitionOf = (r: ContentRow) => {
-    const index = r.owner?.partition ?? r.spot?.partition;
-    const p = image?.info?.partitions.find((x) => x.index === index);
+    const p = partOf(r);
     return p ? partitionName(p) : '';
   };
   const textOf = (r: ContentRow) => {

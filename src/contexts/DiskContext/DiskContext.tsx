@@ -50,6 +50,8 @@ import type {
   DiskQuery,
   DiskQueryResult,
   DiskQueryRow,
+  DiskSecret,
+  DiskUnlockResult,
 } from '@/types/worker/analysis.worker.types';
 import { shownName } from '@/utils/shownName';
 
@@ -142,6 +144,12 @@ interface DiskContextType {
   tabsOf: (key: string) => TabKey[];
   /** 이미지를 탐색기에서 빼고, 이미지 파일과 그 안에서 연 파일의 탭도 닫음 */
   removeImage: (key: string) => void;
+  /** BitLocker 파티션의 잠금을 풂 (secret이 비면 키가 필요한지만), 이미지를 읽지 못했으면 null */
+  unlock: (
+    key: string,
+    partition: number,
+    secret: string
+  ) => Promise<DiskUnlockResult | null>;
   toggle: (place: DiskPlace) => void;
   /** 모든 폴더 접기 (이미지만 남김) */
   collapseAll: () => void;
@@ -287,6 +295,10 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     setVerifications(({ [key]: _, ...rest }) => rest);
   }, []);
 
+  // 잠금을 푼 볼륨의 키: 워커가 다시 시작되면 다시 풀어야 함 (이 탭의 메모리에만 두고 저장하지 않음)
+  const secrets = useRef(new Map<string, DiskSecret[]>());
+  const unlocking = useRef(new Map<string, Promise<DiskUnlockResult | null>>());
+
   // 아래에서 만드는 전체 색인의 정리 (forget이 먼저 필요함)
   const onForget = useRef<(key: string) => void>(() => undefined);
 
@@ -305,6 +317,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       setSelected((prev) => (prev?.imageKey === key ? null : prev));
       lastPlace.current.delete(key);
+      secrets.current.delete(key);
       forgetClosed(key);
       cancelVerify(key);
       onForget.current(key);
@@ -335,6 +348,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         const { data } = await getDiskManager().execute('DISK_OPEN', {
           file: files[0],
           files: files.length > 1 ? files : undefined,
+          secrets: secrets.current.get(key),
         });
         // 여는 동안 탐색기에서 닫았거나 더 새로 열기 시작했으면 이 세션은 닫음
         if (stale() || !imagesRef.current.some((i) => i.key === key)) {
@@ -480,6 +494,58 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       );
     }
   }, [images, losts, dropLost, onLostFound]);
+  const unlock = useCallback(
+    (key: string, partition: number, secret: string) => {
+      const id = `${key}|${partition}|${secret}`;
+      const pending = unlocking.current.get(id);
+      if (pending) return pending;
+      const run = async () => {
+        const image = latestImage(key);
+        if (!image?.info) return null;
+        try {
+          const { data } = await withSession(image, ({ session }) =>
+            getDiskManager().execute('DISK_UNLOCK', {
+              session,
+              partition,
+              secret,
+            })
+          );
+          const { info } = data;
+          // 푸는 동안 탐색기에서 닫음
+          if (!info || !latestImage(key)) return data;
+          secrets.current.set(key, [
+            ...(secrets.current.get(key) ?? []),
+            { partition, secret },
+          ]);
+          changeImages((list) =>
+            list.map((i) => (i.key === key ? { ...i, info } : i))
+          );
+          // 앞서 찾은 것에는 이 볼륨의 내용이 없음
+          staleScan(key);
+          forgetContent(key);
+          if (info.partitions.find((p) => p.index === partition)?.fs) {
+            const place = { imageKey: key, partition, path: '/' };
+            setExpanded((prev) => new Set(prev).add(placeKey(place)));
+            setSelected(place);
+          }
+          return data;
+        } catch {
+          return null;
+        }
+      };
+      const done = run().finally(() => unlocking.current.delete(id));
+      unlocking.current.set(id, done);
+      return done;
+    },
+    [
+      changeImages,
+      forgetContent,
+      getDiskManager,
+      latestImage,
+      staleScan,
+      withSession,
+    ]
+  );
   const peek = useCallback(
     async (key: string, offset: number, length: number) => {
       const image = latestImage(key);
@@ -1067,6 +1133,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       originOf,
       tabsOf,
       removeImage,
+      unlock,
       toggle,
       collapseAll,
       listFolder,
@@ -1119,6 +1186,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       originOf,
       tabsOf,
       removeImage,
+      unlock,
       toggle,
       listFolder,
       openFile,
@@ -1176,7 +1244,7 @@ export const usePartitionName = () => {
     (p: DiskPartition) =>
       `${p.label || (p.index === 0 ? t('volume') : t('partition', { index: p.index }))} · ${
         p.fs
-          ? fsName(p.fs)
+          ? `${fsName(p.fs)}${p.unlocked ? ' (BitLocker)' : ''}`
           : // 알아본 종류(ext, BitLocker)면 함께 (MBR 번호·GPT 종류는 툴팁에)
             p.kind
             ? `${t(
@@ -1190,6 +1258,21 @@ export const usePartitionName = () => {
             : t('unknownFs')
       }`,
     [t]
+  );
+};
+
+/** 잠금을 풀어 본 파티션과 푼 방법 (보고서와 내보낸 목록에 남김) */
+export const useUnlockedText = () => {
+  const t = useTranslations('diskExplorer');
+  const name = usePartitionName();
+  return useCallback(
+    (info?: Pick<DiskImageInfo, 'partitions'> | null) =>
+      (info?.partitions ?? [])
+        .flatMap((p) =>
+          p.unlocked ? `${name(p)}: ${t(`unlockedBy.${p.unlocked}`)}` : []
+        )
+        .join(', '),
+    [name, t]
   );
 };
 

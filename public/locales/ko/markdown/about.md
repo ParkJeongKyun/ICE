@@ -114,7 +114,7 @@ v2026.03.18까지의 기록은 [문서 사이트](https://docs.ice-forensic.com/
 - [Go Exif - GoLang Exif 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
 - [saferwall/pe - 실행 파일(PE) 분석 라이브러리 (Go)](https://github.com/saferwall/pe)
-- [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/) - 디스크 이미지 엔진 ([라이선스](/licenses/disk-engine.txt))
+- [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/), [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) - 디스크 이미지 엔진 ([라이선스](/licenses/disk-engine.txt))
 - [YARA-X - YARA 규칙 엔진](https://github.com/VirusTotal/yara-x) ([라이선스](/licenses/yara-x.txt))
 - [Leaflet - JavaScript 지도 라이브러리](https://leafletjs.com/)
 - [OpenStreetMap - 지도 데이터](https://www.openstreetmap.org/)

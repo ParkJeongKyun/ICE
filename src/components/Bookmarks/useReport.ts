@@ -2,7 +2,11 @@ import { useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
-import { useDisk, usePartitionName } from '@/contexts/DiskContext/DiskContext';
+import {
+  useDisk,
+  usePartitionName,
+  useUnlockedText,
+} from '@/contexts/DiskContext/DiskContext';
 import { useVerificationText } from '@/hooks/useVerificationText';
 import type { Bookmark, CaseInfo } from '@/utils/bookmarks';
 import {
@@ -40,6 +44,7 @@ export function useReport() {
   const { images, verifications, originOf } = useDisk();
   const { imagesOf } = useBookmarks();
   const partitionName = usePartitionName();
+  const unlockedText = useUnlockedText();
   const verificationText = useVerificationText();
   const { dateFormat, timeZone, numberBase } = config.ui;
 
@@ -170,6 +175,7 @@ export function useReport() {
                           names: skipped.map(partitionName).join(', '),
                         }),
                     ],
+                    [tDisk('unlocked'), unlockedText(image.info)],
                     [tDisk('md5Now'), checked?.md5],
                     [tDisk('sha1Now'), checked?.sha1],
                   ]),
@@ -229,6 +235,7 @@ export function useReport() {
       state,
       t,
       tDisk,
+      unlockedText,
       verificationText,
       verifications,
       when,

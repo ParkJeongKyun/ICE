@@ -114,7 +114,7 @@ Full license texts: [web page](/licenses/web.txt) and [file type, photo and PE e
 - [Go Exif - GoLang Exif Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
 - [GO Heic Exif - GoLang HEIC/HEIF Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
 - [saferwall/pe - Executable (PE) Analysis Library (Go)](https://github.com/saferwall/pe)
-- [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/) - Disk image engine ([licenses](/licenses/disk-engine.txt))
+- [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/), [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) - Disk image engine ([licenses](/licenses/disk-engine.txt))
 - [YARA-X - YARA rule engine](https://github.com/VirusTotal/yara-x) ([license](/licenses/yara-x.txt))
 - [Leaflet - JavaScript Map Library](https://leafletjs.com/)
 - [OpenStreetMap - Map Data](https://www.openstreetmap.org/)

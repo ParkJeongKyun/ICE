@@ -374,6 +374,7 @@ export class WorkerManager {
       DISK_LOCATE: 'DISK_READ_FAILED',
       DISK_PEEK: 'DISK_READ_FAILED',
       DISK_LOST: 'DISK_READ_FAILED',
+      DISK_UNLOCK: 'DISK_READ_FAILED',
     };
 
     const timeoutCode = timeoutCodeMap[type] ?? 'TIMEOUT';

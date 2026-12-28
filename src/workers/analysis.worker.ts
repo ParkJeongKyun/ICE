@@ -4,6 +4,7 @@ import {
   AnalysisWorkerRequest,
   DiskFindStep,
   DiskLostStep,
+  DiskUnlockResult,
   DiskHashStep,
   DiskLocateStep,
   DiskScanStep,
@@ -735,6 +736,15 @@ class AnalysisWorker {
   }
 
   /**
+   * 목록이 달라져 앞서 만든 전체 색인은 버림 (다음에 찾을 때 다시), 만드는 중이면 처음부터 다시 만들게
+   */
+  private staleIndex(session: number) {
+    const made = this.diskIndexes.get(session);
+    if (made?.ready) this.diskIndexes.delete(session);
+    else if (made) made.restart = true;
+  }
+
+  /**
    * 디스크 이미지 탐색
    * 엔진은 탐색기를 처음 열 때 받아 오고, 열린 이미지는 DiskSessions에 번호로 보관됨
    * (워커가 재시작되면 세션이 사라지므로 DISK_SESSION_LOST를 받은 화면이 이미지를 다시 엶)
@@ -759,6 +769,8 @@ class AnalysisWorker {
       offsets,
       size,
       restart,
+      secret,
+      secrets,
     } = data;
     const fail = (errorCode: string) =>
       self.postMessage({ id, status: 'ERROR', taskType: type, errorCode });
@@ -807,7 +819,7 @@ class AnalysisWorker {
           return fail(notFound ? 'APP_UPDATED' : 'DISK_ENGINE_FAILED');
       }
       const sources = (files?.length ? files : [file!]).map(blobSource);
-      const info = onDisk((disks) => disks.open(sources));
+      const info = onDisk((disks) => disks.open(sources, secrets));
       if (!info)
         return fail(
           {
@@ -829,6 +841,14 @@ class AnalysisWorker {
     if (!this.engineReady.disk) return fail('DISK_SESSION_LOST');
 
     switch (type) {
+      case 'DISK_UNLOCK': {
+        const result = onDisk((disks) =>
+          disks.unlock(session!, partition!, secret ?? '')
+        );
+        if (!result) return failRead('DISK_READ_FAILED');
+        if (result.state === 'open') this.staleIndex(session!);
+        return ok(result satisfies DiskUnlockResult);
+      }
       case 'DISK_LIST': {
         const listing = onDisk((disks) =>
           disks.list(session!, partition!, diskPath ?? '/')
@@ -951,13 +971,7 @@ class AnalysisWorker {
           disks.lost(session!, partition!, !!restart, DISK_SCAN_MS)
         );
         if (!step) return failRead('DISK_READ_FAILED');
-        // 찾은 폴더가 더해졌으므로 앞서 만든 전체 색인은 버림 (다음에 찾을 때 다시)
-        // (만드는 중이면 처음부터 다시 만들게)
-        const made = this.diskIndexes.get(session!);
-        if (step.done && step.folders > 0 && made) {
-          if (made.ready) this.diskIndexes.delete(session!);
-          else made.restart = true;
-        }
+        if (step.done && step.folders > 0) this.staleIndex(session!);
         return ok(step satisfies DiskLostStep);
       }
       case 'DISK_LOCATE': {
@@ -1021,7 +1035,8 @@ class AnalysisWorker {
         while (state.next < end && !finished) {
           const want = Math.min(DISK_HASH_READ, end - state.next);
           const got = onDisk((disks) =>
-            disks.raw(session!, state.next, buffer.subarray(0, want))
+            // 잠금을 푼 볼륨이 있어도 이미지에 적힌 그대로 (취득할 때의 해시와 같게)
+            disks.raw(session!, state.next, buffer.subarray(0, want), true)
           );
           if (!got) {
             this.diskHashing.delete(session!);
@@ -1085,6 +1100,7 @@ class AnalysisWorker {
       case 'DISK_LOCATE':
       case 'DISK_PEEK':
       case 'DISK_LOST':
+      case 'DISK_UNLOCK':
       case 'DISK_CLOSE':
         await this.disk(data);
         break;

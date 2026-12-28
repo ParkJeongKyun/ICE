@@ -336,7 +336,11 @@ function createTools(state: () => AppState): ToolDefinition[] {
     if (!part.fs)
       throw new Error(
         part.encrypted
-          ? `Partition ${part.index} is encrypted (${part.kind}); ICE cannot decrypt it.`
+          ? `Partition ${part.index} is encrypted (${part.kind}). ${
+              part.kind === 'BitLocker'
+                ? 'The user can unlock it in the ICE explorer with its password or recovery key.'
+                : 'ICE cannot decrypt it.'
+            }`
           : `Partition ${part.index} has an unsupported filesystem (${part.kind || part.type || 'unknown'}).`
       );
     return part;
@@ -397,6 +401,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
             filesystem: p.fs || null,
             ...(p.kind && { unsupportedFilesystem: p.kind }),
             ...(p.encrypted && { encrypted: true }),
+            ...(p.unlocked && { bitLockerUnlockedBy: p.unlocked }),
             // 없는 것과 구별하게
             ...(skipsDeleted(p.fs) && { deletedFilesSearched: false }),
             ...(p.also && {

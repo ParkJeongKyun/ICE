@@ -47,6 +47,7 @@ import {
   PartitionIcon,
   fileKind,
 } from '@/components/DiskIcons/DiskIcons';
+import UnlockDialog from './UnlockDialog';
 import DiskExportNote from '@/components/DiskExportNote/DiskExportNote';
 import {
   Chevron,
@@ -72,6 +73,8 @@ const PAGE = 300;
 const HEIGHT_KEY = 'ice_disk_tree_height';
 const MIN_HEIGHT = 80;
 const DEFAULT_HEIGHT = 260;
+
+const canUnlock = (part: DiskPartition) => part.kind === 'BitLocker';
 
 /** 화면에 그릴 한 줄 (펼친 트리를 위에서부터 늘어놓은 것) */
 type Row =
@@ -148,6 +151,11 @@ const DiskTree: React.FC = () => {
   const [closing, setClosing] = useState<
     { image: DiskImage } | { file: File } | null
   >(null);
+  // 잠금을 풀고 있는 파티션
+  const [unlocking, setUnlocking] = useState<{
+    place: DiskPlace;
+    name: string;
+  } | null>(null);
   // 나머지 E01 파일을 고르는 창 (어느 이미지에 더할지)
   const segmentInput = useRef<HTMLInputElement>(null);
   const segmentTarget = useRef<string | null>(null);
@@ -282,6 +290,9 @@ const DiskTree: React.FC = () => {
   const isOpen = (place: DiskPlace) =>
     expanded.has(placeKey(place)) || (!!q && hasHit(place));
 
+  const askKey = (place: DiskPlace, part: DiskPartition) =>
+    setUnlocking({ place, name: partitionName(part) });
+
   const rows: Row[] = [];
   const pushFolder = (place: DiskPlace, depth: number) => {
     const key = placeKey(place);
@@ -382,6 +393,14 @@ const DiskTree: React.FC = () => {
         part,
         open: partOpen,
       });
+      if (canUnlock(part))
+        rows.push({
+          kind: 'hint',
+          key: `${placeKey(place)}#locked`,
+          depth: 2,
+          text: t('unlockHint'),
+          action: { label: t('unlock'), run: () => askKey(place, part) },
+        });
       if (part.also)
         rows.push({
           kind: 'hint',
@@ -473,6 +492,8 @@ const DiskTree: React.FC = () => {
         [row.folder]: (prev[row.folder] ?? PAGE) + PAGE,
       }));
     } else if (row.kind === 'folder' || row.kind === 'partition') {
+      if (row.kind === 'partition' && canUnlock(row.part))
+        return askKey(row.place, row.part);
       if (!expandable(row)) return;
       // 처음 누르면 골라서(파일 목록 창) 펼치고, 고른 폴더를 다시 누르면 접고 펼침
       // 저절로 골라져 있었거나 목록이 보이지 않으면 (찾기 창, 헥스, 분석, 다른 탭) 접지 않고 목록을 보임
@@ -484,6 +505,13 @@ const DiskTree: React.FC = () => {
       setOpen(row, !row.open);
     }
   };
+
+  /** 닫은 줄과 함께 초점이 사라지면 남은 줄로 (키보드로 이어서 쓸 수 있게) */
+  const keepFocus = () =>
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        treeRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    });
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     // 줄 안의 단추(내려받기·닫기)에서 누른 키는 단추가 처리
@@ -663,8 +691,15 @@ const DiskTree: React.FC = () => {
             key={row.key}
             {...common}
             aria-label={name}
-            aria-disabled={!row.part.fs || undefined}
-            title={`${name}\n${getBytes(row.part.size)} · ${row.part.type}`}
+            aria-disabled={(!row.part.fs && !canUnlock(row.part)) || undefined}
+            title={[
+              name,
+              `${getBytes(row.part.size)} · ${row.part.type}`,
+              row.part.unlocked &&
+                `${t('unlocked')}: ${t(`unlockedBy.${row.part.unlocked}`)}`,
+            ]
+              .filter(Boolean)
+              .join('\n')}
             $muted={!row.part.fs}
             $selected={row.key === selectedKey}
           >
@@ -874,13 +909,16 @@ const DiskTree: React.FC = () => {
           action={t('removeAction')}
           onClose={() => {
             setClosing(null);
-            // 닫은 줄과 함께 초점이 사라지면 남은 줄로 (키보드로 이어서 쓸 수 있게)
-            requestAnimationFrame(() => {
-              if (document.activeElement === document.body)
-                treeRef.current
-                  ?.querySelector<HTMLElement>('[tabindex="0"]')
-                  ?.focus();
-            });
+            keepFocus();
+          }}
+        />
+      )}
+      {unlocking && (
+        <UnlockDialog
+          {...unlocking}
+          onClose={() => {
+            setUnlocking(null);
+            keepFocus();
           }}
         />
       )}

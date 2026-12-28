@@ -80,15 +80,17 @@
  
 --- a/tsk/fs/ext2fs_dent.c
 +++ b/tsk/fs/ext2fs_dent.c
-@@ -312,6 +312,14 @@
+@@ -312,6 +312,16 @@
          return TSK_COR;
      }
  
-+    /* ICE: a damaged size would be read for a long time (missing blocks are zeros) */
-+    if (fs_dir->fs_file->meta->size > (TSK_OFF_T) a_fs->block_count * a_fs->block_size) {
++    /* ICE: a damaged size would be read for a long time (missing blocks are zeros).
++     * 128 MB is the limit that The Sleuth Kit added after 4.15.0. */
++    if (fs_dir->fs_file->meta->size > 128 * 1024 * 1024
++        || fs_dir->fs_file->meta->size > (TSK_OFF_T) a_fs->block_count * a_fs->block_size) {
 +        tsk_error_reset();
 +        tsk_error_set_errno(TSK_ERR_FS_INODE_COR);
-+        tsk_error_set_errstr("ext2fs_dir_open_meta: directory is larger than the volume");
++        tsk_error_set_errstr("ext2fs_dir_open_meta: directory size is not plausible");
 +        return TSK_COR;
 +    }
 +
@@ -109,15 +111,16 @@
          fs_meta->ctime_nano = tsk_getu32(fs->endian, in->di_ctimensec);
 --- a/tsk/fs/ffs_dent.c
 +++ b/tsk/fs/ffs_dent.c
-@@ -288,6 +288,13 @@
+@@ -288,6 +288,14 @@
  
      /* dirbuf will only be used to process one block at a time */
      size = roundup(fs_dir->fs_file->meta->size, FFS_DIRBLKSIZ);
 +    /* ICE: a damaged size would be read for hours (missing blocks are zeros) */
-+    if (fs_dir->fs_file->meta->size > (TSK_OFF_T) a_fs->block_count * a_fs->block_size) {
++    if (fs_dir->fs_file->meta->size > 128 * 1024 * 1024
++        || fs_dir->fs_file->meta->size > (TSK_OFF_T) a_fs->block_count * a_fs->block_size) {
 +        tsk_error_reset();
 +        tsk_error_set_errno(TSK_ERR_FS_INODE_COR);
-+        tsk_error_set_errstr("ffs_dir_open_meta: directory is larger than the volume");
++        tsk_error_set_errstr("ffs_dir_open_meta: directory size is not plausible");
 +        return TSK_COR;
 +    }
      if ((dirbuf = tsk_malloc((size_t)FFS_DIRBLKSIZ)) == NULL) {
@@ -258,6 +261,20 @@
          return tsk_fs_dir_find_orphans(a_fs, fs_dir);
      }
  
+@@ -280,6 +285,13 @@
+ 
+     /* read directory extent into memory */
+     length = (size_t) fs_dir->fs_file->meta->size;
++    /* ICE: a damaged size would allocate gigabytes. The Sleuth Kit added this limit after 4.15.0. */
++    if (length > 128 * 1024 * 1024) {
++        tsk_error_reset();
++        tsk_error_set_errno(TSK_ERR_FS_INODE_COR);
++        tsk_error_set_errstr("iso9660_dir_open_meta: directory size is not plausible");
++        return TSK_COR;
++    }
+     if ((buf = tsk_malloc(length)) == NULL)
+         return TSK_ERR;
+ 
 --- a/tsk/fs/unix_misc.c
 +++ b/tsk/fs/unix_misc.c
 @@ -153,6 +153,25 @@
@@ -295,3 +312,75 @@
              retval =
                  unix_make_data_run_indirect(fs, fs_attr, fs_attr_indir,
                  buf, level - 1, myaddrs[i], length_remain);
+--- a/tsk/util/Bitlocker/BitlockerParser.cpp
++++ b/tsk/util/Bitlocker/BitlockerParser.cpp
+@@ -14,6 +14,7 @@
+ 
+ #include <regex>
+ #include <codecvt>
++#include <locale>
+ #include <sstream>
+ 
+ #include "MetadataUtils.h"
+@@ -91,6 +92,17 @@
+ }
+ 
+ /**
++* ICE: BitLocker To Go (removable drives) looks like FAT32 and can only be told by this identifier.
++* Its metadata offsets follow the identifier.
++*/
++static const uint64_t TO_GO_ID_OFFSET = 424;
++static bool isToGo(TSK_IMG_INFO* a_img_info, uint64_t a_volumeOffset) {
++    static const uint8_t id[16] = { 0x3b, 0xd6, 0x67, 0x49, 0x29, 0x2e, 0xd8, 0x4a, 0x83, 0x99, 0xf6, 0xa3, 0x39, 0xe3, 0xd0, 0x01 };
++    uint8_t found[16];
++    return tsk_img_read(a_img_info, a_volumeOffset + TO_GO_ID_OFFSET, (char*)found, 16) == 16 && 0 == memcmp(found, id, 16);
++}
++
++/**
+ * Does a quick check for the BitLocker signature without doing any initialization.
+ * The signature "-FVE-FS-" is expected to be found at offset 3 (relative to the start of the volume).
+ * 
+@@ -107,7 +119,7 @@
+         return false;
+     }
+ 
+-    if (0 != memcmp(signature, m_bitlockerSignature, 8)) {
++    if (0 != memcmp(signature, m_bitlockerSignature, 8) && !isToGo(a_img_info, a_volumeOffset)) {
+         writeDebug("BitlockerParser::hasBitlockerSignature: No BitLocker signature (" + convertByteArrayToString(signature, 8) + ")");
+         return false;
+     }
+@@ -159,7 +171,8 @@
+     // See if it looks like Bitlocker
+     writeDebug("BitlockerParser::initializeInternal: Vol sig:  " + convertByteArrayToString((uint8_t*)volHeader->signature, 8));
+     writeDebug("BitlockerParser::initializeInternal: Expected: " + convertByteArrayToString((uint8_t*)m_bitlockerSignature, 8));
+-    if (memcmp(volHeader->signature, m_bitlockerSignature, 8)) {
++    const bool toGo = isToGo(m_img_info, m_volumeOffset);
++    if (!toGo && memcmp(volHeader->signature, m_bitlockerSignature, 8)) {
+         writeDebug("BitlockerParser::initialize: No bitlocker signature");
+         free(volHeader);
+         return BITLOCKER_STATUS::NOT_BITLOCKER;
+@@ -167,9 +180,9 @@
+     m_isBitlocker = true;
+ 
+     // Save the FVE metadata offsets and the sector size
+-    m_fveMetadataOffsets.push_back(tsk_getu64(TSK_LIT_ENDIAN, volHeader->fveMetadataOffset1) + m_volumeOffset);
+-    m_fveMetadataOffsets.push_back(tsk_getu64(TSK_LIT_ENDIAN, volHeader->fveMetadataOffset2) + m_volumeOffset);
+-    m_fveMetadataOffsets.push_back(tsk_getu64(TSK_LIT_ENDIAN, volHeader->fveMetadataOffset3) + m_volumeOffset);
++    m_fveMetadataOffsets.push_back(tsk_getu64(TSK_LIT_ENDIAN, toGo ? (uint8_t*)volHeader + TO_GO_ID_OFFSET + 16 : volHeader->fveMetadataOffset1) + m_volumeOffset);
++    m_fveMetadataOffsets.push_back(tsk_getu64(TSK_LIT_ENDIAN, toGo ? (uint8_t*)volHeader + TO_GO_ID_OFFSET + 24 : volHeader->fveMetadataOffset2) + m_volumeOffset);
++    m_fveMetadataOffsets.push_back(tsk_getu64(TSK_LIT_ENDIAN, toGo ? (uint8_t*)volHeader + TO_GO_ID_OFFSET + 32 : volHeader->fveMetadataOffset3) + m_volumeOffset);
+     m_sectorSize = tsk_getu16(TSK_LIT_ENDIAN, volHeader->bytesPerSector);
+     if (m_sectorSize < 16) {
+         // A sector size of 16 is almost certainly incorrect, but we're just protecting against
+@@ -1078,8 +1091,9 @@
+ 
+         // Convert to UTF16
+         string utf8password(password);
+-        wstring utf16password(L"");
+-        std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> converter;
++        // ICE: wchar_t has two bytes on Windows only. Elsewhere the hash was wrong and every password was refused.
++        std::u16string utf16password;
++        std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> converter;
+         utf16password = converter.from_bytes(utf8password);
+ 
+         // Hash twice

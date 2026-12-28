@@ -16,6 +16,8 @@ import type {
   DiskFileExtents,
   DiskFindStep,
   DiskLostStep,
+  DiskSecret,
+  DiskUnlockResult,
   DiskHashStep,
   DiskLocateStep,
   DiskImageInfo,
@@ -80,7 +82,7 @@ export type TaskMap = {
   };
   // 디스크 이미지 탐색
   DISK_OPEN: {
-    req: { file: File; files?: File[] };
+    req: { file: File; files?: File[]; secrets?: DiskSecret[] };
     res: DiskImageInfo;
   };
   DISK_LIST: {
@@ -153,6 +155,11 @@ export type TaskMap = {
   DISK_PEEK: {
     req: { session: number; offset: number; length: number };
     res: { bytes: Uint8Array; damaged: boolean };
+  };
+  // BitLocker 파티션의 잠금을 풂 (secret이 비면 키가 필요한지, 어느 복구 키인지만 알아봄)
+  DISK_UNLOCK: {
+    req: { session: number; partition: number; secret: string };
+    res: DiskUnlockResult;
   };
   DISK_CLOSE: {
     req: { session: number };

@@ -9,7 +9,9 @@ import type {
   DiskImageInfo,
   DiskLostStep,
   DiskOwner,
+  DiskSecret,
   DiskSpot,
+  DiskUnlockResult,
 } from '@/types/worker/analysis.worker.types';
 import { CONTENT_HEAD, detectContent, mismatched } from './content';
 import { EngineError, type DiskSource, type Engine } from './engine';
@@ -61,10 +63,28 @@ export class DiskSessions {
     return session;
   }
 
-  open(files: DiskSource[]): DiskImageInfo {
+  /** secrets: 워커가 다시 시작돼 이미지를 다시 열 때, 앞서 잠금을 푼 볼륨도 함께 풂 */
+  open(files: DiskSource[], secrets: DiskSecret[] = []): DiskImageInfo {
     const id = this.nextId++;
     const image = new DiskImage(this.engine, id, files);
     this.sessions.set(id, { image });
+    for (const { partition, secret } of secrets)
+      image.unlock(partition, secret);
+    return this.info(id);
+  }
+
+  /** BitLocker 파티션의 잠금을 풂 (풀리면 파티션 정보가 달라지므로 함께 줌) */
+  unlock(id: number, partition: number, secret: string): DiskUnlockResult {
+    const session = this.of(id);
+    const result = session.image.unlock(partition, secret);
+    if (result.state !== 'open') return result;
+    // 하던 훑기는 푼 볼륨을 모르므로 처음부터 다시
+    session.walk = undefined;
+    return { ...result, info: this.info(id) };
+  }
+
+  private info(id: number): DiskImageInfo {
+    const { image } = this.of(id);
     const { table, partitions, notes } = image.layout;
     return {
       session: id,
@@ -193,8 +213,8 @@ export class DiskSessions {
     return n < size ? out.slice(0, n) : out;
   }
 
-  raw(id: number, offset: number, target: Uint8Array) {
-    return this.of(id).image.raw(offset, target);
+  raw(id: number, offset: number, target: Uint8Array, stored = false) {
+    return this.of(id).image.raw(offset, target, stored);
   }
 
   locate(

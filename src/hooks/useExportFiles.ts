@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { useDisk } from '@/contexts/DiskContext/DiskContext';
+import { useDisk, useUnlockedText } from '@/contexts/DiskContext/DiskContext';
 import type { ExportSource } from '@/hooks/useDiskExport';
 import { useEntryTable } from '@/hooks/useEntryTable';
 import type {
@@ -32,6 +32,7 @@ export function useExportFiles(imageKey?: string) {
   const t = useTranslations('diskExplorer');
   const { images, query, startExport } = useDisk();
   const table = useEntryTable();
+  const unlockedText = useUnlockedText();
   const image = images.find((i) => i.key === imageKey);
 
   /** 조건에 맞는 줄 모두 */
@@ -111,6 +112,7 @@ export function useExportFiles(imageKey?: string) {
       if (!image?.info) return;
       const { info, file } = image;
       const placeOf = table.placeOf(info);
+      const unlocked = unlockedText(info);
       let incomplete = false;
       return startExport({
         imageKey: image.key,
@@ -161,6 +163,7 @@ export function useExportFiles(imageKey?: string) {
                   ? new Date(value).toISOString()
                   : value,
               ]),
+              ...(unlocked ? [[t('unlocked'), unlocked]] : []),
               [t('exportSaved'), `${sum.saved} (${getBytes(sum.bytes)})`],
               [t('exportFailed'), sum.failed],
               ...(incomplete
@@ -183,7 +186,7 @@ export function useExportFiles(imageKey?: string) {
         ],
       });
     },
-    [image, startExport, t, table]
+    [image, startExport, t, table, unlockedText]
   );
 
   return { start, found, picked };

@@ -32,6 +32,15 @@ python3 tests/accuracy/mft_times.py case.E01 63 case.E01-search.csv '파티션 1
 - 실제 이미지: 라즈베리파이 OS Lite, Debian 12 nocloud, FreeBSD 15.1 mini-memstick·bootonly, Alpine standard
 - 지워진 파일: [NIST Deleted File Recovery](https://cfreds-archive.nist.gov/dfr-test-images.html) (내용의 512바이트마다 파일 이름이 적혀 있어 되살린 것이 그 파일의 것인지 알 수 있음)
 
+## BitLocker
+
+[cryptsetup의 시험 이미지](https://gitlab.com/cryptsetup/cryptsetup/-/blob/main/tests/bitlk-images.tar.xz)를 암호와 복구 키로 풀어, 볼륨 전체를 함께 든 정답(SHA-256)과 비교합니다.
+사용 중인 공간만 암호화한 이미지(`eow`, `clearkey`)는 `usedOnly`로 거절하는 것이 맞습니다.
+
+```sh
+node tests/accuracy/bitlocker.mjs <풀어 둔 폴더>
+```
+
 ## Windows 11
 
 공개된 [Magnet Virtual Summit 2023 CTF](https://www.stark4n6.com/2023/03/magnet-virtual-summit-2023-ctf-windows.html)의 `PC-MUS-001.E01`(52.6GB, 22H2)은 앞 엔진으로 모두 확인했고, 지금 엔진으로는 폴더 몇 개만 확인했습니다.
