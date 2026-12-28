@@ -326,7 +326,8 @@ function parseOne(value: unknown): Bookmark | null {
         disk.doubt === 'shared' ||
         disk.doubt === 'unknown' ||
         disk.doubt === 'cloud' ||
-        disk.doubt === 'unproven'
+        disk.doubt === 'unproven' ||
+        disk.doubt === 'mixed'
           ? disk.doubt
           : undefined,
       encrypted: disk.encrypted === true || undefined,

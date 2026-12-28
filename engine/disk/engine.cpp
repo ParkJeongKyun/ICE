@@ -13,6 +13,7 @@
 #include <tsk/util/Bitlocker/BitlockerParser.h>
 #include <libewf.h>
 #include <emscripten.h>
+#include <zlib.h>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -84,7 +85,11 @@ struct Image::Unlocked {
   int64_t sector;                                  // 복호화하는 단위
   std::unique_ptr<Image> cipher;                   // 암호화된 그대로 읽는 통로 (원래 이미지와 같은 파일)
   std::unique_ptr<BitlockerParser> key;
-  std::vector<std::pair<int64_t, int64_t>> blank;  // BitLocker가 쓰는 자리 (볼륨 안의 시작, 크기): 내용이 아니므로 0으로
+  using Ranges = std::vector<std::pair<int64_t, int64_t>>; // 볼륨 안의 시작, 크기
+  Ranges blank;                                    // BitLocker가 쓰는 자리: 내용이 아니므로 0으로
+  Ranges plain;                                    // 아직 암호화하지 않은 자리: 적힌 그대로
+  int64_t head = 0;                                // 다른 자리에 옮겨 둔 맨 앞의 크기
+  bool usedOnly = false;                           // 사용 중인 공간만 암호화함
 };
 
 constexpr int64_t kCache = 64 << 20; // 읽어 두는 양 (E01의 압축 조각은 16MB까지도 있어 수가 아니라 크기로 정함)
@@ -150,6 +155,24 @@ Got fetchStored(Image *img, int64_t off, char *buf, size_t len) {
   return n < static_cast<int64_t>(len) || after != before ? Got::corrupt : Got::ok;
 }
 
+int64_t readAt(Image *img, int64_t off, char *buf, size_t size);
+
+using Ranges = Image::Unlocked::Ranges;
+// 차례로 늘어놓고 이어진 것은 하나로 (큰 볼륨에는 수천 개라 overlaps가 빨리 찾게)
+void tidy(Ranges &all) {
+  std::sort(all.begin(), all.end());
+  Ranges out;
+  for (auto [start, size] : all)
+    if (!out.empty() && start <= out.back().first + out.back().second) out.back().second = std::max(out.back().second, start + size - out.back().first);
+    else out.emplace_back(start, size);
+  all = std::move(out);
+}
+// from부터 to까지와 겹치는 부분마다
+template <typename Do> void overlaps(const Ranges &all, int64_t from, int64_t to, Do work) {
+  auto it = std::partition_point(all.begin(), all.end(), [&](auto &r) { return r.first + r.second <= from; });
+  for (; it != all.end() && it->first < to; ++it) work(std::max(it->first, from), std::min(it->first + it->second, to));
+}
+
 // 잠금을 푼 볼륨 안의 off부터 len만큼
 Got decrypt(Image::Unlocked &u, int64_t off, char *buf, int64_t len) {
   int64_t from = off / u.sector * u.sector, to = std::min((off + len + u.sector - 1) / u.sector * u.sector, u.size);
@@ -164,8 +187,20 @@ Got decrypt(Image::Unlocked &u, int64_t off, char *buf, int64_t len) {
   tsk_error_reset();
   if (u.cipher->fault) return Got::fault;
   if (n < to - from) memset(at + std::max<int64_t>(n, 0), 0, to - from - std::max<int64_t>(n, 0));
-  for (auto [start, size] : u.blank)
-    if (auto a = std::max(start, from), b = std::min(start + size, to); a < b) memset(at + (a - from), 0, b - a);
+  // 옮겨 둔 맨 앞을 뺀 나머지에는 암호화하지 않은 자리가 있을 수 있음
+  auto low = std::max(from, u.head);
+  bool some = u.usedOnly;
+  overlaps(u.plain, low, to, [&](int64_t, int64_t) { some = true; });
+  if (low < to && some) {
+    std::vector<char> stored(to - low);
+    if (readAt(u.cipher.get(), u.start + low, stored.data(), stored.size()) < 0) return Got::fault;
+    overlaps(u.plain, low, to, [&](int64_t a, int64_t b) { memcpy(at + (a - from), stored.data() + (a - low), b - a); });
+    // 암호화한 섹터가 모두 0일 수는 없음: 암호화하지 않고 넘어간 빈 자리
+    if (u.usedOnly)
+      for (int64_t s = low; s < to; s += u.sector)
+        if (auto p = stored.data() + (s - low); !p[0] && !memcmp(p, p + 1, std::min(u.sector, to - s) - 1)) memset(at + (s - from), 0, std::min(u.sector, to - s));
+  }
+  overlaps(u.blank, from, to, [&](int64_t a, int64_t b) { memset(at + (a - from), 0, b - a); });
   if (at != buf) memcpy(buf, at + (off - from), len);
   return n < to - from || u.cipher->corrupt ? Got::corrupt : Got::ok;
 }
@@ -683,9 +718,90 @@ EMSCRIPTEN_KEEPALIVE const char *ice_volume(int id, double start) {
                 ",\"entries\":" + num(TSK_FS_TYPE_ISFAT(fs->ftype) ? static_cast<int64_t>(reinterpret_cast<FATFS_INFO *>(fs)->firstdatasect) * fs->block_size : 0) + "}");
 }
 
+// 사용 중인 공간만 암호화한 볼륨: 블록마다 암호화했는지 적은 표(FVE-EOW)에서 아직 평문인 자리를 찾음
+// 구조: https://github.com/libyal/libbde 의 BDE 형식 문서 (표의 검사값이 맞지 않거나 볼륨을 다 덮지 못하면 거짓)
+bool readBlockMaps(Image::Unlocked &u, const uint8_t *head, int64_t whole) {
+  auto cipher = u.cipher.get();
+  auto read = [&](int64_t at, size_t size) {
+    std::vector<uint8_t> out;
+    if (at <= 0 || at > u.size - static_cast<int64_t>(size)) return out;
+    out.resize(size);
+    if (readAt(cipher, u.start + at, reinterpret_cast<char *>(out.data()), size) < 0) out.clear();
+    return out;
+  };
+  auto u16 = [](const std::vector<uint8_t> &b, size_t at) { return static_cast<int64_t>(tsk_getu16(TSK_LIT_ENDIAN, b.data() + at)); };
+  auto u32 = [](const std::vector<uint8_t> &b, size_t at) { return static_cast<int64_t>(tsk_getu32(TSK_LIT_ENDIAN, b.data() + at)); };
+  auto u64 = [](const std::vector<uint8_t> &b, size_t at) { return static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, b.data() + at)); };
+  // 검사값은 그 자리를 0으로 두고 셈한 CRC-32
+  auto sound = [&](std::vector<uint8_t> b, const char *name, size_t size, size_t at) {
+    if (b.size() < size || memcmp(b.data(), name, strlen(name) + 1)) return false;
+    auto want = u32(b, at);
+    memset(b.data() + at, 0, 4);
+    return static_cast<int64_t>(crc32(0, b.data(), static_cast<uInt>(size))) == want;
+  };
+  auto blank = [&](int64_t at, int64_t size) { u.blank.emplace_back(at, (size + 4095) / 4096 * 4096); };
+  constexpr int64_t kMost = 16 << 20;
+
+  std::vector<uint8_t> top;
+  for (int i = 0; i < 2; i++) {
+    auto at = static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, head + 200 + 8 * i));
+    auto b = read(at, 4096);
+    if (b.empty() || memcmp(b.data(), "FVE-EOW", 8)) continue;
+    auto size = u16(b, 10);
+    blank(at, size);
+    if (size > 4096) b = read(at, size);
+    if (top.empty() && size >= 56 && sound(b, "FVE-EOW", size, 36)) top.assign(b.begin(), b.begin() + size);
+  }
+  if (top.empty()) return false;
+  auto sector = u32(top, 16), block = u32(top, 20), log = u32(top, 24), count = u32(top, 32);
+  if (sector < 512 || sector > 4096 || block < 512 || block % u.sector || log > kMost || 56 + 8 * count > static_cast<int64_t>(top.size())) return false;
+  int64_t covered = u.head; // 구간들이 차례로 이어져 있음
+  for (int64_t i = 0; i < count; i++) {
+    auto at = u64(top, 56 + 8 * i);
+    auto map = read(at, sector);
+    if (map.empty() || !sound(map, "FVE-EOWBM", sector, 56)) return false;
+    auto start = u64(map, 20), size = u64(map, 28), records = u32(map, 52);
+    if (start != covered || size <= 0 || size > u.size - start || records < 512 || records > kMost || u32(map, 12) > kMost) return false;
+    covered += size;
+    blank(at, u32(map, 12));
+    if (auto place = u64(map, 36)) blank(place, log);
+    // 번갈아 쓰는 두 벌 가운데 온전하고 나중에 쓴 것
+    std::vector<uint8_t> best;
+    for (int j = 0; j < 2; j++) {
+      auto b = read(at + u32(map, 44 + 4 * j), records);
+      if (!b.empty() && sound(b, "FVE-EOWBR", records, 32) && (best.empty() || u64(b, 20) > u64(best, 20))) best = std::move(b);
+    }
+    auto blocks = (size + block - 1) / block;
+    if (best.empty() || u32(best, 16) < blocks || 36 + (blocks + 7) / 8 > records) return false;
+    for (int64_t j = 0; j < blocks; j++)
+      if (!(best[36 + j / 8] >> (j % 8) & 1)) u.plain.emplace_back(start + j * block, std::min(block, size - j * block));
+  }
+  return covered >= whole;
+}
+
+// 암호화되지 않은 빈 자리가 있는지 고르게 짚어 봄: 암호화한 섹터가 모두 0일 수는 없음
+// (사용 중인 공간만 암호화한 것이 볼륨에 적혀 있지 않은 경우와, SSD가 비운 자리)
+bool hasGaps(Image::Unlocked &u) {
+  constexpr int kSamples = 512;
+  auto cipher = u.cipher.get();
+  auto sectors = (u.size - u.head) / u.sector;
+  std::vector<char> b(u.sector);
+  for (int i = 0; i < kSamples && i < sectors; i++) {
+    auto at = u.head + sectors / std::min<int64_t>(kSamples, sectors) * i * u.sector;
+    bool skip = false;
+    overlaps(u.blank, at, at + u.sector, [&](int64_t, int64_t) { skip = true; });
+    if (skip) continue;
+    cipher->corrupt = false; // 손상된 E01의 자리도 0으로 읽힘
+    if (readAt(cipher, u.start + at, b.data(), b.size()) < 0) return false;
+    if (!cipher->corrupt && !b[0] && !memcmp(b.data(), b.data() + 1, b.size() - 1)) return true;
+  }
+  return false;
+}
+
 // 암호나 복구 키로 BitLocker 볼륨의 잠금을 풂 (빈 글이면 키가 필요한지, 어느 복구 키인지만 알아봄)
 // 풀리면 그 구간이 복호화한 내용으로 읽히므로, 이 뒤로는 암호화되지 않은 볼륨과 같음
 // state: open 풀림, need 키가 필요함, wrong 키가 다름, usedOnly·busy·unsupported 풀 수 없는 볼륨
+// mixed: 암호화되지 않은 자리가 섞여 있음 (지워진 파일의 내용을 확신할 수 없음)
 EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, const char *secret) {
   auto img = find(id);
   if (!img) return refuse("disk image is not open");
@@ -705,13 +821,13 @@ EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, c
     img->fault = true;
     return refuse("image could not be read");
   }
-  int at = !memcmp(head + 424, kFull, 16) ? 424 : 160;
-  // 쓰는 곳만 암호화한 볼륨은 나머지 자리가 평문이라, 복호화하면 지워진 파일이 있던 곳이 엉뚱한 값이 됨
-  if (!memcmp(head + at, kUsedOnly, 16)) return state("usedOnly");
-  if (memcmp(head + at, kFull, 16)) return state("unsupported");
+  int at = !memcmp(head + 424, kFull, 16) || !memcmp(head + 424, kUsedOnly, 16) ? 424 : 160;
+  u.usedOnly = !memcmp(head + at, kUsedOnly, 16);
+  if (!u.usedOnly && memcmp(head + at, kFull, 16)) return state("unsupported");
   u.sector = tsk_getu16(TSK_LIT_ENDIAN, head + 11);
   if (u.sector < 512 || u.sector > 4096 || u.sector & (u.sector - 1)) return state("unsupported");
   bool busy = false;
+  auto whole = u.size;
   for (int i = 0; i < 3; i++) {
     auto place = static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, head + at + 16 + 8 * i));
     uint8_t meta[64];
@@ -723,9 +839,22 @@ EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, c
     // 볼륨의 맨 앞을 옮겨 둔 자리 (이동식 드라이브는 겉의 FAT32를 두느라 몇 MB)
     auto moved = static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, meta + 56));
     auto count = static_cast<int64_t>(tsk_getu32(TSK_LIT_ENDIAN, meta + 28)) * u.sector;
-    if (moved > 0 && moved < u.size && count < u.size) u.blank.emplace_back(moved, count);
+    if (moved > 0 && moved < u.size && count < u.size) {
+      u.blank.emplace_back(moved, count);
+      u.head = count;
+    }
+    // 암호화한 크기 뒤에 남은 자리 (NTFS가 부트 섹터의 사본을 둠)
+    if (auto size = static_cast<int64_t>(tsk_getu64(TSK_LIT_ENDIAN, meta + 16)); size > 0) whole = std::min(size, u.size);
   }
+  if (whole < u.size) u.plain.emplace_back(whole, u.size - whole);
   if (busy) return state("busy");
+  // 어디가 평문인지 모르면 정상 파일도 엉뚱한 값이 될 수 있으므로 열지 않음
+  if (u.usedOnly && (at != 160 || !readBlockMaps(u, head, whole))) {
+    if (!cipher->fault) return state("usedOnly");
+    img->fault = true;
+    return refuse("image could not be read");
+  }
+  tidy(u.blank), tidy(u.plain);
   u.key = std::make_unique<BitlockerParser>();
   tsk_error_reset();
   auto status = BITLOCKER_STATUS::GENERAL_ERROR;
@@ -743,9 +872,14 @@ EMSCRIPTEN_KEEPALIVE const char *ice_unlock(int id, double start, double size, c
   if (status == BITLOCKER_STATUS::UNSUPPORTED_KEY_PROTECTION_TYPE) return state("unsupported", u.key->getUnsupportedProtectionTypes());
   if (status != BITLOCKER_STATUS::SUCCESS) return state("unsupported");
   auto text = u.key->getDescription();
+  auto mixed = u.usedOnly || hasGaps(u);
+  if (cipher->fault) {
+    img->fault = true;
+    return refuse("image could not be read");
+  }
   img->unlocked.push_back(std::move(u));
   img->pages.clear(); // 암호화된 채로 읽어 둔 것
-  return state("open", text);
+  return answer("{\"state\":\"open\",\"text\":" + quote(text.c_str()) + ",\"mixed\":" + (mixed ? "true" : "false") + "}");
 }
 
 // 폴더 하나의 항목들

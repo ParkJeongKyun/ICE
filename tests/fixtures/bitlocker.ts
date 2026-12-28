@@ -3,6 +3,7 @@
  * 구조: https://github.com/libyal/libbde 의 BDE 형식 문서. 만든 것은 libbde와 cryptsetup으로도 열어 확인함
  */
 import { createCipheriv, createHash } from 'node:crypto';
+import { crc32 } from 'node:zlib';
 
 export const PASSWORD = '비밀번호-ICE';
 /** 여덟 묶음 모두 11의 배수 */
@@ -73,8 +74,11 @@ export interface BitLockerOptions {
   toGo?: boolean;
   /** 보호가 일시 중지됨 (키가 이미지 안에 그대로 있음) */
   clearKey?: boolean;
-  /** 쓰는 곳만 암호화함 */
-  usedOnly?: boolean;
+  /**
+   * 쓰는 곳만 암호화함: 빈 블록은 평문 그대로이고(표에는 암호화한 것으로 적힘), 아직 암호화하지 않은 블록은 표에 0으로 적힘
+   * broken: 블록마다 암호화했는지 적은 표가 망가짐
+   */
+  usedOnly?: boolean | 'broken';
   /** 4: 모두 암호화됨, 그 밖: 암호화하거나 푸는 도중 */
   state?: number;
 }
@@ -107,6 +111,88 @@ function room(plain: Buffer, sizes: number[]) {
   });
 }
 
+const BLOCK = 64 << 10;
+/** 사용 중인 공간만 암호화한 볼륨의 표(FVE-EOW): 구간 둘, 구간마다 표와 기록 두 벌 */
+function blockMaps(
+  plain: Buffer,
+  out: Buffer,
+  [d1, d2, map1, map2, log1, log2]: number[],
+  broken: boolean
+) {
+  const sealed = (parts: Buffer[], size: number, at: number) => {
+    const b = Buffer.alloc(size);
+    Buffer.concat(parts).copy(b);
+    b.writeUInt32LE(crc32(b), at);
+    return b;
+  };
+  const middle = HEAD + 10 * BLOCK;
+  const maps = [
+    [map1, log1, HEAD, middle - HEAD],
+    [map2, log2, middle, plain.length - middle],
+  ];
+  // 표는 블록을 모두 적은 뒤에 (표가 든 블록이 덮지 않게)
+  const tables = maps.map(([at, log, start, size], index) => {
+    const blocks = Math.ceil(size / BLOCK);
+    const bits = Buffer.alloc(32);
+    for (let i = 0; i < blocks; i++) {
+      const from = start + i * BLOCK;
+      const block = plain.subarray(from, Math.min(from + BLOCK, start + size));
+      const used = block.some(Boolean);
+      // 쓰는 블록은 셋에 하나꼴로 아직 평문
+      const waiting = used && i % 3 === 1;
+      if (!waiting) bits[i >> 3] |= 1 << (i & 7);
+      if (!used || waiting) block.copy(out, from);
+    }
+    const record = (sequence: number, map: Buffer) =>
+      sealed(
+        [
+          Buffer.from('FVE-EOWBR\0'),
+          u16(36),
+          u32(512, blocks),
+          u64(sequence),
+          u32(0, 0),
+          map,
+        ],
+        512,
+        32
+      );
+    // 앞의 것이 옛것
+    const table = Buffer.concat([
+      sealed(
+        [
+          Buffer.from('FVE-EOWBM\0'),
+          u16(60),
+          u32(1536, index),
+          u64(start, size, log),
+          u32(512, 1024, 512, 0),
+        ],
+        512,
+        56
+      ),
+      record(4, Buffer.alloc(32)),
+      record(5, bits),
+    ]);
+    return { at, log, table };
+  });
+  for (const { at, log, table } of tables) {
+    table.copy(out, at);
+    out.fill(0x5a, log, log + 4096);
+  }
+  const top = sealed(
+    [
+      Buffer.from('FVE-EOW\0'),
+      u16(56, 72),
+      u32(512, 512, BLOCK, 4096, 512, 2, 0),
+      u64(d1, d2, map1, map2),
+    ],
+    72,
+    36
+  );
+  if (broken) top[56] ^= 1;
+  top.copy(out, d1);
+  top.copy(out, d2);
+}
+
 /** 평문 볼륨을 암호화한 볼륨 */
 export function bitLocker(
   plain: Buffer,
@@ -134,7 +220,14 @@ export function bitLocker(
   const out = Buffer.alloc(plain.length);
   for (let at = 0; at < plain.length; at += SECTOR)
     encrypt(at, plain.subarray(at, at + SECTOR)).copy(out, at);
-  const [m3, m2, m1, moved] = room(plain, [META, META, META, HEAD]);
+  const [m3, m2, m1, moved, ...eow] = room(plain, [
+    META,
+    META,
+    META,
+    HEAD,
+    ...Array<number>(usedOnly ? 6 : 0).fill(4096),
+  ]);
+  if (usedOnly) blockMaps(plain, out, eow, usedOnly === 'broken');
   // 맨 앞은 다른 자리로 옮기고 그 자리에 맞춰 암호화함
   for (let at = 0; at < HEAD; at += SECTOR)
     encrypt(moved + at, plain.subarray(at, at + SECTOR)).copy(out, moved + at);
@@ -210,7 +303,7 @@ export function bitLocker(
   head.write('NO NAME    FAT32   ', 71, 'latin1');
   const at = toGo ? 424 : 160;
   (usedOnly ? USED_ONLY : FULL).copy(head, at);
-  u64(m1, m2, m3).copy(head, at + 16);
+  u64(m1, m2, m3, ...eow.slice(0, 2)).copy(head, at + 16);
   head.writeUInt16LE(0xaa55, 510);
   head.copy(out, 0);
   return out;

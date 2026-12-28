@@ -155,12 +155,14 @@ export interface DiskPartition {
   encrypted?: boolean; // 볼륨 전체가 암호화됨 (BitLocker, LUKS, APFS의 FileVault)
   /** BitLocker 잠금을 푼 볼륨: 푼 방법 (clear: 보호가 일시 중지되어 키가 이미지 안에 있음) */
   unlocked?: 'password' | 'recovery' | 'clear';
+  /** 잠금을 푼 볼륨에 암호화되지 않은 자리가 섞여 있음 (사용 중인 공간만 암호화함, SSD가 비운 자리) */
+  mixed?: boolean;
   also?: string; // 같은 자리에 흔적이 남은 다른 파일시스템 (보이는 것이 옛것일 수 있음)
 }
 
 /**
  * BitLocker 볼륨의 잠금을 풀려고 한 결과
- * open: 풀림, need: 키가 필요함, wrong: 키가 다름, usedOnly: 쓰는 곳만 암호화해 나머지가 평문임,
+ * open: 풀림, need: 키가 필요함, wrong: 키가 다름, usedOnly: 쓰는 곳만 암호화했는데 어디가 평문인지 적은 표를 읽지 못함,
  * busy: 암호화하거나 푸는 도중, unsupported: 풀 수 없는 방식이거나 망가짐
  */
 export type DiskUnlockState =
@@ -239,7 +241,7 @@ export interface DiskEntry {
    * shared: 지워진 다른 파일도 같은 자리를 썼음, unknown: 다시 쓰였는지 확인할 수 없음,
    * cloud: 일부만 내려받은 온라인 파일, unproven: 포맷 전의 파일인데 내용이 이름과 맞는지 확인하지 못함
    */
-  doubt?: 'shared' | 'unknown' | 'cloud' | 'unproven';
+  doubt?: 'shared' | 'unknown' | 'cloud' | 'unproven' | 'mixed';
   /** NTFS $BadClus:$Bad에 저장된 것이 하나도 없음 (크기만 볼륨만 함) */
   hole?: boolean;
   /** 내용이 이 이미지에 없음 (열 수 없음): 온라인 전용, 중복 제거 저장소, WIM 파일 안 */

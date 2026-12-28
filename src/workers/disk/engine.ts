@@ -55,6 +55,8 @@ interface UnlockAnswer {
   state: DiskUnlockState;
   /** 푼 방법, 필요한 복구 키의 번호 (라이브러리가 영어로 적은 것) */
   text: string;
+  /** 풀렸을 때: 암호화되지 않은 자리가 섞여 있는지 */
+  mixed?: boolean;
 }
 interface Unlock {
   start: number;

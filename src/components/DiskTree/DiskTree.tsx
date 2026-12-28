@@ -401,6 +401,14 @@ const DiskTree: React.FC = () => {
           text: t('unlockHint'),
           action: { label: t('unlock'), run: () => askKey(place, part) },
         });
+      if (part.mixed)
+        rows.push({
+          kind: 'hint',
+          key: `${placeKey(place)}#mixed`,
+          depth: 2,
+          text: t('mixedVolume'),
+          bad: true,
+        });
       if (part.also)
         rows.push({
           kind: 'hint',

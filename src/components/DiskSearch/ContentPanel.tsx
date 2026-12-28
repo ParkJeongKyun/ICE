@@ -75,21 +75,22 @@ const ContentPanel: React.FC<{
   /** 파일 내용 안의 위치 (레코드·남은 자리·압축된 바이트면 없음) */
   const inFile = ({ owner: o }: ContentRow) =>
     o && !o.inRecord && !o.slack && !o.packed ? o.offset : undefined;
-  const partOf = (r: ContentRow) =>
-    image?.info?.partitions.find(
-      (p) => p.index === (r.owner?.partition ?? r.spot?.partition)
+  /** 이미지 파일의 그 자리에는 암호화된 값이 있음 (어느 파일인지 찾기 전에도 알 수 있게 자리로 봄) */
+  const isUnlocked = (at: number) =>
+    image?.info?.partitions.some(
+      (p) => p.unlocked && at >= p.start && at < p.start + p.size
     );
   const open = async (r?: ContentRow) => {
     if (!r) return;
     const at = inFile(r);
     // 파일의 내용이 아닌 자리 (어느 파일에도 들지 않음, 파일 슬랙, MFT 레코드 안, 압축된 바이트):
     // 원시 이미지는 이미지 파일의 그 자리가 곧 디스크의 그 자리이므로 그리로
-    // (잠금을 푼 볼륨은 이미지 파일의 그 자리에 암호화된 값이 있으므로 아래의 미리보기로)
+    // (잠금을 푼 볼륨은 아래의 미리보기로)
     if (
       at === undefined &&
       r.disk !== undefined &&
       image?.info?.format === 'raw' &&
-      !partOf(r)?.unlocked
+      !isUnlocked(r.disk)
     ) {
       const shown = await showFile(image.file);
       if (shown) await showRange(shown, r.disk, r.match.length);
@@ -122,7 +123,8 @@ const ContentPanel: React.FC<{
       .filter(Boolean)
       .join(', ');
   const partitionOf = (r: ContentRow) => {
-    const p = partOf(r);
+    const index = r.owner?.partition ?? r.spot?.partition;
+    const p = image?.info?.partitions.find((x) => x.index === index);
     return p ? partitionName(p) : '';
   };
   const textOf = (r: ContentRow) => {
@@ -144,6 +146,8 @@ const ContentPanel: React.FC<{
 
   // 파일을 읽지 못하는 파티션: 디스크에 적힌 그대로만 찾음
   const rawOnly = image?.info ? unsearchedPartitions(image.info) : [];
+  // 복호화해 찾으므로 평문으로 남은 자리의 내용은 찾지 못함
+  const mixed = image?.info?.partitions.filter((p) => p.mixed) ?? [];
   // 끝까지 찾지 않았거나 읽지 못한 곳이 있음
   const incomplete =
     !!found &&
@@ -152,7 +156,8 @@ const ContentPanel: React.FC<{
       found.damaged > 0 ||
       unread > 0 ||
       found.capped ||
-      rawOnly.length > 0);
+      rawOnly.length > 0 ||
+      mixed.length > 0);
   const save = () => {
     if (!image || !found) return;
     const lines = csvLines([
@@ -268,6 +273,11 @@ const ContentPanel: React.FC<{
           {t('contentRawOnly', {
             names: rawOnly.map(partitionName).join(', '),
           })}
+        </Note>
+      )}
+      {found && mixed.length > 0 && (
+        <Note $bad>
+          {t('contentMixed', { names: mixed.map(partitionName).join(', ') })}
         </Note>
       )}
       {found?.capped && <Note $bad>{t('contentCapped')}</Note>}

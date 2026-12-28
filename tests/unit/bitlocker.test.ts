@@ -145,15 +145,79 @@ describe('BitLocker', () => {
     ).toBe('ICE disk');
   });
 
-  it('평문이 섞인 볼륨은 키가 맞아도 열지 않음', () => {
+  it('사용 중인 공간만 암호화한 볼륨: 아직 평문인 블록도 제대로 읽고, 삭제된 파일은 내용 불확실', () => {
+    const locked = lock({ usedOnly: true });
+    // 암호화한 것과 평문인 것이 정말 섞여 있음
+    const same = Array.from({ length: size / 512 }, (_, i) => {
+      const at = start + i * 512;
+      return locked.compare(plain, at, at + 512, at, at + 512) === 0;
+    });
+    expect(same.filter(Boolean).length).toBeGreaterThan(200);
+    expect(same.filter((v) => !v).length).toBeGreaterThan(200);
+
+    const { session } = disks.open([source(locked)]);
+    const { state, info } = disks.unlock(session, 1, PASSWORD);
+    expect(state).toBe('open');
+    expect(info!.partitions[0]).toMatchObject({ fs: 'fat12', mixed: true });
+    const whole = new Uint8Array(plain.length);
+    disks.raw(session, 0, whole);
+    expect(sha(whole)).toBe(sha(plain));
+    // 섹터 하나, 블록의 경계에 걸친 읽기도
+    for (const [at, length] of [
+      [start + 8192 + 65_536 - 100, 200],
+      [start + 8000, 700],
+    ]) {
+      const part = new Uint8Array(length);
+      disks.raw(session, at, part);
+      expect(sha(part)).toBe(sha(plain.subarray(at, at + length)));
+    }
+    const files = all(session).filter((e) => !e.dir);
+    expect(files.filter((e) => e.doubt === 'mixed')).toMatchObject([
+      { name: '_LD.TXT', deleted: true },
+    ]);
+  });
+
+  it('암호화되지 않은 자리가 있으면 볼륨에 적혀 있지 않아도 알림', () => {
+    const locked = lock();
+    // 비어 있던 자리를 SSD가 비운 것처럼 0으로
+    let gaps = 0;
+    for (let at = start + 1_000_000; at < start + size - 400_000; at += 512)
+      if (plain.subarray(at, at + 512).every((v) => !v)) {
+        locked.fill(0, at, at + 512);
+        gaps++;
+      }
+    expect(gaps).toBeGreaterThan(100);
+    const { session } = disks.open([source(locked)]);
+    const { info } = disks.unlock(session, 1, PASSWORD);
+    expect(info!.partitions[0].mixed).toBe(true);
+  });
+
+  it('어디가 평문인지 알 수 없는 볼륨은 키가 맞아도 열지 않음', () => {
     for (const [options, state] of [
-      [{ usedOnly: true }, 'usedOnly'],
+      [{ usedOnly: 'broken' }, 'usedOnly'],
       [{ state: 5 }, 'busy'],
     ] as const) {
       const { session } = disks.open([source(lock(options))]);
       expect(disks.unlock(session, 1, PASSWORD)).toEqual({ state });
       expect(disks.unlock(session, 1, '')).toEqual({ state });
     }
+    // 이동식 드라이브도 겉의 FAT32로 보이지 않고 이유를 알림
+    const volume = plain.subarray(start, start + size);
+    const { session, partitions } = disks.open([
+      source(bitLocker(volume, { toGo: true, usedOnly: true })),
+    ]);
+    expect(partitions).toMatchObject([{ index: 0, kind: 'BitLocker' }]);
+    expect(disks.unlock(session, 0, PASSWORD)).toEqual({ state: 'usedOnly' });
+  });
+
+  it('같은 볼륨을 거듭 풀어도 그대로 열림', () => {
+    const secret = { partition: 1, secret: PASSWORD };
+    const { session, partitions } = disks.open(
+      [source(lock())],
+      [secret, secret]
+    );
+    expect(partitions[0]).toMatchObject({ fs: 'fat12', unlocked: 'password' });
+    expect(disks.unlock(session, 1, '').state).toBe('open');
   });
 
   it('다시 열 때와, 이미지를 읽지 못했다가 이어질 때도 풀린 채로', () => {

@@ -132,6 +132,7 @@ export function useReport() {
                 const check = verifications[image.key];
                 const checked = check && 'md5' in check ? check : undefined;
                 const from = originOf(image.file);
+                const { unlocked, mixed } = unlockedText(image.info);
                 const skipped = (image.info?.partitions ?? []).filter((p) =>
                   skipsDeleted(p.fs)
                 );
@@ -175,7 +176,8 @@ export function useReport() {
                           names: skipped.map(partitionName).join(', '),
                         }),
                     ],
-                    [tDisk('unlocked'), unlockedText(image.info)],
+                    [tDisk('unlocked'), unlocked],
+                    [tDisk('exportCaution'), mixed],
                     [tDisk('md5Now'), checked?.md5],
                     [tDisk('sha1Now'), checked?.sha1],
                   ]),

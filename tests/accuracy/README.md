@@ -35,7 +35,7 @@ python3 tests/accuracy/mft_times.py case.E01 63 case.E01-search.csv '파티션 1
 ## BitLocker
 
 [cryptsetup의 시험 이미지](https://gitlab.com/cryptsetup/cryptsetup/-/blob/main/tests/bitlk-images.tar.xz)를 암호와 복구 키로 풀어, 볼륨 전체를 함께 든 정답(SHA-256)과 비교합니다.
-사용 중인 공간만 암호화한 이미지(`eow`, `clearkey`)는 `usedOnly`로 거절하는 것이 맞습니다.
+사용 중인 공간만 암호화한 이미지(`eow`, `clearkey`)는 암호화한 자리를 적은 표가 지워져 있어 `usedOnly`로 거절하는 것이 맞습니다.
 
 ```sh
 node tests/accuracy/bitlocker.mjs <풀어 둔 폴더>

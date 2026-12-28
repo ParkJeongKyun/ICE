@@ -25,13 +25,19 @@ const ascii = (b: Uint8Array, from: number, to: number) =>
   String.fromCharCode(...b.subarray(from, to));
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
 
+/** BitLocker 식별자의 앞부분: 볼륨 전체를 암호화함, 사용 중인 공간만 암호화함 */
+const TO_GO = [
+  '\x3b\xd6\x67\x49\x29\x2e\xd8\x4a',
+  '\x3b\x4d\xa8\x92\x80\xdd\x0e\x4d',
+];
+
 /** 엔진이 읽지 못하는 볼륨의 이름 (화면에 "지원하지 않는 파일시스템 (XFS)"처럼) */
 function volumeKind(b: Uint8Array): string {
   if (b.length < 2048) return '';
   if (
     ascii(b, 3, 11) === '-FVE-FS-' ||
     // 이동식 드라이브(BitLocker To Go)는 겉이 FAT32처럼 보이고 이 식별자로만 구별됨
-    ascii(b, 424, 432) === '\x3b\xd6\x67\x49\x29\x2e\xd8\x4a'
+    TO_GO.includes(ascii(b, 424, 432))
   )
     return 'BitLocker';
   if (ascii(b, 0, 6) === 'LUKS\xba\xbe') return 'LUKS';

@@ -134,7 +134,9 @@ export class Volume {
     readonly start: number,
     private kept: Kept = { items: [], doubts: new Map() },
     /** 엔진에서 이 볼륨을 가리키는 값 (APFS는 한 자리에 볼륨이 여럿) */
-    readonly handle = start
+    readonly handle = start,
+    /** 암호화되지 않은 자리가 섞인 BitLocker 볼륨 */
+    private mixed = false
   ) {
     this.info = engine.call('volume', image, handle);
     this.ntfs = this.info.fs === 'ntfs';
@@ -666,6 +668,8 @@ export class Volume {
       if (!shared) it.doubt ??= 'unknown';
       else if (shared.has(this.key(it, attr))) it.doubt = 'shared';
     }
+    // 평문으로 남은 자리에 있던 것이면 복호화해 엉뚱한 값이 됨
+    if (this.mixed && !it.overwritten) it.doubt ??= 'mixed';
   }
 
   /**

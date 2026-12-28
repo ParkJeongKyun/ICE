@@ -128,18 +128,45 @@ test('복구 키로 풀고, 엔진이 다시 시작돼도 풀린 채로', async 
   expect(html).not.toContain(RECOVERY.slice(0, 13));
 });
 
-test('보호가 일시 중지된 볼륨은 키 없이 열리고, 평문이 섞인 볼륨은 이유를 알림', async ({
+test('보호가 일시 중지된 볼륨은 키 없이 열리고, 열 수 없는 볼륨은 이유를 알림', async ({
   page,
 }) => {
   await open(page, { clearKey: true });
   await expect(node(page, unlocked)).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
 
-  await open(page, { usedOnly: true });
+  await open(page, { usedOnly: 'broken' });
   await expect(dialog(page)).toContainText(t.unlockStates.usedOnly);
   await expect(dialog(page).getByRole('textbox')).toHaveCount(0);
   await dialog(page).getByRole('button', { name: ko.common.close }).click();
   await expect(node(page, locked)).toBeVisible();
+});
+
+test('사용 중인 공간만 암호화한 볼륨: 열고, 삭제된 파일과 검색 결과에 주의를 표시', async ({
+  page,
+}) => {
+  await open(page, { usedOnly: true });
+  await enter(page, PASSWORD);
+  await expect(node(page, unlocked)).toBeVisible();
+  await expect(tree(page)).toContainText(t.mixedVolume);
+  await expect(
+    tree(page).getByRole('treeitem', { name: /_LD\.TXT/ })
+  ).toHaveAttribute('title', new RegExp(t.doubtHints.mixed.slice(0, 20)));
+  await expect(node(page, 'readme.txt')).not.toHaveAttribute(
+    'title',
+    new RegExp(t.doubt)
+  );
+
+  await page.getByRole('button', { name: t.searchAll }).click();
+  const panel = page.getByRole('region', { name: t.searchAll });
+  await panel.getByRole('button', { name: t.contents, exact: true }).click();
+  const input = page.getByRole('searchbox', { name: t.contentSearch });
+  await input.fill('ICE disk image test');
+  await input.press('Enter');
+  await expect(panel).toContainText('/readme.txt');
+  await expect(panel).toContainText(
+    t.contentMixed.replace('{names}', unlocked)
+  );
 });
 
 test.describe('휴대폰', () => {

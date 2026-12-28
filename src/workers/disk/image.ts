@@ -40,7 +40,10 @@ export class DiskImage {
   /** 마지막으로 읽은 압축 파일 (조각의 위치를 다시 읽지 않게) */
   private wof?: Wof;
   /** 잠금을 푼 BitLocker 볼륨: 시작 자리 → 푼 방법 */
-  private unlocked = new Map<number, DiskPartition['unlocked']>();
+  private unlocked = new Map<
+    number,
+    Pick<DiskPartition, 'unlocked' | 'mixed'>
+  >();
   /** 한 번이라도 E01의 손상된 조각을 읽음 */
   corrupt = false;
 
@@ -80,8 +83,7 @@ export class DiskImage {
     if (this.corrupt) this.layout.notes.push('startCorrupt');
     if (this.info.read_errors) this.layout.notes.push('readErrors');
     for (const p of this.layout.partitions) {
-      const by = this.unlocked.get(p.start);
-      if (by) p.unlocked = by;
+      Object.assign(p, this.unlocked.get(p.start));
       if (p.fs && !p.label) {
         const label = this.guard(() => this.volume(p.index).label()).result;
         if (label) p.label = label;
@@ -95,26 +97,28 @@ export class DiskImage {
    */
   unlock(index: number, secret: string): DiskUnlockResult {
     const p = this.layout.partitions.find((q) => q.index === index);
+    // 거듭 풀어도 그대로 (다시 여는 중에 겹쳐 물을 수 있음)
+    if (p?.unlocked) return { state: 'open' };
     if (p?.kind !== 'BitLocker') throw new EngineError('not a locked volume');
     const { start, size } = p;
     const { result } = this.guard(() =>
       this.engine.unlock(this.id, { start, size, secret: withDashes(secret) })
     );
-    const { state, text } = result;
+    const { state, text, mixed } = result;
     if (state !== 'open') {
       const keyId = /[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}/i.exec(
         text
       )?.[0];
       return { state, ...(keyId && { keyId }) };
     }
-    this.unlocked.set(
-      start,
-      /recovery/i.test(text)
+    this.unlocked.set(start, {
+      unlocked: /recovery/i.test(text)
         ? 'recovery'
         : /password/i.test(text)
           ? 'password'
-          : 'clear'
-    );
+          : 'clear',
+      ...(mixed && { mixed }),
+    });
     this.readLayout();
     return { state };
   }
@@ -181,11 +185,18 @@ export class DiskImage {
       let kept = this.kept.get(index);
       if (!kept)
         this.kept.set(index, (kept = { items: [], doubts: new Map() }));
-      const { start, volume: order = 0 } = this.partition(index);
+      const { start, volume: order = 0, mixed } = this.partition(index);
       this.engine.number('faults', this.id);
       let failed: { error: unknown } | undefined;
       try {
-        volume = new Volume(this.engine, this.id, start, kept, start + order);
+        volume = new Volume(
+          this.engine,
+          this.id,
+          start,
+          kept,
+          start + order,
+          mixed
+        );
       } catch (error) {
         failed = { error };
       }

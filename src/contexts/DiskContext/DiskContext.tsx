@@ -1261,17 +1261,23 @@ export const usePartitionName = () => {
   );
 };
 
-/** 잠금을 풀어 본 파티션과 푼 방법 (보고서와 내보낸 목록에 남김) */
+/** 보고서와 내보낸 목록에 남길 것: 잠금을 푼 파티션과 푼 방법, 내용을 확신할 수 없는 볼륨 */
 export const useUnlockedText = () => {
   const t = useTranslations('diskExplorer');
   const name = usePartitionName();
   return useCallback(
-    (info?: Pick<DiskImageInfo, 'partitions'> | null) =>
-      (info?.partitions ?? [])
-        .flatMap((p) =>
-          p.unlocked ? `${name(p)}: ${t(`unlockedBy.${p.unlocked}`)}` : []
-        )
-        .join(', '),
+    (info?: Pick<DiskImageInfo, 'partitions'> | null) => {
+      const all = info?.partitions ?? [];
+      const mixed = all.filter((p) => p.mixed).map(name);
+      return {
+        unlocked: all
+          .flatMap((p) =>
+            p.unlocked ? `${name(p)}: ${t(`unlockedBy.${p.unlocked}`)}` : []
+          )
+          .join(', '),
+        mixed: mixed.length ? `${mixed.join(', ')}: ${t('mixedVolume')}` : '',
+      };
+    },
     [name, t]
   );
 };
