@@ -1,46 +1,32 @@
-- **Content search**
-  - A hit inside an unreadable partition no longer makes the whole search fail.
-  - The preview opens when you select a row and marks the line of the hit.
-  - On dd images, hits in unallocated space, file slack or an MFT record open at that disk offset.
-- **Hex viewer**
-  - A full row fits on 1280–1440 px screens.
-  - New keys: PageUp/PageDown, Ctrl+Home/End, Ctrl+A, Ctrl+C. Hex is copied in upper case.
-  - Right-click acts on the byte you clicked.
-- **File names**
-  - Hidden characters such as direction overrides, line breaks and soft hyphens are shown as `[U+202E]`.
-  - Leading and repeated spaces are kept.
-- **Layout**
-  - Side panels can no longer squeeze out the center. On tablets, the panel edges can be dragged by touch.
-  - Dialogs keep keyboard focus inside and return it when closed.
-  - Middle-click closes a tab.
-- **Changed**
-  - MIME type shows only what the signature tells. The browser's guess from the extension is no longer used, so plain text is `application/octet-stream`.
-  - PE timestamps follow the time zone setting.
+- **BitLocker**
+  - Unlock BitLocker volumes with the password or the 48-digit recovery key, BitLocker To Go included. Browsing, searching and exporting then work as on any other volume.
+  - The key is never saved. The report records only how the volume was unlocked.
+  - If only the used space is encrypted, deleted files are marked **content uncertain**.
+  - Not supported: volumes protected only by a TPM or a `.BEK` file, and volumes acquired while the whole volume was being encrypted or decrypted.
+- **AI agent tools (WebMCP, experimental)**
+  - New: content search of a whole disk, YARA, E01 integrity check, search for folders from before a format, and bookmarks. Notes written by the AI start with `[AI]`.
+- **Fixed**
+  - Opening some volumes could hang.
+  - Damaged folder sizes on ext, UFS and CD images could take very long or use too much memory.
+  - The note about a damaged start of a volume no longer appears when another part of the E01 is damaged.
 
-ICE is not a certified tool. Check important results with another tool. ([Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits))
+BitLocker was checked against public test images, not yet against a real Windows system disk. ICE is not a certified tool. Check important results with another tool. ([Accuracy and Limits](https://docs.ice-forensic.com/en/ice/guide#accuracy-and-limits))
 
 <details>
 <summary>한국어</summary>
 
-- **내용 검색**
-  - 읽을 수 없는 파티션에서 검색어가 나와도 검색 전체가 실패하지 않음
-  - 미리보기는 줄을 고르면 열리고, 찾은 줄을 표시
-  - dd 이미지에서 비할당 영역, 파일 슬랙, MFT 레코드의 결과를 열면 그 디스크 오프셋으로 이동
-- **헥스 뷰어**
-  - 1280~1440px 화면에서 한 줄이 잘리지 않음
-  - PageUp/PageDown, Ctrl+Home/End, Ctrl+A, Ctrl+C 추가. Hex 문자열은 대문자로 복사
-  - 오른쪽 클릭은 누른 바이트에 동작
-- **파일 이름**
-  - 방향 전환 문자, 줄 바꿈, 부드러운 하이픈 같은 숨은 문자를 `[U+202E]`처럼 표시
-  - 앞 공백과 연속 공백을 그대로 표시
-- **화면**
-  - 옆 칸을 넓혀도 가운데가 사라지지 않음. 태블릿에서 옆 칸 경계를 손가락으로 조절
-  - 창을 열면 초점이 창 안에 머물고, 닫으면 원래 자리로 돌아감
-  - 탭을 가운데 단추로 닫기
-- **변경**
-  - MIME 타입은 시그니처로 판별한 것만 표시. 브라우저가 확장자로 추정한 값을 쓰지 않아 일반 텍스트는 `application/octet-stream`
-  - PE 타임스탬프가 시간대 설정을 따름
+- **BitLocker**
+  - 암호나 48자리 복구 키로 BitLocker 볼륨의 잠금을 해제 (BitLocker To Go 포함). 이후 탐색, 검색, 내보내기는 일반 볼륨과 같음
+  - 키는 저장하지 않고, 보고서에는 해제 방법만 기록
+  - 사용 중인 공간만 암호화한 볼륨의 삭제된 파일은 **내용 불확실**로 표시
+  - 미지원: TPM이나 `.BEK` 파일로만 보호된 볼륨, 전체를 암호화하거나 해제하던 중에 획득한 볼륨
+- **AI 에이전트 도구 (WebMCP, 실험 기능)**
+  - 디스크 전체의 내용 검색, YARA, E01 무결성 검증, 포맷 이전 폴더 검색, 북마크 추가. AI가 쓴 메모는 `[AI]`로 시작
+- **수정**
+  - 일부 볼륨을 열 때 멈추던 문제
+  - 폴더 크기가 손상된 ext, UFS, CD 이미지에서 오래 걸리거나 메모리를 많이 쓰던 문제
+  - E01의 다른 부분이 손상되었는데 볼륨의 시작 부분이 손상되었다고 안내하던 문제
 
-ICE는 공인 인증을 받은 도구가 아닙니다. 중요한 결과는 다른 도구로도 확인하세요. ([엔진과 신뢰도](https://docs.ice-forensic.com/ko/ice/guide/accuracy))
+BitLocker는 공개 시험 이미지로 확인했고, 실제 Windows 설치 디스크로는 아직 확인하지 못했습니다. ICE는 공인 인증을 받은 도구가 아닙니다. 중요한 결과는 다른 도구로도 확인하세요. ([엔진과 신뢰도](https://docs.ice-forensic.com/ko/ice/guide/accuracy))
 
 </details>
