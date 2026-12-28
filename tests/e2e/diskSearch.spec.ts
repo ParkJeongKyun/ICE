@@ -159,11 +159,16 @@ test('폴더에서 보기는 그 파일에, 상위 폴더로 올라가면 나온
     const row = page.locator(`[id="${id}"]`);
     // 가는 도중의 줄은 건너뜀 (다 가서 보이는 자리에 놓인 줄만)
     const seen = await row
-      .evaluate((el) => {
-        const { top, bottom } = el.getBoundingClientRect();
-        const box = el.closest('[role="grid"]')!.getBoundingClientRect();
-        return top >= box.top && bottom <= box.bottom;
-      })
+      .evaluate(
+        (el) => {
+          const { top, bottom } = el.getBoundingClientRect();
+          const box = el.closest('[role="grid"]')!.getBoundingClientRect();
+          return top >= box.top && bottom <= box.bottom;
+        },
+        undefined,
+        // 옮겨 가기 전의 줄은 화면에서 사라지므로 오래 기다리지 않고 다시 봄
+        { timeout: 1000 }
+      )
       .catch(() => false);
     if (!seen) return null;
     return (await row.getByRole('gridcell').first().innerText()).trim();
