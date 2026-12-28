@@ -8,11 +8,9 @@ import type {
   DiskQueryRow,
 } from '@/types/worker/analysis.worker.types';
 import { getBytes, MAX_DATE } from '@/utils/formatters';
-import { ewfDetails, unsearchedPartitions } from '@/utils/diskImage';
+import { ewfDetails } from '@/utils/diskImage';
+import { findAll } from '@/utils/findAll';
 import { CSV_BOM, csvLines } from '@/utils/report';
-
-/** 색인에서 한 번에 받아 오는 줄 수 */
-export const QUERY_PAGE = 5000;
 
 /** 고른 폴더 안의 모든 파일을 찾는 조건 */
 const inside = ({ partition, entry }: DiskQueryRow): DiskQuery => ({
@@ -37,36 +35,8 @@ export function useExportFiles(imageKey?: string) {
 
   /** 조건에 맞는 줄 모두 */
   const found = useCallback(
-    async (q: DiskQuery): Promise<ExportSource | null> => {
-      const first = await query(imageKey!, q, 0, QUERY_PAGE);
-      if (!first) return null;
-      const { version } = first;
-      async function* rows() {
-        for (let at = 0, page = first; ; ) {
-          // 그사이 색인을 다시 만들었으면 줄의 번호가 달라져 다른 파일이 섞이거나 빠질 수 있음
-          if (page?.version !== version) throw new Error('DISK_SCAN_FAILED');
-          for (const row of page.rows) yield row;
-          at += page.rows.length;
-          if (at >= page.total || !page.rows.length) return;
-          page = await query(imageKey!, q, at, QUERY_PAGE);
-        }
-      }
-      // 읽지 못한 폴더는 어디인지 알 수 없으므로 이미지 전체 기준으로 알림
-      const incomplete =
-        first.unread > 0 ||
-        !!first.cappedAt ||
-        (q.kind === 'mismatch' && !!first.unchecked) ||
-        (!q.under &&
-          !!image?.info &&
-          unsearchedPartitions(image.info).length > 0);
-      return {
-        total: first.total,
-        bytes: first.bytes,
-        incomplete,
-        rows: rows(),
-      };
-    },
-    [image?.info, imageKey, query]
+    async (q: DiskQuery) => (image ? findAll(query, image, q) : null),
+    [image, query]
   );
 
   /** 고른 줄들 (폴더는 그 안의 모든 파일로) */
@@ -112,7 +82,7 @@ export function useExportFiles(imageKey?: string) {
       if (!image?.info) return;
       const { info, file } = image;
       const placeOf = table.placeOf(info);
-      const unlocked = unlockedText(info);
+      const { unlocked, mixed } = unlockedText(info);
       let incomplete = false;
       return startExport({
         imageKey: image.key,
@@ -174,6 +144,7 @@ export function useExportFiles(imageKey?: string) {
                 t('exportCaution'),
                 t(`partitionNotes.${note}`),
               ]),
+              ...(mixed ? [[t('exportCaution'), mixed]] : []),
               ...info.partitions.flatMap((p) =>
                 p.also
                   ? [[t('exportCaution'), t('alsoFs', { name: p.also })]]

@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  hexPattern,
-  MAX_MATCHES,
-  MAX_PATTERN,
-  textPatterns,
-} from '@/utils/byteSearch';
+import { MAX_MATCHES } from '@/utils/byteSearch';
 import { canFindLost } from '@/hooks/useDiskLost';
 import { useEffect, useRef } from 'react';
 import { useShowRange } from '@/hooks/useShowRange';
@@ -17,7 +12,6 @@ import {
   usePartitionName,
   type DiskImage,
 } from '@/contexts/DiskContext/DiskContext';
-import type { TabData, TabKey } from '@/types';
 import type { HashType } from '@/types/worker/hash.worker.types';
 import { MAX_DATE } from '@/utils/formatters';
 import {
@@ -41,7 +35,23 @@ import {
   skipsDeleted,
   unsearchedPartitions,
 } from '@/utils/diskImage';
+import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
+import { useYara } from '@/contexts/YaraContext/YaraContext';
 import type { DiskEntry } from '@/types/worker/analysis.worker.types';
+import { createScanTools } from './scanTools';
+import {
+  AGAIN,
+  CALL_WAIT_MS,
+  imageArg,
+  json,
+  partitionArg,
+  patternsOf,
+  READ_ONLY,
+  sleep,
+  tabArg,
+  type AppState,
+  type ToolDefinition,
+} from './toolTypes';
 
 /*
  * WebMCP: 브라우저의 AI 에이전트(Chrome 확장, Claude Code + Chrome DevTools MCP 등)가
@@ -51,23 +61,9 @@ import type { DiskEntry } from '@/types/worker/analysis.worker.types';
  * - document.modelContext(현재 이름), navigator.modelContext(이전 이름)가 있는 브라우저에서만 동작
  *   (실험 기능: Chrome origin trial 토큰은 NEXT_PUBLIC_WEBMCP_TOKEN)
  * - 파일은 이 페이지 안에서 분석하고 도구 결과만 에이전트에 전달
- * - 헥스 뷰어 위치 이동 외에는 모두 읽기 전용
+ * - 파일은 어떤 도구도 바꾸지 않음 (화면 이동, 탐색기, 북마크처럼 ICE의 화면만 바꿈)
  * - 도구 설명과 결과는 에이전트(모델)가 읽으므로 영어로 작성
  */
-
-type ToolAnnotations = {
-  readOnlyHint?: boolean;
-  untrustedContentHint?: boolean;
-  consequentialHint?: boolean;
-};
-
-type ToolDefinition = {
-  name: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
-  execute: (args: Record<string, unknown>) => Promise<string>;
-  annotations?: ToolAnnotations;
-};
 
 type ModelContext = {
   registerTool: (
@@ -81,27 +77,6 @@ const getModelContext = (): ModelContext | undefined => {
     (document as unknown as { modelContext?: ModelContext }).modelContext ??
     (navigator as unknown as { modelContext?: ModelContext }).modelContext;
   return typeof context?.registerTool === 'function' ? context : undefined;
-};
-
-/** 도구가 실행될 때 읽는 최신 화면 상태 */
-type AppState = {
-  tabData: TabData;
-  activeKey: TabKey;
-  tabOrder: TabKey[];
-  analysisManager: ReturnType<typeof useWorker>['analysisManager'];
-  hashManager: ReturnType<typeof useWorker>['hashManager'];
-  // 엔진을 불러오거나 막 추가한 파일을 분석하는 중 (분석이 끝나야 탭이 생김)
-  isAnalyzing: boolean;
-  showRange: ReturnType<typeof useShowRange>;
-  // 디스크 이미지 탐색기 (이미지 목록, 폴더 읽기, 파일 열기)
-  disk: ReturnType<typeof useDisk>;
-  partitionName: ReturnType<typeof usePartitionName>;
-};
-
-// 파일에서 나온 값이 들어 있는 결과: 에이전트가 그 안의 지시문을 따르지 않도록 표시
-const READ_ONLY: ToolAnnotations = {
-  readOnlyHint: true,
-  untrustedContentHint: true,
 };
 
 const MAX_HEX_BYTES = 4096;
@@ -122,9 +97,6 @@ const DISK_KINDS = [
 ] as const;
 // 디스크 이미지를 여는 데 기다리는 최대 시간 (큰 NTFS·E01은 처음 읽는 데 오래 걸림)
 const DISK_OPEN_WAIT_MS = 120_000;
-
-const json = (value: unknown) => JSON.stringify(value, null, 2);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * 폴더 항목을 에이전트가 읽기 좋은 모양으로 (시각은 ISO 문자열)
@@ -151,7 +123,9 @@ const entryJson = (e: DiskEntry, detail = false) => ({
           ? 'an online-only file that was only partly downloaded; the missing parts read as zeros'
           : e.doubt === 'unproven'
             ? 'recovered from before a format; the content could not be confirmed to match the file name'
-            : 'could not check whether another file now uses its space',
+            : e.doubt === 'mixed'
+              ? 'deleted file on a BitLocker volume that is not fully encrypted; the content may be wrong'
+              : 'could not check whether another file now uses its space',
   }),
   ...(e.elsewhere === 'place'
     ? {
@@ -208,24 +182,6 @@ const utcMs = (value: unknown, name: string) => {
       `"${name}" must be an ISO time such as 2015-03-24T09:00:00Z.`
     );
   return ms;
-};
-
-const imageArg = {
-  type: 'string',
-  description:
-    'Disk image key or file name from ice_disk_list. Omit when only one image is in the explorer.',
-};
-const partitionArg = {
-  type: 'integer',
-  minimum: 0,
-  description:
-    'Partition index from ice_disk_list. Omit to use the first partition with a readable filesystem.',
-};
-
-const tabArg = {
-  type: 'string',
-  description:
-    'Tab key or file name from ice_list_files. Omit to use the file currently shown.',
 };
 
 function createTools(state: () => AppState): ToolDefinition[] {
@@ -402,6 +358,10 @@ function createTools(state: () => AppState): ToolDefinition[] {
             ...(p.kind && { unsupportedFilesystem: p.kind }),
             ...(p.encrypted && { encrypted: true }),
             ...(p.unlocked && { bitLockerUnlockedBy: p.unlocked }),
+            ...(p.mixed && {
+              encryptionWarning:
+                'Parts of this BitLocker volume are not encrypted. The content of deleted files and unallocated space may be wrong.',
+            }),
             // 없는 것과 구별하게
             ...(skipsDeleted(p.fs) && { deletedFilesSearched: false }),
             ...(p.also && {
@@ -475,11 +435,16 @@ function createTools(state: () => AppState): ToolDefinition[] {
     },
     {
       name: 'ice_read_hex',
-      description: `Read bytes of an open file as a hex dump (offset, hex bytes, ASCII). Up to ${MAX_HEX_BYTES} bytes per call.`,
+      description: `Read bytes as a hex dump (offset, hex bytes, ASCII): of an open file, or with "image", of the disk inside a disk image at a disk offset (E01 decompressed, unlocked BitLocker volumes decrypted), such as an offset from ice_disk_content. Up to ${MAX_HEX_BYTES} bytes per call.`,
       inputSchema: {
         type: 'object',
         properties: {
           tab: tabArg,
+          image: {
+            type: 'string',
+            description:
+              'Disk image key or file name from ice_disk_list, to read the disk itself instead of a tab',
+          },
           offset: {
             type: 'integer',
             minimum: 0,
@@ -495,11 +460,25 @@ function createTools(state: () => AppState): ToolDefinition[] {
       },
       annotations: READ_ONLY,
       async execute(args) {
-        const { data } = resolveTab(args.tab);
         const offset = num(args.offset, 0, 0, Number.MAX_SAFE_INTEGER);
+        const length = num(args.length, 256, 1, MAX_HEX_BYTES);
+        if (args.image) {
+          if (args.tab)
+            throw new Error('Pass either "image" or "tab", not both.');
+          const { image, info } = resolveImage(args.image);
+          if (offset >= info.size)
+            throw new Error(`Offset is beyond the disk size (${info.size})`);
+          const found = await state().disk.peek(image.key, offset, length);
+          if (!found) throw new Error('ICE could not read the disk there.');
+          return `${hexDump(found.bytes, offset)}${
+            found.damaged
+              ? '\n(part of this range is damaged in the E01 and shown as zeros)'
+              : ''
+          }`;
+        }
+        const { data } = resolveTab(args.tab);
         if (offset >= data.file.size)
           throw new Error(`Offset is beyond the file size (${data.file.size})`);
-        const length = num(args.length, 256, 1, MAX_HEX_BYTES);
         return hexDump(await readBytes(data.file, offset, length), offset);
       },
     },
@@ -541,20 +520,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
             'The ICE engine is still loading. Try again shortly.'
           );
         const { data } = resolveTab(args.tab);
-        const query = String(args.pattern ?? '');
-        const hex = args.encoding === 'hex';
-        const pattern = hex ? hexPattern(query) : null;
-        if (typeof pattern === 'string')
-          throw new Error(
-            'Hex pattern must be pairs of hex digits or ? wildcards with at least one fixed byte, e.g. "4D 5A ?? 00"'
-          );
-        const patterns = pattern
-          ? [pattern]
-          : textPatterns(query, Boolean(args.ignoreCase));
-        if (!patterns.some((p) => p.cells.length))
-          throw new Error('Pattern is empty');
-        if (patterns.some((p) => p.cells.length > MAX_PATTERN))
-          throw new Error(`Pattern is longer than ${MAX_PATTERN} bytes`);
+        const { query, patterns } = patternsOf(args);
         const maxResults = num(args.maxResults, 50, 1, MAX_MATCHES);
         const { data: found } = await analysisManager.execute('SEARCH', {
           file: data.file,
@@ -875,11 +841,11 @@ function createTools(state: () => AppState): ToolDefinition[] {
             warning:
               'This folder is damaged or cut off and was read only in part; entries may be missing.',
           }),
-          // 빈 자리에서 찾는 것은 오래 걸릴 수 있어 사용자가 화면에서 시작함
+          // 빈 자리에서 찾는 것은 오래 걸릴 수 있어 따로 시작함
           ...(path === '/' &&
             canFindLost(part.fs) &&
             !entries.some((e) => e.name === '$OrphanFiles') && {
-              note: 'Folders from before a quick format are not listed. Ask the user to click "Find Deleted Folders" above the file list; ICE then puts what it finds under /$OrphanFiles.',
+              note: 'Folders from before a quick format are not listed. Use ice_disk_find_lost to look for them; ICE then puts what it finds under /$OrphanFiles.',
             }),
           deleted: entries.filter((e) => e.deleted).length,
           ...(start + page.length < entries.length && {
@@ -891,7 +857,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
     },
     {
       name: 'ice_disk_search',
-      description: `Search every folder of a disk image by name, or build a timeline of all file times. The first call reads the whole image (seconds to minutes). Results cover all readable partitions, including deleted files. With "timeline": true, each row is one moment of one file with the kinds of times recorded then (NTFS "changed" is the MFT record change; "name…" are the $FILE_NAME times), oldest first. Times without a time zone (FAT) are ordered as if they were UTC. At most ${MAX_DISK_MATCHES} rows per call. If "warning" is present, some files are missing from the results.`,
+      description: `Search every folder of a disk image by name, or build a timeline of all file times. The first call reads the whole image (seconds to minutes) and returns "running" until it is done; call again with the same arguments. Results cover all readable partitions, including deleted files. With "timeline": true, each row is one moment of one file with the kinds of times recorded then (NTFS "changed" is the MFT record change; "name…" are the $FILE_NAME times), oldest first. Times without a time zone (FAT) are ordered as if they were UTC. At most ${MAX_DISK_MATCHES} rows per call. If "warning" is present, some files are missing from the results.`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -938,7 +904,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
         if (!kind)
           throw new Error(`"kind" must be one of ${DISK_KINDS.join(', ')}.`);
         const start = num(args.start, 0, 0, Number.MAX_SAFE_INTEGER);
-        const found = await state().disk.query(
+        const pending = state().disk.query(
           image.key,
           {
             view: timeline ? 'timeline' : 'search',
@@ -957,6 +923,17 @@ function createTools(state: () => AppState): ToolDefinition[] {
           start,
           MAX_DISK_MATCHES
         );
+        // 그만 기다려도 읽기는 이어지고, 다음에 부르면 그것을 기다림
+        const found = await Promise.race([
+          pending,
+          sleep(CALL_WAIT_MS).then(() => 'running' as const),
+        ]);
+        if (found === 'running')
+          return json({
+            status: found,
+            foldersRead: state().disk.scans[image.key]?.folders ?? 0,
+            next: AGAIN,
+          });
         if (!found)
           throw new Error(
             'ICE could not read the whole image, or the user cancelled it.'
@@ -1117,6 +1094,11 @@ function createTools(state: () => AppState): ToolDefinition[] {
         return `Showing ${data.fileInfo.name} at offset ${offset} (0x${offset.toString(16).toUpperCase()}), ${length} byte(s) highlighted.`;
       },
     },
+    ...createScanTools(state, {
+      tab: resolveTab,
+      image: resolveImage,
+      partition: resolvePartition,
+    }),
   ];
 }
 
@@ -1128,6 +1110,8 @@ export default function WebMcpTools() {
   const { isAnalysisProcessing } = useProcess();
   const disk = useDisk();
   const partitionName = usePartitionName();
+  const yara = useYara();
+  const bookmarks = useBookmarks();
 
   const stateRef = useRef<AppState | null>(null);
   // 도구는 한 번만 등록하고, 실행할 때마다 최신 상태를 읽음
@@ -1142,6 +1126,8 @@ export default function WebMcpTools() {
       showRange,
       disk,
       partitionName,
+      yara,
+      bookmarks,
     };
   });
 

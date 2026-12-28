@@ -67,8 +67,11 @@ interface BookmarkContextType {
   resume: (key: string) => Promise<LoadResult | null>;
   /** 해시를 계산하는 중인 북마크 */
   hashing: ReadonlySet<string>;
-  /** 지금 탭의 파일(range면 그 범위)을 북마크 */
-  add: (range?: { offset: number; length: number }) => Promise<void>;
+  /** 지금 탭(주면 그 탭)의 파일이나 그 범위를 북마크 */
+  add: (
+    range?: { offset: number; length: number },
+    options?: { tab?: TabKey; note?: string }
+  ) => Promise<'added' | 'exists' | 'failed'>;
   setNote: (id: string, note: string) => void;
   remove: (id: string) => void;
   /** 북마크한 파일이 열린 탭 (없거나 어느 것인지 알 수 없으면 undefined) */
@@ -104,7 +107,7 @@ const BookmarkContext = createContext<BookmarkContextType | undefined>(
 export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { tabData, activeKey, activeData } = useTab();
+  const { tabData, activeKey } = useTab();
   const { images, files, showFile, listFolder, openFile } = useDisk();
   const { hashManager } = useWorker();
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -262,9 +265,13 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const add = useCallback(
-    async (range?: { offset: number; length: number }) => {
-      if (!activeData) return;
-      const { file } = activeData;
+    async (
+      range?: { offset: number; length: number },
+      { tab = activeKey, note = '' }: { tab?: TabKey; note?: string } = {}
+    ) => {
+      const data = tabData[tab];
+      if (!data) return 'failed';
+      const { file } = data;
       let bytes: Uint8Array = new Uint8Array();
       if (range) {
         try {
@@ -273,7 +280,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
         } catch {
           // 연 뒤에 파일을 옮기거나 지움
           eventBus.emit('toast', { code: 'BOOKMARK_READ_FAILED' });
-          return;
+          return 'failed';
         }
       }
       // 같은 파일·범위를 두 번 담지 않게 (내용이 달라졌다고 적힌 것은 다시 담을 수 있음)
@@ -282,23 +289,27 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
           !b.changed &&
           b.range?.offset === range?.offset &&
           b.range?.length === range?.length &&
-          tabOf(b) === activeKey
+          tabOf(b) === tab
       );
       if (known) {
         eventBus.emit('toast', { code: 'BOOKMARK_EXISTS' });
-        return;
+        return 'exists';
       }
-      const imageKey = activeData.diskSource?.imageKey;
-      const bookmark = createBookmark(
-        activeData,
-        range && { ...range, bytes },
-        images.find((i) => i.key === imageKey)?.info?.size
-      );
-      links.current.set(bookmark.id, { tabKey: activeKey, imageKey });
+      const imageKey = data.diskSource?.imageKey;
+      const bookmark = {
+        ...createBookmark(
+          data,
+          range && { ...range, bytes },
+          images.find((i) => i.key === imageKey)?.info?.size
+        ),
+        note,
+      };
+      links.current.set(bookmark.id, { tabKey: tab, imageKey });
       change((list) => [...list, bookmark]);
       if (file.size <= AUTO_HASH_BYTES) void hash(bookmark, file);
+      return 'added';
     },
-    [activeData, activeKey, images, change, hash, tabOf]
+    [tabData, activeKey, images, change, hash, tabOf]
   );
 
   /** 탭을 닫았어도 탐색기에 남은 일반 파일 (둘 이상이면 어느 것인지 알 수 없음) */

@@ -6,6 +6,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import ko from '../../src/locales/ko/translation.json';
+import { lockPartition, PASSWORD } from '../fixtures/bitlocker';
 import {
   EXIF_MAKE,
   EXIF_MODEL,
@@ -19,10 +21,15 @@ import {
 test.use({ launchOptions: { args: ['--enable-features=WebMCP'] } });
 
 const TOOLS = [
+  'ice_bookmark_add',
+  'ice_bookmark_list',
   'ice_disk_add',
+  'ice_disk_content',
+  'ice_disk_find_lost',
   'ice_disk_list',
   'ice_disk_open',
   'ice_disk_search',
+  'ice_disk_verify',
   'ice_get_metadata',
   'ice_get_pe',
   'ice_hash',
@@ -31,6 +38,7 @@ const TOOLS = [
   'ice_search',
   'ice_show_offset',
   'ice_strings',
+  'ice_yara',
 ];
 
 /** 에이전트처럼 도구를 찾아 실행하고 결과 문자열을 돌려받음 */
@@ -72,7 +80,7 @@ test.describe('WebMCP 도구', () => {
     test.skip(!supported, 'WebMCP 미지원 브라우저');
   });
 
-  test('도구 12개 등록, 화면 이동·디스크 추가·열기 외에는 읽기 전용', async ({
+  test('도구 18개 등록, 화면을 바꾸는 것 외에는 읽기 전용', async ({
     page,
   }) => {
     const tools = await page.evaluate(async () =>
@@ -89,8 +97,15 @@ test.describe('WebMCP 도구', () => {
       ).map((t) => ({ name: t.name, readOnly: t.annotations?.readOnlyHint }))
     );
     expect(tools.map((t) => t.name).sort()).toEqual(TOOLS);
-    // 파일은 바꾸지 않지만 화면(헥스 뷰어 위치, 탐색기, 새 탭)을 바꾸는 도구
-    const changesView = ['ice_show_offset', 'ice_disk_add', 'ice_disk_open'];
+    // 파일은 바꾸지 않지만 화면(헥스 뷰어 위치, 탐색기, 새 탭, 규칙, 북마크)을 바꾸는 도구
+    const changesView = [
+      'ice_show_offset',
+      'ice_disk_add',
+      'ice_disk_open',
+      'ice_disk_find_lost',
+      'ice_yara',
+      'ice_bookmark_add',
+    ];
     for (const tool of tools)
       expect(tool.readOnly, tool.name).toBe(!changesView.includes(tool.name));
   });
@@ -265,6 +280,176 @@ test.describe('WebMCP 도구', () => {
     );
   });
 
+  test('디스크 전체의 내용 검색, YARA, 삭제된 폴더 검색', async ({ page }) => {
+    const image = readFileSync(FIXTURES.disk);
+    const word = 'ICE disk image test';
+    const at = image.indexOf(word);
+    // 첫 파티션 끝의 빈 클러스터
+    const free = 2 * 1024 * 1024 - 512 * 8;
+    image.write('evil.example', free, 'utf16le');
+    await openFile(page, { name: 'disk.img', mimeType: '', buffer: image });
+    await expect
+      .poll(() => runTool(page, 'ice_disk_list'))
+      .toContain('"status": "open"');
+
+    expect(
+      await runJson(page, 'ice_disk_content', {
+        pattern: word.toLowerCase(),
+        ignoreCase: true,
+      })
+    ).toMatchObject({
+      status: 'done',
+      total: 1,
+      warning: expect.stringContaining('partitions 2'),
+      rows: [
+        {
+          diskOffset: at,
+          partition: 1,
+          path: '/readme.txt',
+          fileOffset: 0,
+          text: expect.stringContaining(`[${word}]`),
+        },
+      ],
+    });
+    // 다른 검색으로 바로 이어도 앞의 결과가 섞이지 않음
+    const found = await runJson(page, 'ice_disk_content', {
+      pattern: 'evil.example',
+    });
+    expect(found).toMatchObject({
+      total: 1,
+      rows: [{ diskOffset: free, encoding: 'UTF-16LE' }],
+    });
+    expect(found.rows[0].area).toContain('unallocated');
+    expect(
+      await runTool(page, 'ice_read_hex', {
+        image: 'disk.img',
+        offset: at,
+        length: 16,
+      })
+    ).toContain('ICE disk image t');
+    expect(
+      await runTool(page, 'ice_disk_content', { pattern: 'x', encoding: 'hex' })
+    ).toContain('pairs of hex digits');
+
+    // 규칙이 없으면 알리고, 잘못된 규칙은 이유를
+    expect(await runTool(page, 'ice_yara', { image: 'disk.img' })).toContain(
+      'No usable YARA rules'
+    );
+    expect(
+      await runTool(page, 'ice_yara', {
+        image: 'disk.img',
+        rules: 'rule bad { condition: nothing_here }',
+      })
+    ).toContain('nothing_here');
+    const rules = `rule text : note { strings: $a = "${word}" condition: $a }`;
+    expect(
+      await runJson(page, 'ice_yara', { image: 'disk.img', rules })
+    ).toMatchObject({
+      status: 'done',
+      matchedFiles: 1,
+      files: [
+        {
+          path: '/readme.txt',
+          matches: [
+            {
+              rule: 'text',
+              tags: ['note'],
+              strings: [{ id: '$a', offsets: [0] }],
+            },
+          ],
+        },
+      ],
+    });
+    // 대상을 바꾸면 앞의 결과가 아니라 다시 검사한 결과
+    expect(
+      await runJson(page, 'ice_yara', { image: 'disk.img', path: '*.JPG' })
+    ).toMatchObject({ scanned: 1, matchedFiles: 0 });
+    const { tab } = await runJson(page, 'ice_disk_open', {
+      path: '/readme.txt',
+    });
+    expect(await runJson(page, 'ice_yara', { tab })).toMatchObject({
+      file: 'readme.txt',
+      matches: [{ rule: 'text' }],
+    });
+
+    expect(await runJson(page, 'ice_disk_find_lost')).toMatchObject({
+      status: 'done',
+      partition: 1,
+    });
+  });
+
+  test('YARA로 검사한 뒤 잠금을 풀면, 앞의 결과가 아니라 다시 검사한 결과', async ({
+    page,
+  }) => {
+    const disk = readFileSync(FIXTURES.disk);
+    const [start, size] = [454, 458].map((at) => disk.readUInt32LE(at) * 512);
+    await openFile(page, {
+      name: 'locked.img',
+      mimeType: '',
+      buffer: lockPartition(disk, start, size),
+    });
+    await expect
+      .poll(() => runTool(page, 'ice_disk_list'))
+      .toContain('"status": "open"');
+    // 키는 에이전트가 아니라 사용자가 화면에서
+    expect(
+      await runTool(page, 'ice_disk_list', { path: '/', partition: 1 })
+    ).toContain('The user can unlock it');
+    const args = {
+      image: 'locked.img',
+      rules: 'rule any_file { condition: filesize > 0 }',
+    };
+    expect(await runJson(page, 'ice_yara', args)).toMatchObject({
+      scanned: 0,
+      warning: expect.stringContaining('partitions could not be read'),
+    });
+
+    const t = ko.diskExplorer;
+    await page
+      .getByRole('tree')
+      .getByRole('button', { name: t.unlock })
+      .click();
+    const key = page.getByRole('dialog').getByRole('textbox');
+    await key.fill(PASSWORD);
+    await key.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect((await runJson(page, 'ice_yara', args)).scanned).toBeGreaterThan(
+      300
+    );
+    expect(await runTool(page, 'ice_disk_list')).toContain(
+      '"bitLockerUnlockedBy": "password"'
+    );
+  });
+
+  test('북마크: 메모에 AI가 쓴 것임을 남기고, 지금 보는 탭이 아니어도', async ({
+    page,
+  }) => {
+    await openFile(page, FIXTURES.jpeg);
+    await openFile(page, FIXTURES.png);
+    await expect
+      .poll(async () => (await runJson(page, 'ice_list_files')).length)
+      .toBe(2);
+    const args = { tab: 'sample.jpg', offset: 0, length: 4, note: 'JPEG 시작' };
+    expect(await runTool(page, 'ice_bookmark_add', args)).toContain(
+      'Bookmarked sample.jpg'
+    );
+    expect(await runTool(page, 'ice_bookmark_add', args)).toContain('already');
+    const sha256 = createHash('sha256')
+      .update(readFileSync(FIXTURES.jpeg))
+      .digest('hex');
+    await expect
+      .poll(() => runJson(page, 'ice_bookmark_list'))
+      .toMatchObject([
+        {
+          file: 'sample.jpg',
+          offset: 0,
+          length: 4,
+          note: '[AI] JPEG 시작',
+          sha256,
+        },
+      ]);
+  });
+
   test('E01 이미지: 취득 정보와 압축을 푼 디스크', async ({ page }) => {
     await openFile(page, FIXTURES.ewf);
     await expect
@@ -282,6 +467,9 @@ test.describe('WebMCP 도구', () => {
         expect.objectContaining({ name: 'ones.bin', size: 2949120 }),
       ])
     );
+    const check = await runJson(page, 'ice_disk_verify');
+    expect(check.result).toContain('match:');
+    expect(check.computed.md5).toBe(check.recorded.md5.toLowerCase());
   });
 
   test('잘못된 요청은 이유를 결과로 알려줌', async ({ page }) => {

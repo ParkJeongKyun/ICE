@@ -22,6 +22,10 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   useDisk: () => ({ images: [], files: [], imageFor: () => undefined }),
   usePartitionName: () => () => 'C',
 }));
+vi.mock('@/contexts/YaraContext/YaraContext', () => ({ useYara: () => ({}) }));
+vi.mock('@/contexts/BookmarkContext/BookmarkContext', () => ({
+  useBookmarks: () => ({ bookmarks: [] }),
+}));
 
 import WebMcpTools from '@/components/WebMcpTools/WebMcpTools';
 
