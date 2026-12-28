@@ -28,6 +28,7 @@ vi.mock('@/contexts/BookmarkContext/BookmarkContext', () => ({
 }));
 
 import WebMcpTools from '@/components/WebMcpTools/WebMcpTools';
+import { createPending } from '@/components/WebMcpTools/toolTypes';
 
 type Tool = { name: string; execute: (args: object) => Promise<string> };
 const tools: Record<string, Tool> = {};
@@ -102,4 +103,16 @@ it('PE 정보가 없는 이유를 구별하고, 메타데이터에 분석 상태
   expect(
     JSON.parse(await tools.ice_get_metadata.execute({ tab: 'b' }))
   ).toMatchObject({ analysis: 'tooLarge', exif: null });
+});
+
+it('기다리는 사이에 사용자가 멈춘 일은 말없이 다시 시작하지 않고 한 번 알림', () => {
+  const pending = createPending();
+  pending.check('a', false, false); // 처음 부름
+  pending.add('a');
+  expect(() => pending.check('a', false, false)).toThrow('stopped this job');
+  pending.check('a', false, false); // 알린 뒤에 또 부르면 새로 시작
+  pending.add('a');
+  expect(() => pending.check('a', false, true)).toThrow('failed');
+  pending.add('a');
+  pending.check('a', true, false); // 이어지는 중이거나 끝남
 });

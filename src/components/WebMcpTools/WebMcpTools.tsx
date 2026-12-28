@@ -42,6 +42,7 @@ import { createScanTools } from './scanTools';
 import {
   AGAIN,
   CALL_WAIT_MS,
+  createPending,
   imageArg,
   json,
   partitionArg,
@@ -185,6 +186,7 @@ const utcMs = (value: unknown, name: string) => {
 };
 
 function createTools(state: () => AppState): ToolDefinition[] {
+  const scanning = createPending();
   /** 열린 파일이 없을 때 안내 (분석 중이면 잠시 뒤 다시 시도하도록) */
   const noFileMessage = () =>
     state().isAnalyzing
@@ -904,6 +906,12 @@ function createTools(state: () => AppState): ToolDefinition[] {
         if (!kind)
           throw new Error(`"kind" must be one of ${DISK_KINDS.join(', ')}.`);
         const start = num(args.start, 0, 0, Number.MAX_SAFE_INTEGER);
+        const scan = state().disk.scans[image.key]?.status;
+        scanning.check(
+          image.key,
+          scan === 'running' || scan === 'done',
+          scan === 'failed'
+        );
         const pending = state().disk.query(
           image.key,
           {
@@ -928,12 +936,14 @@ function createTools(state: () => AppState): ToolDefinition[] {
           pending,
           sleep(CALL_WAIT_MS).then(() => 'running' as const),
         ]);
-        if (found === 'running')
+        if (found === 'running') {
+          scanning.add(image.key);
           return json({
             status: found,
             foldersRead: state().disk.scans[image.key]?.folders ?? 0,
             next: AGAIN,
           });
+        }
         if (!found)
           throw new Error(
             'ICE could not read the whole image, or the user cancelled it.'
@@ -1011,7 +1021,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
     },
     {
       name: 'ice_disk_open',
-      description: `Open a file from inside a disk image as a new ICE tab (or switch to it if it is already open), so ice_read_hex, ice_search, ice_strings, ice_hash and ice_get_metadata can analyze it. Deleted files can be opened too; their content is recovered from where it was stored and may be partly overwritten. Files inside E01 images and NTFS-compressed files are limited to ${DISK_OPEN_LIMIT / 1024 / 1024 / 1024} GB.`,
+      description: `Open a file from inside a disk image as a new ICE tab (or switch to it if it is already open), so ice_read_hex, ice_search, ice_strings, ice_hash and ice_get_metadata can analyze it. Deleted files can be opened too; their content is recovered from where it was stored and may be partly overwritten. Files inside E01 images or BitLocker volumes and NTFS-compressed files are limited to ${DISK_OPEN_LIMIT / 1024 / 1024 / 1024} GB.`,
       inputSchema: {
         type: 'object',
         properties: {

@@ -12,6 +12,7 @@ import { num } from '@/utils/webMcp';
 import {
   AGAIN,
   CHANGES_VIEW,
+  createPending,
   follow,
   imageArg,
   json,
@@ -60,7 +61,7 @@ const matchJson = (m: YaraMatch) => ({
 });
 
 const PROBLEMS = {
-  tooLarge: 'too large to scan (256 MB; 1 GB inside E01 or BitLocker)',
+  tooLarge: 'too large to scan (over 256 MB)',
   timeout: 'the rules took too long on this file',
   unreadable: 'could not be read',
   failed: 'the scan failed',
@@ -71,13 +72,20 @@ export function createScanTools(
   state: () => AppState,
   resolve: Resolvers
 ): ToolDefinition[] {
+  const pending = createPending();
+
   /** 쓸 규칙을 준비 (에이전트가 준 것은 사용자의 규칙에 더함) */
   const prepareRules = async (text: unknown) => {
     const { yara } = state();
     const given = typeof text === 'string' && text.trim() ? text : undefined;
     const old = yara.rules.find((r) => r.name === AGENT_RULES);
     if (given && old?.text !== given) {
-      if (Object.values(yara.imageScans).some((s) => s.status === 'running'))
+      if (
+        [
+          ...Object.values(yara.imageScans),
+          ...Object.values(yara.tabScans),
+        ].some((s) => s.status === 'running')
+      )
         throw new Error(
           'A YARA scan is running; changing the rules would stop it. Wait for it, or call with stop=true first.'
         );
@@ -102,10 +110,10 @@ export function createScanTools(
 
   /** 검사를 시작할 때 이미지 안에서 볼 수 있던 것 (잠금을 풀거나 삭제된 폴더를 찾으면 달라짐) */
   const seen = new Map<string, string>();
-  const visible = ({ key, info }: DiskImage) =>
+  const visible = ({ key, info }: DiskImage, withLost = true) =>
     JSON.stringify([
       info?.partitions.map((p) => p.fs),
-      Object.entries(state().disk.losts)
+      Object.entries(withLost ? state().disk.losts : {})
         .filter(([k, lost]) => k.startsWith(`${key}|`) && lost.files)
         .map(([k, lost]) => [k, lost.session, lost.files]),
     ]);
@@ -124,6 +132,13 @@ export function createScanTools(
       throw new Error(
         `Another YARA scan of this image is running (path "${scan().target}"). Wait for it, or call with stop=true first.`
       );
+    const job = `yara|${key}|${target}`;
+    const { status } = scan() ?? {};
+    pending.check(
+      job,
+      status === 'running' || status === 'done',
+      status === 'failed'
+    );
     const rules = await prepareRules(args.rules);
     const ready =
       running ||
@@ -148,7 +163,8 @@ export function createScanTools(
             )
     );
     const now = scan();
-    if (!done)
+    if (!done) {
+      pending.add(job);
       return json({
         status: 'running',
         filesDone: now?.done ?? 0,
@@ -156,6 +172,7 @@ export function createScanTools(
         matchedSoFar: now?.hits.length ?? 0,
         next: AGAIN,
       });
+    }
     if (!now || now.target !== target || now.status === 'cancelled')
       throw new Error('The scan was cancelled in ICE.');
     if (now.status === 'failed')
@@ -201,8 +218,10 @@ export function createScanTools(
       state().yara.cancelTab(key);
       return 'Stopped.';
     }
-    const rules = await prepareRules(args.rules);
     const scan = (): TabScan | undefined => state().yara.tabScans[key];
+    const job = `yara|${key}`;
+    pending.check(job, !!scan(), false);
+    const rules = await prepareRules(args.rules);
     const old = scan();
     const done = await follow(
       scan,
@@ -212,7 +231,10 @@ export function createScanTools(
         : undefined
     );
     const now = scan();
-    if (!done) return json({ status: 'running', next: AGAIN });
+    if (!done) {
+      pending.add(job);
+      return json({ status: 'running', next: AGAIN });
+    }
     if (!now) throw new Error('The scan was cancelled in ICE.');
     if (now.status === 'problem')
       throw new Error(
@@ -229,7 +251,7 @@ export function createScanTools(
   return [
     {
       name: 'ice_disk_content',
-      description: `Search the content of a whole disk image for text or hex: live files, deleted files, unallocated space, file slack and space outside partitions, including compressed and fragmented files. Use it for indicators such as IP addresses, domains, commands or file signatures. Reads the whole disk (minutes for large images), so it returns "running" with a percentage until it is done; call again with the same arguments. Encrypted content and content compressed by the file itself (ZIP, Office) is not found. To see a match in context, use ice_read_hex with "image" and the disk offset, or ice_disk_open and the file offset. At most ${MAX_ROWS} rows per call. If "warning" is present, matches may be missing.`,
+      description: `Search the content of a whole disk image for text or hex: live files, deleted files, unallocated space, file slack and space outside partitions, including compressed and fragmented files. Use it for indicators such as IP addresses, domains, commands or file signatures. Reads the whole disk (minutes for large images), so it returns "running" with a percentage until it is done; call again with the same arguments. Encrypted content and content compressed by the file itself (ZIP, Office) is not found. ICE keeps one content search per image, so this replaces the results the user sees there. To see a match in context, use ice_read_hex with "image" and the disk offset, or ice_disk_open and the file offset. At most ${MAX_ROWS} rows per call. If "warning" is present, matches may be missing.`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -253,7 +275,7 @@ export function createScanTools(
         },
         required: ['pattern'],
       },
-      annotations: READ_ONLY,
+      annotations: CHANGES_VIEW,
       async execute(args) {
         const { image, info } = resolve.image(args.image);
         const { key } = image;
@@ -274,29 +296,38 @@ export function createScanTools(
             `Another content search of this image is running ("${content().query}"). Wait for it, or stop it by calling with its pattern and stop=true.`
           );
         const start = num(args.start, 0, 0, Number.MAX_SAFE_INTEGER);
+        const job = `content|${key}|${id}`;
+        const status = mine() ? content().status : undefined;
+        pending.check(job, busy() || status === 'done', status === 'failed');
+        // 삭제된 폴더를 더 찾았으면, 앞의 결과에는 그 파일의 이름이 없음
+        const fresh =
+          (seen.get(job) ?? visible(image, false)) === visible(image);
         const old = mine() ? content() : undefined;
         const begin =
           old && busy()
             ? undefined
-            : old?.status !== 'done'
+            : old?.status !== 'done' || !fresh
               ? () => state().disk.findContent(key, { query, id, patterns })
               : // 최대 개수에서 멈춘 검색을 이어서
                 old.next && start >= old.rows.length
                 ? () => state().disk.findContent(key, old, old)
                 : undefined;
+        if (begin) seen.set(job, visible(image));
         const done = await follow(
           () => (mine() ? content() : undefined),
           busy,
           begin
         );
         const now = content();
-        if (!done)
+        if (!done) {
+          pending.add(job);
           return json({
             status: 'running',
             percent: mine() ? now.percent : 0,
             foundSoFar: mine() ? now.rows.length : 0,
             next: AGAIN,
           });
+        }
         if (!mine() || now.status === 'cancelled')
           throw new Error('The search was cancelled in ICE.');
         if (now.status === 'failed')
@@ -367,7 +398,7 @@ export function createScanTools(
     },
     {
       name: 'ice_yara',
-      description: `Scan with YARA rules (the official YARA-X engine): every file inside a disk image, deleted ones included, when "image" is given; otherwise one open file. Rules in "rules" are added to the rules the user loaded in ICE, and all of them are used. Scanning an image can take minutes, so it returns "running" until it is done; call again with the same arguments. A match is a lead, not proof. Unallocated space is not scanned (use ice_disk_content). At most ${MAX_FILES} files per call.`,
+      description: `Scan with YARA rules (the official YARA-X engine): every file inside a disk image, deleted ones included, when "image" is given; otherwise one open file. Rules in "rules" are added to the rules the user loaded in ICE, and all of them are used. New rules clear the YARA results shown in ICE. Scanning an image can take minutes, so it returns "running" until it is done; call again with the same arguments. A match is a lead, not proof. Unallocated space is not scanned (use ice_disk_content). At most ${MAX_FILES} files per call.`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -425,7 +456,13 @@ export function createScanTools(
           state().disk.cancelVerify(key);
           return 'Stopped.';
         }
+        const job = `verify|${key}`;
         const old = check();
+        pending.check(
+          job,
+          !!old && old.status !== 'failed',
+          old?.status === 'failed'
+        );
         const done = await follow(
           check,
           (now) => now.status === 'running',
@@ -434,12 +471,14 @@ export function createScanTools(
             : undefined
         );
         const now = check();
-        if (!done)
+        if (!done) {
+          pending.add(job);
           return json({
             status: 'running',
             percent: now?.status === 'running' ? now.percent : 0,
             next: AGAIN,
           });
+        }
         if (!now) throw new Error('The check was cancelled in ICE.');
         if (!('md5' in now))
           throw new Error(
@@ -489,7 +528,13 @@ export function createScanTools(
           state().disk.cancelLost(image.key, part.index);
           return 'Stopped.';
         }
+        const job = `lost|${image.key}|${part.index}`;
         const old = lost();
+        pending.check(
+          job,
+          old?.status === 'running' || old?.status === 'done',
+          old?.status === 'failed'
+        );
         const done = await follow(
           lost,
           (now) => now.status === 'running',
@@ -498,12 +543,14 @@ export function createScanTools(
             : () => state().disk.findLost(image.key, part.index)
         );
         const now = lost();
-        if (!done)
+        if (!done) {
+          pending.add(job);
           return json({
             status: 'running',
             percent: now?.total ? Math.floor((now.read / now.total) * 100) : 0,
             next: AGAIN,
           });
+        }
         if (now.status === 'cancelled')
           throw new Error('The search was cancelled in ICE.');
         if (now.status === 'failed')
@@ -524,7 +571,7 @@ export function createScanTools(
     },
     {
       name: 'ice_bookmark_add',
-      description: `Bookmark an open file, or a byte range in it, with a note. Bookmarks go into the user's report with the file's path, times and hashes. The note is marked "${AGENT_NOTE.trim()}" so the reader knows an AI wrote it. Write only what the evidence shows.`,
+      description: `Bookmark an open file, or a byte range in it, with a note. Bookmarks go into the user's report with the file's path, times and hashes (files over 256 MB are hashed only when the user asks for it in ICE). The note is marked "${AGENT_NOTE.trim()}" so the reader knows an AI wrote it. Write only what the evidence shows.`,
       inputSchema: {
         type: 'object',
         properties: {

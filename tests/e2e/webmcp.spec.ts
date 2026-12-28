@@ -103,6 +103,7 @@ test.describe('WebMCP 도구', () => {
       'ice_disk_add',
       'ice_disk_open',
       'ice_disk_find_lost',
+      'ice_disk_content',
       'ice_yara',
       'ice_bookmark_add',
     ];

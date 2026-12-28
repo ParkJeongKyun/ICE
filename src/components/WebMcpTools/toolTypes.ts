@@ -99,6 +99,23 @@ export const CALL_WAIT_MS = 25_000;
 export const AGAIN =
   'Still working. Call again with the same arguments to get the result.';
 
+/** "진행 중"이라고 답한 일들: 다음에 부를 때까지의 사이에 멈췄으면 새로 시작하지 않고 알림 */
+export function createPending() {
+  const waiting = new Set<string>();
+  return {
+    add: (id: string) => void waiting.add(id),
+    /** 하던 일이 이어지고 있지 않으면 이유를 예외로 (running: 하는 중이거나 끝남) */
+    check(id: string, running: boolean, failed: boolean) {
+      if (!waiting.delete(id) || running) return;
+      throw new Error(
+        failed
+          ? 'The job failed while ICE was working on it. Calling again starts it over.'
+          : 'The user stopped this job in ICE. Ask before starting it again (calling again starts it over).'
+      );
+    },
+  };
+}
+
 /** 끝날 때까지 기다림, 시간이 다 되면 거짓 (일은 계속됨) */
 export async function settled(busy: () => boolean) {
   for (const until = Date.now() + CALL_WAIT_MS; Date.now() < until; ) {
