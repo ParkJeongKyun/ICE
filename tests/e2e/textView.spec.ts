@@ -237,6 +237,10 @@ test('큰 글 파일: 헥스 뷰어처럼 끊김 없이 스크롤하고, 막대�
   await expect.poll(first).toBe(100_000 - 3);
   await expect(text(page).locator('mark')).toHaveText('0');
   await openFile(page, FIXTURES.jpeg);
+  // 새 탭이 열려 앞으로 나온 뒤에 (느리면 누른 뒤에 열려 그 탭이 보임)
+  await expect(
+    page.getByRole('tab', { name: 'sample.jpg', selected: true })
+  ).toBeVisible();
   await page.getByRole('tab', { name: 'big.log' }).click();
   await expect.poll(first).toBe(100_000 - 3);
 });

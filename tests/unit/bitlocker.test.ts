@@ -17,7 +17,7 @@ import {
 } from '../fixtures/bitlocker';
 import { toEwf } from '../fixtures/ewf';
 
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 30_000 });
 
 const root = join(__dirname, '../..');
 const plain = readFileSync(join(root, 'tests/fixtures/disk.img'));

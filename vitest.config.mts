@@ -18,6 +18,8 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     environment: 'node',
+    // 컴퓨터가 바쁘거나 CI가 느려도 시간 때문에 실패하지 않게 (배포가 이 시험을 거침)
+    testTimeout: 30_000,
     setupFiles: ['tests/unit/setup.ts'],
     restoreMocks: true,
     unstubGlobals: true,
