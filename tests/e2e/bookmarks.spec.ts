@@ -9,6 +9,7 @@ import {
   confirmRemove,
   FIXTURES,
   closeTriggersLeavePrompt,
+  storedCases,
   ewfWithoutHash,
   openFile,
   presetConfig,
@@ -238,9 +239,9 @@ test.describe('사건 메모창', () => {
     await box.locator('input[type=file]').setInputFiles(saved);
     await expect(memo).toHaveValue(`새 메모\n\n${before}`);
     // 브라우저에 저장되므로 나갈 때 묻지 않음 (저장은 잠시 뒤에)
-    await page.waitForFunction(() =>
-      Object.values({ ...localStorage }).some((v) => v.includes('새 메모'))
-    );
+    await expect
+      .poll(async () => (await storedCases(page)).join())
+      .toContain('새 메모');
     expect(await closeTriggersLeavePrompt(page)).toBe(false);
   });
 

@@ -4,7 +4,7 @@ import type { Bookmark, CaseInfo } from '@/utils/bookmarks';
 import {
   hasCase,
   holdDraft,
-  isDraftKey,
+  leaveDraft,
   leftoverDrafts,
   newDraftKey,
   readDraft,
@@ -17,6 +17,14 @@ import {
 
 /** 바뀐 뒤 저장하기까지 (글자마다 저장하지 않게) */
 const WAIT_MS = 300;
+
+interface Case {
+  bookmarks: Bookmark[];
+  info: CaseInfo;
+  dirty: boolean;
+}
+const sameCase = (a: Case | null, b: Case) =>
+  a?.bookmarks === b.bookmarks && a.info === b.info && a.dirty === b.dirty;
 
 /** 메모와 북마크를 바뀔 때마다 이 브라우저에 저장하고, 지난번에 남은 것을 알림 (설정에서 끌 수 있음) */
 export function useCaseDraft(
@@ -33,48 +41,79 @@ export function useCaseDraft(
   const latest = useRef({ bookmarks, info, dirty, autoSave });
   latest.current = { bookmarks, info, dirty, autoSave };
 
+  /** 지금 자리에 저장이 끝난 내용 */
+  const saved = useRef<Case | null>(null);
+  /** 지금 자리에 저장한 것이 있을 수 있는지 (없으면 비었을 때 지울 것도 없음) */
+  const used = useRef(false);
+  const writing = useRef(Promise.resolve(false));
+  const channel = useRef<BroadcastChannel | null>(null);
+
+  const write = useCallback(async () => {
+    const now = latest.current;
+    const id = key.current;
+    if (!now.autoSave) return false;
+    const filled = hasCase(now.bookmarks, now.info);
+    let ok = true;
+    if ((filled || used.current) && !sameCase(saved.current, now)) {
+      used.current = true;
+      ok = filled
+        ? await writeDraft(id, now.bookmarks, now.info, now.dirty)
+        : await removeDraft(id);
+      // 그사이 끄거나 다른 작업으로 바꿨으면 지금 자리의 것이 아님
+      if (ok && key.current === id && latest.current.autoSave)
+        saved.current = now;
+    }
+    setFailed(!ok);
+    return ok;
+  }, []);
+  /** 지금 내용을 저장 (앞의 저장이 끝난 뒤에 차례로) */
   const flush = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
-    const now = latest.current;
-    if (!now.autoSave) return false;
-    const empty = !hasCase(now.bookmarks, now.info);
-    if (empty) removeDraft(key.current);
-    const ok =
-      empty || writeDraft(key.current, now.bookmarks, now.info, now.dirty);
-    setFailed(!ok);
-    return ok;
+    writing.current = writing.current.then(write);
+    return writing.current;
+  }, [write]);
+
+  /** 이 자리를 이 페이지의 것으로 */
+  const settle = useCallback((id: string, opened: boolean) => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    key.current = id;
+    saved.current = null;
+    used.current = opened;
   }, []);
 
   useEffect(() => {
     let left = false;
-    /** 이 자리를 이 페이지의 것으로 */
-    const hold = (id: string) =>
-      holdDraft(id).then((free) => {
-        if (left || key.current !== id) free?.();
-        else release.current = free;
-      });
-    key.current = newDraftKey();
-    void hold(key.current);
+    settle(newDraftKey(), false);
+    const id = key.current;
+    void holdDraft(id).then((free) => {
+      if (left || key.current !== id) free?.();
+      else release.current = free;
+    });
     const leave = () => {
-      if (timer.current !== null) flush();
+      const now = latest.current;
+      if (!now.autoSave || sameCase(saved.current, now)) return;
+      if (!used.current && !hasCase(now.bookmarks, now.info)) return;
+      used.current = true;
+      leaveDraft(key.current, now.bookmarks, now.info, now.dirty);
+      void flush();
     };
-    const onStorage = (e: StorageEvent) => {
-      if (e.newValue !== null || !isDraftKey(e.key)) return;
-      setLeftovers((list) => list.filter((d) => d.key !== e.key));
-    };
+    const removed = new BroadcastChannel('ice_case_removed');
+    channel.current = removed;
+    removed.onmessage = ({ data }) =>
+      setLeftovers((list) => list.filter((d) => d.key !== data));
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);
-    window.addEventListener('storage', onStorage);
     return () => {
       leave();
       left = true;
       release.current?.();
+      removed.close();
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', leave);
-      window.removeEventListener('storage', onStorage);
     };
-  }, [flush]);
+  }, [flush, settle]);
 
   useEffect(() => {
     timer.current ??= window.setTimeout(flush, WAIT_MS);
@@ -83,7 +122,8 @@ export function useCaseDraft(
   useEffect(() => {
     if (!autoSave) {
       // 끄면 저장해 둔 것도 남기지 않음
-      removeAllDrafts();
+      void removeAllDrafts();
+      saved.current = null;
       setLeftovers([]);
       return;
     }
@@ -117,7 +157,7 @@ export function useCaseDraft(
         apply: (next: T, dirty: boolean) => void
       ): Promise<T | null> => {
         const free = await holdDraft(id);
-        const draft = free && readDraft(id);
+        const draft = free && (await readDraft(id));
         let next: T | null = null;
         try {
           next = draft && read(draft.text);
@@ -125,8 +165,15 @@ export function useCaseDraft(
           // 읽을 수 없으면 바꾸지 않음
         }
         // 비웠으면 저장해 둔 것도 지우고, 저장하지 못했으면 파일로 저장해 둔 것만 놓아 줌
+        let kept: boolean;
+        do kept = await flush();
+        while (
+          // 저장하는 동안 바뀐 것까지
+          kept &&
+          !sameCase(saved.current, latest.current) &&
+          used.current
+        );
         const { bookmarks: list, info: about, dirty: open } = latest.current;
-        const kept = flush();
         const busy = hasCase(list, about);
         if (!draft || !next || (busy && !kept && open)) {
           free?.();
@@ -136,7 +183,9 @@ export function useCaseDraft(
         const before = key.current;
         release.current?.();
         release.current = free;
-        key.current = id;
+        settle(id, true);
+        // 바꾼 내용이 화면에 오르기 전에 떠나도, 보던 것을 이 자리에 적지 않게
+        saved.current = latest.current;
         setLeftovers((all) => [
           ...(busy && kept ? [summarize(before, Date.now(), list, about)] : []),
           ...all.filter((d) => d.key !== id),
@@ -145,20 +194,23 @@ export function useCaseDraft(
         if (next.skipped) {
           // 읽지 못한 항목이 있으면 원래 것을 덮어쓰지 않게 따로 저장 (원래 것은 다음에 다시 알림)
           free?.();
-          key.current = newDraftKey();
+          settle(newDraftKey(), false);
+          saved.current = latest.current;
           release.current = await holdDraft(key.current);
         }
         return next;
       },
-      [drop, flush]
+      [drop, flush, settle]
     ),
     removeLeftover: useCallback(
       (id: string) => {
         drop(id);
         // 그사이 다른 탭에서 열었으면 그대로 둠
-        void holdDraft(id).then((free) => {
-          if (free) removeDraft(id);
-          free?.();
+        void holdDraft(id).then(async (free) => {
+          if (!free) return;
+          await removeDraft(id);
+          free();
+          channel.current?.postMessage(id);
         });
       },
       [drop]

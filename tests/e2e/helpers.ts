@@ -63,6 +63,42 @@ export async function presetConfig(page: Page, config: object) {
   );
 }
 
+/** 이 브라우저에 저장된 메모·북마크 (IndexedDB와 localStorage 중 새것) */
+export const storedCases = (page: Page) =>
+  page.evaluate(async () => {
+    const found = new Map<string, string>();
+    const add = (key: string, text: string) => {
+      const at = (x?: string) => (x ? JSON.parse(x).at : -1);
+      if (at(text) > at(found.get(key))) found.set(key, text);
+    };
+    await new Promise<void>((done) => {
+      const request = indexedDB.open('ice');
+      // 아직 없으면 만들지 않음 (앱이 만들 자리를 빼앗지 않게)
+      request.onupgradeneeded = () => request.transaction!.abort();
+      request.onerror = () => done();
+      request.onsuccess = () => {
+        const db = request.result;
+        const cursor = db
+          .transaction('cases')
+          .objectStore('cases')
+          .openCursor();
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          if (at) {
+            add(String(at.key), at.value);
+            at.continue();
+            return;
+          }
+          db.close();
+          done();
+        };
+      };
+    });
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('ice_case_')) add(key, localStorage.getItem(key)!);
+    return [...found.values()];
+  });
+
 /**
  * 파일을 열 수 있는 상태가 될 때까지 대기
  * - 정적 HTML에서는 "파일 열기" 버튼이 처음부터 활성 상태라 버튼만 보면 안 됨

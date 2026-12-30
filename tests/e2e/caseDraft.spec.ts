@@ -1,6 +1,7 @@
 /** 메모·북마크를 이 브라우저에 저장: 꺼졌다 다시 와도 이어서, 파일을 열기 전에도 보고서 */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import {
   FIXTURES,
@@ -8,6 +9,7 @@ import {
   openFile,
   presetConfig,
   selectedOffset,
+  storedCases as stored,
   waitForAppReady,
 } from './helpers';
 
@@ -21,12 +23,6 @@ const memo = (page: Page) =>
   page
     .getByRole('dialog', { name: t.memo })
     .getByRole('textbox', { name: t.memo });
-const stored = (page: Page) =>
-  page.evaluate(() =>
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith('ice_case_'))
-      .map((k) => localStorage.getItem(k)!)
-  );
 async function write(page: Page, text: string) {
   await page.locator('#case-memo-button').click();
   await memo(page).fill(text);
@@ -260,4 +256,64 @@ test('파일을 열기 전에 사건 이름부터 적어도 남고, 메모 탭�
   await expect(panel.getByLabel(t.caseName)).toHaveValue('USB 사건');
   await expect(button(page, t.exportHtml)).toBeEnabled();
   await expect(button(page, t.exportCsv)).toBeDisabled();
+});
+
+test('쓰자마자 떠나도 마지막 글자까지 남고, 비우자마자 떠나면 남지 않음', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await waitForAppReady(page);
+  await write(page, '처음');
+  await memo(page).fill('처음부터 끝까지');
+  await page.reload();
+  await notice(page).getByRole('button', { name: t.resume }).click();
+  await expect(memo(page)).toHaveValue('처음부터 끝까지');
+  await expect
+    .poll(() => page.evaluate(() => Object.keys(localStorage).join()))
+    .not.toContain('ice_case_');
+  await memo(page).fill('');
+  await page.reload();
+  await waitForAppReady(page);
+  await expect.poll(() => stored(page)).toEqual([]);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test('남은 작업을 지우면 다른 탭의 알림에서도 사라짐', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/ko');
+  await waitForAppReady(page);
+  await write(page, '지울 사건');
+  await page.reload();
+  await expect(notice(page)).toBeVisible();
+  const second = await context.newPage();
+  await second.goto('/ko');
+  await notice(second).getByRole('button', { name: t.removeLeftover }).click();
+  await notice(second).getByRole('button', { name: t.removeSure }).click();
+  await expect(notice(page)).toHaveCount(0);
+  expect(await stored(page)).toEqual([]);
+});
+
+test('저장되었다고 한 뒤에는 브라우저가 강제 종료되어도 남음', async ({
+  baseURL,
+}, info) => {
+  const dir = info.outputPath('profile');
+  const launch = () => chromium.launchPersistentContext(dir, { baseURL });
+  let context = await launch();
+  let page = context.pages()[0];
+  await page.goto('/ko');
+  await waitForAppReady(page);
+  await write(page, '꺼지기 직전');
+  const closed = context.waitForEvent('close');
+  // 이 시험이 띄운 브라우저만 (프로필 폴더가 이 시험의 것)
+  execFileSync('pkill', ['-9', '-f', `user-data-dir=${dir}`]);
+  await closed;
+
+  context = await launch();
+  page = context.pages()[0];
+  await page.goto('/ko');
+  await notice(page).getByRole('button', { name: t.resume }).click();
+  await expect(memo(page)).toHaveValue('꺼지기 직전');
+  await context.close();
 });
