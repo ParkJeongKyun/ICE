@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 디스크 엔진을 다시 만듦: The Sleuth Kit, libewf, wimlib(압축 풀기만), Mbed TLS(AES, SHA-256만)를 WebAssembly로 (소스는 버전과 검사값을 고정)
-#   ./build.sh <출력 이름>      예: ./build.sh ice_tsk_261228
+#   ./build.sh <출력 이름>      예: ./build.sh ice_tsk_261229
 # 준비물: curl, python3, git (emscripten은 처음 한 번 .build에 받음)
 set -euo pipefail
 cd "$(dirname "$0")"

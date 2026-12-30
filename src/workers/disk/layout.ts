@@ -51,6 +51,17 @@ function volumeKind(b: Uint8Array): string {
   return '';
 }
 
+/** 볼륨 머리에 적힌 볼륨의 크기 (모르면 0) */
+function volumeBytes(b: Uint8Array): number {
+  if (b.length < 512) return 0;
+  const view = new DataView(b.buffer, b.byteOffset, b.length);
+  if (ascii(b, 32, 36) === 'NXSB')
+    return view.getUint32(36, true) * Number(view.getBigUint64(40, true));
+  if (ascii(b, 3, 11) === 'NTFS    ')
+    return view.getUint16(11, true) * Number(view.getBigUint64(40, true));
+  return 0;
+}
+
 const encrypted = (kind: string) => kind === 'BitLocker' || kind === 'LUKS';
 
 /** 엔진의 이름 → 화면의 이름 (ICE가 폴더를 보여 줄 수 있는 것만) */
@@ -101,11 +112,18 @@ export function readLayout(
 ): Layout {
   const notes = new Set<DiskNote>();
 
+  /** 볼륨에 적힌 크기만큼 이미지에 있지 않은지 */
+  const cutOff = (start: number, b: Uint8Array) => {
+    const bytes = volumeBytes(b);
+    return bytes > 0 && start + bytes > size;
+  };
+
   /** 이 자리의 볼륨 (암호화된 것을 겉모습의 FAT으로 열지 않게 먼저 봄) */
   const detect = (start: number) => {
-    const kind = volumeKind(read(start, 2048));
+    const head = read(start, 2048);
+    const kind = volumeKind(head);
     if (encrypted(kind)) return { fs: '', kind, encrypted: true };
-    if (kind === 'APFS') return { fs: '', kind };
+    if (kind === 'APFS') return { fs: '', kind, cut: cutOff(start, head) };
     try {
       const { fs, lastBlock, lastInImage, block, cluster } = engine.call<{
         fs: string;
@@ -124,7 +142,7 @@ export function readLayout(
       return { fs: '', kind: kind || fs };
     } catch (error) {
       if (!(error instanceof EngineError)) throw error;
-      return { fs: '', kind };
+      return { fs: '', kind, cut: cutOff(start, head) };
     }
   };
   type Probe = ReturnType<typeof detect>;
@@ -313,10 +331,18 @@ function apfsVolumes(engine: Engine, image: number, start: number) {
   }
 }
 
+/** 화면에서 '다시 포맷한 흔적'과 다르게 설명함 */
+export const UDF = 'UDF';
+
 /** 이미 알아낸 것(own) 말고 다른 파일시스템의 흔적 (다시 포맷했으면 보이는 것이 옛것일 수 있음) */
 function otherKind(read: Read, start: number, own: string): string {
   const b = read(start, 2048);
   if (b.length < 2048) return '';
+  // UDF로만 적은 파일은 ISO 9660 목록에 없음: 표시는 볼륨 설명자들(2048바이트씩) 뒤에 이어짐
+  if (own === 'ISO 9660')
+    for (let i = 16; i < 48; i++)
+      if (/^NSR0[23]$/.test(ascii(read(start + i * 2048 + 1, 5), 0, 5)))
+        return UDF;
   if (own !== 'ext' && u16(b, 1080) === 0xef53) return 'ext';
   if (own !== 'HFS+' && ['H+', 'HX'].includes(ascii(b, 1024, 1026)))
     return 'HFS+';

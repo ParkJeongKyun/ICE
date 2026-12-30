@@ -440,9 +440,10 @@ void fixDisc(TSK_FS_INFO *fs, TSK_FS_META *m) {
 }
 
 // 파일의 메타데이터 (이름은 따로)
-std::string metaJson(TSK_FS_INFO *fs, TSK_FS_FILE *f, bool runs) {
+std::string metaJson(Image *img, TSK_FS_INFO *fs, TSK_FS_FILE *f, bool runs) {
   auto m = f->meta;
   if (!m) return "null";
+  auto marks = img->marks; // 내용의 자리를 적은 곳(간접 블록 등)이 손상됐거나 이미지 밖인지
   if (TSK_FS_TYPE_ISISO9660(fs->ftype)) fixDisc(fs, m);
   if (TSK_FS_TYPE_ISHFS(fs->ftype) || TSK_FS_TYPE_ISAPFS(fs->ftype)) {
     tsk_fs_file_attr_getsize(f); // 압축된 파일은 속성을 읽어야 푼 크기를 앎
@@ -492,15 +493,22 @@ std::string metaJson(TSK_FS_INFO *fs, TSK_FS_FILE *f, bool runs) {
     first = false;
   }
   tsk_error_reset();
-  return out + "]" + (broken ? ",\"broken\":true" : "") + (index ? ",\"index\":true" : "") + "}";
+  // CD: 큰 파일을 나눠 적어 다음 기록에 이어짐
+  std::string more;
+  if (TSK_FS_TYPE_ISISO9660(fs->ftype)) {
+    auto &known = reinterpret_cast<Image *>(fs->img_info)->discs[fs];
+    auto it = known.find(m->addr);
+    if (it != known.end() && it->second->dr.flags & 0x80) more = ",\"more\":true";
+  }
+  return out + "]" + more + (img->marks != marks ? ",\"torn\":true" : "") + (broken ? ",\"broken\":true" : "") + (index ? ",\"index\":true" : "") + "}";
 }
 
-void addName(std::string &out, TSK_FS_INFO *fs, TSK_FS_FILE *f) {
+void addName(Image *img, std::string &out, TSK_FS_INFO *fs, TSK_FS_FILE *f) {
   if (out.back() != '[') out += ",";
   out += "{\"name\":" + quote(f->name && f->name->name ? f->name->name : f->meta && f->meta->name2 ? f->meta->name2->name : "") +
          ",\"addr\":" + num(f->name ? f->name->meta_addr : f->meta ? f->meta->addr : 0) + ",\"seq\":" + num(f->name ? f->name->meta_seq : 0) +
          ",\"type\":" + num(f->name ? f->name->type : 0) + ",\"flags\":" + num(f->name ? f->name->flags : 0) +
-         ",\"meta\":" + metaJson(fs, f, true) + "}";
+         ",\"meta\":" + metaJson(img, fs, f, true) + "}";
 }
 
 // 이 클러스터의 다음이 적힌 자리 (이미지 안)
@@ -707,8 +715,11 @@ EMSCRIPTEN_KEEPALIVE const char *ice_volume(int id, double start) {
   auto fs = volume(img, start);
   if (auto order = static_cast<int64_t>(start) % 512; !fs && order) {
     auto at = static_cast<int64_t>(start) - order;
-    auto pool = img->pools.count(at) ? img->pools[at] : nullptr;
-    auto v = pool ? pool->vol_list : nullptr;
+    // 이미지를 다시 연 뒤에는 컨테이너도 다시 엶
+    auto &pool = img->pools[at];
+    if (!pool) pool = tsk_pool_open_img_sing(&img->tsk, at, TSK_POOL_TYPE_APFS);
+    if (!pool) return failure();
+    auto v = pool->vol_list;
     while (v && v->index != order - 1) v = v->next;
     if (!v) return refuse("no such volume");
     auto inside = pool->get_img_info(pool, v->block);
@@ -728,7 +739,11 @@ EMSCRIPTEN_KEEPALIVE const char *ice_volume(int id, double start) {
     if (!fs) return failure();
     img->volumes[static_cast<int64_t>(start)] = fs;
   }
-  return answer("{\"fs\":" + quote(tsk_fs_type_toname(fs->ftype)) + ",\"root\":" + num(fs->root_inum) + ",\"first\":" + num(fs->first_inum) +
+  // base: 블록의 자리를 세기 시작하는 곳 (HFS 안에 든 HFS+는 파티션의 시작이 아님, APFS는 컨테이너의 시작)
+  // framed: 섹터마다 머리와 꼬리가 붙어 있어 블록이 이어져 있지 않음 (2352바이트 CD)
+  auto pooled = static_cast<int64_t>(start) % 512 != 0;
+  return answer("{\"base\":" + num(pooled ? static_cast<int64_t>(start) / 512 * 512 : fs->offset) + ",\"framed\":" + (fs->block_pre_size || fs->block_post_size ? "true" : "false") +
+                ",\"fs\":" + quote(tsk_fs_type_toname(fs->ftype)) + ",\"root\":" + num(fs->root_inum) + ",\"first\":" + num(fs->first_inum) +
                 ",\"last\":" + num(fs->last_inum) + ",\"block\":" + num(fs->block_size) + ",\"cluster\":" +
                 num(TSK_FS_TYPE_ISFAT(fs->ftype) ? static_cast<int64_t>(reinterpret_cast<FATFS_INFO *>(fs)->csize) * fs->block_size : fs->block_size) + ",\"blocks\":" + num(fs->block_count) +
                 ",\"lastBlock\":" + num(fs->last_block) + ",\"lastInImage\":" + num(std::min<int64_t>(fs->last_block, std::max<int64_t>(img->size - fs->offset, 0) / fs->block_size - 1)) + ",\"start\":" +
@@ -931,7 +946,7 @@ EMSCRIPTEN_KEEPALIVE const char *ice_dir(int id, double start, double inode) {
       if (fs->file_add_meta(fs, f.get(), name->meta_addr)) tsk_error_reset();
       else if (f->meta && f->meta->flags & TSK_FS_META_FLAG_UNALLOC) img->named[fs].insert(f->meta->addr);
     }
-    addName(out, fs, f.get());
+    addName(img, out, fs, f.get());
     f->name = nullptr; // 이름은 dir의 것
   }
   // 있으면 쓰는 속성을 찾아보고 없다고 남긴 것은 덜 읽은 것이 아님
@@ -959,7 +974,7 @@ EMSCRIPTEN_KEEPALIVE const char *ice_meta(int id, double start, double inode) {
   if (!fs) return refuse("disk image is not open");
   File f(tsk_fs_file_open_meta(fs, nullptr, static_cast<TSK_INUM_T>(inode)));
   if (!f) return failure();
-  return answer(metaJson(fs, f.get(), true));
+  return answer(metaJson(img, fs, f.get(), true));
 }
 
 // 메타데이터들을 from부터 to까지에서 찾음: live면 살아 있는 것, 아니면 지워진 것 (FAT은 빈 자리를 훑음)
@@ -968,12 +983,13 @@ EMSCRIPTEN_KEEPALIVE const char *ice_metas(int id, double start, double from, do
   auto fs = img ? volume(img, start) : nullptr;
   if (!fs) return refuse("disk image is not open");
   struct Found {
+    Image *img;
     TSK_FS_INFO *fs;
     std::string out;
-  } found{fs, "{\"entries\":["};
+  } found{img, fs, "{\"entries\":["};
   auto each = [](TSK_FS_FILE *f, void *ptr) {
     auto to = static_cast<Found *>(ptr);
-    addName(to->out, to->fs, f);
+    addName(to->img, to->out, to->fs, f);
     return TSK_WALK_CONT;
   };
   if (tsk_fs_meta_walk(fs, static_cast<TSK_INUM_T>(from), static_cast<TSK_INUM_T>(to),

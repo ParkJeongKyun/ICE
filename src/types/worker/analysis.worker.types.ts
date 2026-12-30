@@ -157,7 +157,7 @@ export interface DiskPartition {
   unlocked?: 'password' | 'recovery' | 'clear';
   /** 잠금을 푼 볼륨에 암호화되지 않은 자리가 섞여 있음 (사용 중인 공간만 암호화함, SSD가 비운 자리) */
   mixed?: boolean;
-  also?: string; // 같은 자리에 흔적이 남은 다른 파일시스템 (보이는 것이 옛것일 수 있음)
+  also?: string; // 같은 자리에 흔적이 남은 다른 파일시스템 (보이는 것이 옛것일 수 있음), 'UDF'는 CD에 함께 든 것
 }
 
 /**

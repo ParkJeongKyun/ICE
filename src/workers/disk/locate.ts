@@ -213,13 +213,13 @@ export class Locator {
         this.own(it, hit, { inRecord: true });
     if (
       it.dir ||
-      it.elsewhere ||
+      (it.elsewhere && !it.torn) ||
       (!hits.length && (!this.wantHard || !it.size))
     )
       return;
     const volume = image.volume(partition);
     const { extents, owned } = image.guard(() => ({
-      extents: volume.extents(it),
+      extents: volume.extents(it.torn ? { ...it, elsewhere: undefined } : it),
       owned: volume.owned(it),
     })).result;
     const mine = new Set<number>();
@@ -234,13 +234,21 @@ export class Locator {
           this.own(it, hit, packed ? { packed } : { slack: true });
       });
     if (!this.wantHard || !it.size) return;
+    // 자리를 아는 데까지만 봄
+    if (it.torn) {
+      this.unread++;
+      return;
+    }
     // WOF는 압축한 내용이 레코드 안에 들 만큼 작을 수도 있음
     const joints =
       packed || it.wof
         ? undefined
         : extents
           ? jointsOf(extents)
-          : this.fixups(it);
+          : // 레코드 안에 든 것과 2352바이트 CD: NTFS가 아니면 내용 전체를 봄
+            volume.info.fs === 'ntfs'
+            ? this.fixups(it)
+            : undefined;
     if (joints && !joints.length) return;
     const key = it.id && `${partition}|${it.id}|${it.ads ? it.name : ''}`;
     if (key) {

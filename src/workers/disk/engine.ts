@@ -312,6 +312,10 @@ export interface MetaAnswer {
   valid?: number;
   /** NTFS: 속성을 다 읽지 못함 */
   broken?: boolean;
+  /** 내용의 자리를 적은 곳(간접 블록 등)이 손상됐거나 이미지 밖임 */
+  torn?: boolean;
+  /** CD: 큰 파일을 나눠 적어 같은 이름의 다음 기록에 이어짐 */
+  more?: boolean;
   /** NTFS: 폴더처럼 색인을 가짐 (내용이 없는 것이 정상) */
   index?: boolean;
   /** 유닉스 계열: 권한 비트, 소유자, 링크가 가리키는 경로, 지운 시각(ext) */

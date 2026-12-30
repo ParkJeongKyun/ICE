@@ -279,3 +279,15 @@ it('잘린 볼륨은 그렇다고', () => {
   disk.bytes = disk.bytes.subarray(0, 1000 * 512);
   expect(disk.open().notes).toEqual(['partitionCut']);
 });
+
+it('잘려서 열리지 않는 APFS도 잘렸다고', () => {
+  const disk = new Disk(MB);
+  // 컨테이너 머리: 블록 4096바이트가 5120개
+  disk.put(0, `${'\0'.repeat(32)}NXSB`);
+  disk.bytes.writeUInt32LE(4096, 36);
+  disk.bytes.writeBigUInt64LE(5120n, 40);
+  expect(disk.open()).toMatchObject({
+    kinds: ['APFS'],
+    notes: ['partitionCut'],
+  });
+});

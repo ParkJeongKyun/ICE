@@ -78,6 +78,53 @@
      fs_meta->time2.ext2.dtime_nano = 0;
      fs_meta->seq = 0;
  
+@@ -1586,9 +1587,10 @@
+     // Check if the extent is initialized or uninitialized
+     if (tsk_getu16(fs_info->endian, extent->ee_len) <= EXT2_MAX_INIT_EXTENT_LENGTH) {
+         // Extent is initalized - process normally
++        // ICE: the high 16 bits of a 48-bit block address belong above the low 32 (volumes over 16 TB)
+         data_run->addr =
+-            (((uint32_t)tsk_getu16(fs_info->endian,
+-                extent->ee_start_hi)) << 16) | tsk_getu32(fs_info->endian,
++            (((uint64_t)tsk_getu16(fs_info->endian,
++                extent->ee_start_hi)) << 32) | tsk_getu32(fs_info->endian,
+                     extent->ee_start_lo);
+         data_run->len = tsk_getu16(fs_info->endian, extent->ee_len);
+     }
+@@ -1703,8 +1705,8 @@
+         for (i = 0; i < num_entries; i++) {
+             ext2fs_extent_idx *index = &indices[i];
+             TSK_DADDR_T child_block =
+-                (((uint32_t) tsk_getu16(fs_info->endian,
+-                        index->ei_leaf_hi)) << 16) | tsk_getu32(fs_info->
++                (((uint64_t) tsk_getu16(fs_info->endian,
++                        index->ei_leaf_hi)) << 32) | tsk_getu32(fs_info->
+                 endian, index->ei_leaf_lo);
+             if (ext2fs_make_data_run_extent_index(fs_info, fs_attr,
+                     fs_attr_extent, child_block, idx_offset)) {
+@@ -1761,8 +1763,8 @@
+     for (i = 0; i < tsk_getu16(fs_info->endian, header->eh_entries); i++) {
+         ext2fs_extent_idx *index = &indices[i];
+         TSK_DADDR_T block =
+-            (((uint32_t) tsk_getu16(fs_info->endian,
+-                    index->ei_leaf_hi)) << 16) | tsk_getu32(fs_info->
++            (((uint64_t) tsk_getu16(fs_info->endian,
++                    index->ei_leaf_hi)) << 32) | tsk_getu32(fs_info->
+             endian, index->ei_leaf_lo);
+         ssize_t cnt =
+             tsk_fs_read_block(fs_info, block, (char *) buf, fs_blocksize);
+@@ -1976,9 +1978,9 @@
+         for (i = 0; i < num_entries; i++) {
+             ext2fs_extent_idx *index = &indices[i];
+             TSK_DADDR_T child_block =
+-            (((uint32_t) tsk_getu16(fs_info->endian,
++            (((uint64_t) tsk_getu16(fs_info->endian,
+                                     index->
+-                                    ei_leaf_hi)) << 16) | tsk_getu32(fs_info->
++                                    ei_leaf_hi)) << 32) | tsk_getu32(fs_info->
+                                                                      endian, index->ei_leaf_lo);
+             if (ext2fs_make_data_run_extent_index(fs_info, fs_attr,
+                                                   fs_attr_extent, child_block, &idx_offset)) {
 --- a/tsk/fs/ext2fs_dent.c
 +++ b/tsk/fs/ext2fs_dent.c
 @@ -312,6 +312,16 @@
@@ -126,6 +173,19 @@
      if ((dirbuf = tsk_malloc((size_t)FFS_DIRBLKSIZ)) == NULL) {
          return TSK_ERR;
      }
+--- a/tsk/fs/fs_attr.c
++++ b/tsk/fs/fs_attr.c
+@@ -736,6 +736,10 @@
+             a_fs_attr->nrd.run_end->offset + a_fs_attr->nrd.run_end->len;
+     }
+ 
++    /* ICE: remember the end. Otherwise every call walks the whole list again to find it, which
++     * takes half a minute for a file in 200,000 pieces. */
++    a_fs_attr->nrd.run_end = a_data_run;
++
+     // update the rest of the offsets in the run (if any exist)
+     data_run_cur = a_data_run;
+     while (data_run_cur->next) {
 --- a/tsk/fs/fs_dir.c
 +++ b/tsk/fs/fs_dir.c
 @@ -1245,6 +1245,9 @@
@@ -277,7 +337,32 @@
  
 --- a/tsk/fs/unix_misc.c
 +++ b/tsk/fs/unix_misc.c
-@@ -153,6 +153,25 @@
+@@ -20,6 +20,10 @@
+ 
+ /*********** MAKE DATA RUNS ***************/
+ 
++/* ICE: blocks mapped for the file being processed (this build has one thread). A pointer block
++ * that points to itself would otherwise map the same blocks until the claimed size is reached. */
++static TSK_DADDR_T unix_mapped = 0;
++
+ /** \internal
+  * Process an array of addresses and turn them into runs
+  *
+@@ -87,6 +91,13 @@
+             // save the run
+             tsk_fs_attr_append_run(fs, fs_attr, data_run);
+ 
++            if (run_start != 0 && (unix_mapped += run_len) > fs->block_count) {
++                tsk_error_reset();
++                tsk_error_set_errno(TSK_ERR_FS_INODE_COR);
++                tsk_error_set_errstr("unix: file maps more blocks than the volume has");
++                return -1;
++            }
++
+             // get ready for the next run
+             if (i + 1 != addr_len)
+                 run_start = addrs[i + 1];
+@@ -153,6 +164,25 @@
          return -1;
      }
  
@@ -303,7 +388,7 @@
      // make a non-resident run
      data_run = tsk_fs_attr_run_alloc();
      if (data_run == NULL)
-@@ -222,7 +241,7 @@
+@@ -222,7 +252,7 @@
      else {
          size_t i;
          retval = 0;
@@ -312,6 +397,14 @@
              retval =
                  unix_make_data_run_indirect(fs, fs_attr, fs_attr_indir,
                  buf, level - 1, myaddrs[i], length_remain);
+@@ -290,6 +320,7 @@
+     }
+ 
+     length = roundup(fs_meta->size, fs->block_size);
++    unix_mapped = 0;
+ 
+     if ((fs_attr =
+             tsk_fs_attrlist_getnew(fs_meta->attr,
 --- a/tsk/util/Bitlocker/BitlockerParser.cpp
 +++ b/tsk/util/Bitlocker/BitlockerParser.cpp
 @@ -14,6 +14,7 @@

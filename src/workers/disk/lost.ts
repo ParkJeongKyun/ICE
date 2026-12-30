@@ -151,21 +151,27 @@ export class LostScan {
       const end = volume.firstEntry(cluster + 1);
       if (names.some((n) => n.addr >= end - MAX_SET)) this.partial = true;
     }
-    const items: Item[] = image.guard(() =>
-      [...groups].map(([cluster, names]) => {
-        names = this.named(cluster, names);
-        const path = childPath(root, `folder_${cluster}`);
-        return {
-          name: `folder_${cluster}`,
-          path,
-          dir: true,
-          size: 0,
-          deleted: true,
-          inode: 0,
-          inside: volume.items(names, path, -1, true),
-        };
-      })
-    ).result;
+    const items: Item[] = image
+      .guard(() =>
+        [...groups].map(([cluster, names]) => {
+          names = this.named(cluster, names);
+          const path = childPath(root, `folder_${cluster}`);
+          return {
+            name: `folder_${cluster}`,
+            path,
+            dir: true,
+            size: 0,
+            deleted: true,
+            inode: 0,
+            inside: volume.items(names, path, -1, true),
+          };
+        })
+      )
+      .result.filter((it) => it.inside?.length);
+    if (!items.length) {
+      volume.adopt({ items, doubts: new Map() });
+      return;
+    }
     const before = volume.adopt({ items, doubts: new Map() });
     try {
       volume.adopt({ items, doubts: this.check() });

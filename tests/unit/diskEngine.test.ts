@@ -14,6 +14,9 @@ import { overlapping, type Item } from '@/workers/disk/volume';
 import type { DiskImage } from '@/workers/disk/image';
 import { Walker } from '@/workers/disk/walk';
 import { Wof } from '@/workers/disk/wof';
+import { searchBytes, textPatterns } from '@/utils/byteSearch';
+import { FileFinder } from '@/utils/diskContent';
+import { CHUNK, toEwf } from '../fixtures/ewf';
 import { at, emptyExfat, entry, formattedExfat } from '../fixtures/exfat';
 
 // 엔진을 띄우므로 컴퓨터가 바쁘면 오래 걸릴 수 있음
@@ -169,19 +172,20 @@ describe('NTFS', () => {
   });
 });
 
+/** 뽑았다 꽂을 수 있는 파일 */
+const pluggable = (name: string, bytes: Uint8Array) => {
+  const file = source(name, bytes);
+  const { read } = file;
+  const state = { file, gone: false };
+  file.read = (offset, target) => {
+    if (state.gone) throw new Error('unplugged');
+    return read(offset, target);
+  };
+  return state;
+};
+
 /** 읽다가 문제가 생겼을 때: 없는 것을 있는 것처럼, 틀린 것을 맞는 것처럼 보이지 않게 */
 describe('읽기 문제', () => {
-  /** 뽑았다 꽂을 수 있는 파일 */
-  const pluggable = (name: string, bytes: Uint8Array) => {
-    const file = source(name, bytes);
-    const { read } = file;
-    const state = { file, gone: false };
-    file.read = (offset, target) => {
-      if (state.gone) throw new Error('unplugged');
-      return read(offset, target);
-    };
-    return state;
-  };
   const ntfs = () => {
     const { session, size } = open('ntfs.E01');
     const raw = new Uint8Array(size);
@@ -628,6 +632,25 @@ describe('유닉스 계열 (리눅스와 macOS로 만든 작은 이미지)', () 
       });
   });
 
+  it('ext4: 48비트 블록 번호의 위쪽 16비트를 아래쪽에 섞어 다른 자리를 읽지 않음 (16TB가 넘는 볼륨)', () => {
+    const image = gunzipSync(fixture('ext4.img.gz'));
+    const at = image.indexOf('hello ext4');
+    const [{ start }] = disks.open([source('a.img', image)]).partitions;
+    const block = 1024 << image.readUInt32LE(start + 1024 + 24);
+    // extent 머리(F30A)와 그 뒤의 첫 항목: 논리 블록 0, 길이 1, 위쪽 16비트, 아래쪽 32비트
+    const entry = Buffer.alloc(12);
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt32LE((at - start) / block, 8);
+    let place = -1;
+    for (let i = image.indexOf(entry); i >= 0; i = image.indexOf(entry, i + 1))
+      if (image.readUInt16LE(i - 12) === 0xf30a) place = i;
+    expect(place).toBeGreaterThan(0);
+    image.writeUInt16LE(1, place + 6);
+    const { session } = disks.open([source('b.img', image)]);
+    const item = disks['of'](session).image.item(0, '/hello.txt');
+    expect(item.attr![8][0][0]).toBe(2 ** 32 + (at - start) / block);
+  });
+
   it('HFS+: 맥 파티션 표, 리소스 포크와 확장 속성, 압축된 파일', () => {
     const { info, items, read } = load('hfs.img');
     expect(info).toMatchObject({
@@ -670,6 +693,249 @@ describe('유닉스 계열 (리눅스와 macOS로 만든 작은 이미지)', () 
       'long'
     );
     expect([...items.values()].some((e) => e.deleted)).toBe(false);
+  });
+
+  it('APFS: 읽다가 뽑아도, 다시 꽂으면 그대로 읽음', () => {
+    const usb = pluggable('a.img', gunzipSync(fixture('apfs.img.gz')));
+    const { session } = disks.open([usb.file]);
+    const before = all(session);
+    usb.gone = true;
+    expect(() => disks.raw(session, 0, new Uint8Array(1 << 20))).toThrow();
+    usb.gone = false;
+    expect(all(session)).toEqual(before);
+    expect(disks.list(session, 0, '/').entries).not.toHaveLength(0);
+  });
+
+  it('CD: 섹터마다 머리가 붙은 이미지(2352바이트)는 읽되, 자리는 모른다고 함', () => {
+    const iso = gunzipSync(fixture('disc.iso.gz'));
+    const count = Math.ceil(iso.length / 2048);
+    const raw = Buffer.alloc(count * 2352);
+    for (let i = 0; i < count; i++) {
+      raw.fill(0xff, i * 2352 + 1, i * 2352 + 11);
+      iso.copy(raw, i * 2352 + 16, i * 2048, (i + 1) * 2048);
+    }
+    const { session } = disks.open([source('cd.bin', raw)]);
+    const text = disks.read(session, 0, '/even.txt', 0, 9);
+    expect(Buffer.from(text).toString()).toBe('on a disc');
+    expect(disks.extents(session, 0, '/even.txt').extents).toBeNull();
+  });
+
+  it('CD: 4GB가 넘어 이름이 같은 조각들로 나뉜 파일은 하나로', () => {
+    const { items, read } = load('manyParts.iso');
+    expect(items.has('/BIG1~2.TXT')).toBe(false);
+    const text = read('/BIG1.TXT').toString();
+    expect(text).toHaveLength(2048 + 12);
+    expect(text.slice(0, 2048)).toBe(
+      'first part \n'.repeat(171).slice(0, 2048)
+    );
+    expect(text.slice(2048)).toBe('second part\n');
+  });
+
+  it('CD: 함께 든 UDF는 읽지 않는다고 알림', () => {
+    const iso = gunzipSync(fixture('disc.iso.gz'));
+    let sector = 16;
+    while (iso.subarray(sector * 2048, (sector + 1) * 2048).some(Boolean))
+      sector++;
+    expect(sector).toBeLessThan(48);
+    iso.write('NSR02', sector * 2048 + 1, 'latin1');
+    const { partitions } = disks.open([source('udf.iso', iso)]);
+    expect(partitions).toMatchObject([{ fs: 'iso9660', also: 'UDF' }]);
+  });
+
+  it('HFS+: 옛 HFS로 감싼 볼륨도 내용의 자리가 맞음', () => {
+    const disk = gunzipSync(fixture('hfs.img.gz'));
+    const [{ start, size }] = disks.open([source('h.img', disk)]).partitions;
+    const first = 16;
+    const block = 4096;
+    const wrapped = Buffer.alloc(first * 512 + size + 1024);
+    wrapped.write('BD', 1024, 'latin1');
+    wrapped.writeUInt32BE(block, 1024 + 20);
+    wrapped.writeUInt16BE(first, 1024 + 28);
+    wrapped.write('H+', 1024 + 124, 'latin1');
+    wrapped.writeUInt16BE(0, 1024 + 126);
+    wrapped.writeUInt16BE(Math.floor(size / block), 1024 + 128);
+    disk.copy(wrapped, first * 512, start, start + size);
+    const { session } = disks.open([source('w.img', wrapped)]);
+    const [{ offset, length }] = disks.extents(
+      session,
+      0,
+      '/fork.txt'
+    ).extents!;
+    expect(wrapped.toString('latin1', offset, offset + length)).toBe(
+      'data fork'
+    );
+  });
+
+  it.each(['hfs.img', 'apfs.img'])(
+    '%s: 압축된 파일 안의 글도 내용 검색에 나옴',
+    (name) => {
+      const { info, read } = load(name);
+      const patterns = textPatterns('packed text', false);
+      const finder = new FileFinder(patterns);
+      for (let first = true, done = false; !done; first = false) {
+        const step = disks.locate(info.session, first ? [] : null, true, 1000);
+        finder.add(step.hard);
+        done = step.done;
+      }
+      const found = [];
+      while (finder.waiting)
+        found.push(
+          ...finder.run(1000, (file, from, length) =>
+            disks.read(
+              info.session,
+              file.partition,
+              file.entry.path,
+              from,
+              length
+            )
+          )
+        );
+      const content = read('/z/packed.txt');
+      const { matches } = searchBytes(
+        (from, length) => content.subarray(from, from + length),
+        content.length,
+        patterns
+      );
+      expect(found.length).toBeGreaterThan(0);
+      expect(found.slice(0, 100).map((f) => f.match.index)).toEqual(
+        matches.slice(0, 100).map((m) => m.index)
+      );
+    }
+  );
+
+  it('HFS+: 속성이 손상돼 크기를 모르는 압축 파일은 빈 파일로 보이지 않고, 읽히는 파일은 그대로', () => {
+    const ewf = toEwf(gunzipSync(fixture('hfs.img.gz')));
+    ewf.bytes[ewf.at(2 * CHUNK) + 5] ^= 0xff;
+    const { session } = disks.open([source('a.E01', ewf.bytes)]);
+    const of = (path: string) => all(session).find((e) => e.path === path);
+    expect(of('/z/packed.txt')).toMatchObject({ size: 0, elsewhere: 'place' });
+    expect(of('/fork.txt')!.elsewhere).toBeUndefined();
+  });
+
+  it('ext2: 자리를 적은 블록이 자기를 가리켜도 오래 걸리지 않고 오류로, 조각이 아주 많은 파일도 바로 열림', () => {
+    const image = gunzipSync(fixture('indirect.ext2.gz'));
+    const block = 1024 << image.readUInt32LE(1024 + 24);
+    const groups = (image.readUInt32LE(1024 + 20) + 1) * block;
+    const inodeSize = image.readUInt16LE(1024 + 88);
+    const { session: whole } = disks.open([source('a.img', image)]);
+    const id = +all(whole).find((e) => e.path === '/big.bin')!.id!;
+    const inode = image.readUInt32LE(groups + 8) * block + (id - 1) * inodeSize;
+    // 간접 블록의 모든 칸이 자기 자신, 크기는 200MB라고
+    const own = image.readUInt32LE(inode + 40 + 12 * 4);
+    for (let i = 0; i < block; i += 4)
+      image.writeUInt32LE(own, own * block + i);
+    image.writeUInt32LE(own, inode + 40 + 13 * 4);
+    image.writeUInt32LE(200 << 20, inode + 4);
+    const open = () => {
+      const started = performance.now();
+      const { session } = disks.open([source('b.img', image)]);
+      expect(disks.list(session, 0, '/').entries.map((e) => e.name)).toContain(
+        'big.bin'
+      );
+      expect(performance.now() - started).toBeLessThan(5000);
+      return session;
+    };
+    const session = open();
+    expect(() => disks.read(session, 0, '/big.bin', 0, 100)).toThrow();
+    // 볼륨이 충분히 크다고 하면 조각 20만 개짜리 파일
+    image.writeUInt32LE(400_000, 1024 + 4);
+    open();
+  });
+
+  it('ext2: 살아 있는 파일의 이름을 .. 으로 바꿔 숨겨도 보임', () => {
+    const image = gunzipSync(fixture('ext2.img.gz'));
+    const before = all(disks.open([source('a.img', image)]).session);
+    const name = before.find((e) => !e.dir && e.path === `/${e.name}`)!.name;
+    // 디렉터리 항목: 이름 길이(1바이트), 종류(1 = 파일), 이름
+    const at = image.indexOf(
+      Buffer.concat([Buffer.from([name.length, 1]), Buffer.from(name)])
+    );
+    expect(at).toBeGreaterThan(0);
+    image[at] = 2;
+    image.write('..', at + 2);
+    const { session } = disks.open([source('b.img', image)]);
+    const names = disks.list(session, 0, '/').entries.map((e) => e.name);
+    expect(names).toContain('..');
+    expect(names).toHaveLength(
+      before.filter((e) => e.path === `/${e.name}`).length
+    );
+  });
+
+  it('ext2: 자리를 적은 블록 일부가 손상된 파일도, 아는 자리에서 찾은 것은 그 파일의 것으로', () => {
+    const image = gunzipSync(fixture('indirect.ext2.gz'));
+    const whole = disks.open([source('a.img', image)]);
+    const [first] = disks.extents(whole.session, 0, '/big.bin').extents!;
+    const ewf = toEwf(image);
+    let seen = 0;
+    for (let i = 0; i * CHUNK < image.length; i++) {
+      // 파일의 첫 자리가 든 조각은 그대로
+      if (i === Math.floor(first.offset / CHUNK)) continue;
+      if (!image.subarray(i * CHUNK, (i + 1) * CHUNK).some(Boolean)) continue;
+      const bytes = Buffer.from(ewf.bytes);
+      bytes[ewf.at(i * CHUNK) + 5] ^= 0xff;
+      let session;
+      try {
+        ({ session } = disks.open([source('a.E01', bytes)]));
+      } catch {
+        continue;
+      }
+      const file = all(session).find((e) => e.path === '/big.bin');
+      if (file?.elsewhere) {
+        seen++;
+        const owners = [];
+        let unread = 0;
+        for (let at: number[] | null = [first.offset], done = false; !done; ) {
+          const step = disks.locate(session, at, true, 1000);
+          at = null;
+          owners.push(...step.owners);
+          ({ done, unread } = step);
+        }
+        expect(owners.at(-1)?.entry.path).toBe('/big.bin');
+        expect(unread).toBeGreaterThan(0);
+      }
+      disks.close(session);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('ext2: 어느 조각이 손상돼도 틀린 내용이나 빠진 파일을 말없이 보이지 않음', () => {
+    const image = gunzipSync(fixture('indirect.ext2.gz'));
+    const ewf = toEwf(image);
+    const contents = (bytes: Uint8Array) => {
+      const { session, partitions } = disks.open([source('a.E01', bytes)]);
+      const items = all(session).map((e) => {
+        let data: string | null = null;
+        if (!e.dir && !e.elsewhere && !e.doubt && !e.overwritten)
+          try {
+            const size = Math.min(e.size, 4 << 20);
+            const { index } = partitions[0];
+            data = hash('md5', disks.read(session, index, e.path, 0, size));
+          } catch {
+            // 읽지 못한다고 한 것
+          }
+        return [e.path, data] as const;
+      });
+      const { failed } = disks.scan(session, true, 5000, 1000, false);
+      disks.close(session);
+      return { items: new Map(items), failed };
+    };
+    const whole = contents(ewf.bytes);
+    for (let i = 0; i * CHUNK < image.length; i++) {
+      if (!image.subarray(i * CHUNK, (i + 1) * CHUNK).some(Boolean)) continue;
+      const bytes = Buffer.from(ewf.bytes);
+      bytes[ewf.at(i * CHUNK) + 5] ^= 0xff;
+      let damaged;
+      try {
+        damaged = contents(bytes);
+      } catch {
+        continue; // 볼륨의 시작이 손상돼 열지 못함
+      }
+      for (const [path, data] of damaged.items)
+        if (data && whole.items.has(path))
+          expect([i, path, data]).toEqual([i, path, whole.items.get(path)]);
+      if (damaged.items.size < whole.items.size)
+        expect(damaged.failed).toBeGreaterThan(0);
+    }
   });
 
   // engine/disk/tsk.patch가 고친 것: 라이브러리를 올리다 패치가 빠지면 여기서 드러남

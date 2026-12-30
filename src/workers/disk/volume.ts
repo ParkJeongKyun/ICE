@@ -22,7 +22,14 @@ const NTFS_REPARSE = 0xc0;
 /** 맥의 리소스 포크, 확장 속성 */
 const RESOURCE = 0x1101;
 const EXTENDED = 0x1102;
-const META = { allocated: 1, dir: 2, link: 6, virtual: 10, virtualDir: 11 };
+const META = {
+  allocated: 1,
+  packed: 16,
+  dir: 2,
+  link: 6,
+  virtual: 10,
+  virtualDir: 11,
+};
 const NAME = { dir: 3, virtual: 10, virtualDir: 11, unallocated: 2 };
 const LABEL = ' (Volume Label Entry)';
 export const ORPHANS = '$OrphanFiles';
@@ -36,13 +43,21 @@ export interface Item extends DiskEntry {
   attr?: AttrAnswer;
   /** 내용을 다시 풀어야 하는 WOF 압축 */
   wof?: { algorithm: number; attr: AttrAnswer };
+  /** 내용의 자리를 적은 블록 일부를 읽지 못함 (elsewhere도 'place') */
+  torn?: boolean;
   /** 빈 자리에서 찾은 폴더: 안의 항목 */
   inside?: Item[];
 }
 
 /** 화면으로 보내는 부분만 */
-export const entryOf = ({ inode, attr, wof, inside, ...e }: Item): DiskEntry =>
-  e;
+export const entryOf = ({
+  inode,
+  attr,
+  wof,
+  torn,
+  inside,
+  ...e
+}: Item): DiskEntry => e;
 
 export interface Listing {
   items: Item[];
@@ -63,6 +78,10 @@ export interface Kept {
 
 interface VolumeAnswer {
   fs: string;
+  /** 블록의 자리를 세기 시작하는 곳 (HFS 안에 든 HFS+는 파티션의 시작이 아님) */
+  base: number;
+  /** 섹터마다 머리와 꼬리가 붙은 CD (2352바이트): 디스크의 위치로 나타내지 않고 엔진으로 읽음 */
+  framed: boolean;
   root: number;
   first: number;
   last: number;
@@ -92,7 +111,7 @@ function uniqueNames(items: Item[], dir: string) {
   const next = new Map<string, number>();
   // 살아 있는 것, 지워진 것, 이름만 남은 것의 순서로
   const order = (it: Item) =>
-    it.elsewhere === 'place' ? 2 : it.deleted ? 1 : 0;
+    it.elsewhere === 'place' && !it.torn ? 2 : it.deleted ? 1 : 0;
   for (const turn of [0, 1, 2])
     for (const it of items) {
       if (order(it) !== turn) continue;
@@ -204,7 +223,8 @@ export class Volume {
           ? [65536 + 680, 32]
           : [0, 0];
     const b = new Uint8Array(length);
-    const n = this.engine.fill('raw', [this.image], this.start + at, b);
+    if (this.info.framed) return '';
+    const n = this.engine.fill('raw', [this.image], this.info.base + at, b);
     return new TextDecoder()
       .decode(b.subarray(0, Math.max(n, 0)))
       .split('\0')[0]
@@ -365,8 +385,16 @@ export class Volume {
     inDeleted: boolean
   ): Item[] {
     const out: Item[] = [];
+    // (섹터에 머리가 붙은 CD는 엔진이 첫 기록만 읽으므로 나뉜 그대로)
+    if (this.info.fs === 'iso9660' && !this.info.framed)
+      names = joined(names, this.info.block);
     for (const n of names) {
-      if (n.name === '.' || n.name === '..') continue;
+      // 자기와 상위 폴더 (파일에 붙인 이름이면 숨긴 것이므로 보임)
+      if (
+        (n.name === '.' || n.name === '..') &&
+        ((n.type || NAME.dir) === NAME.dir || n.meta?.type === META.dir)
+      )
+        continue;
       let name = n.name;
       if (this.fat) {
         // FAT의 관리 영역을 파일처럼 보여 주는 것은 뺌, 이름표는 내용이 있을 때만 (숨긴 파일)
@@ -472,6 +500,15 @@ export class Volume {
       it.size = (this.unix && main[5] & ATTR.packed && meta.size) || main[3];
       it.attr = main;
     } else if (!isDir && !this.ntfs) it.size = meta.size;
+    // 내용의 자리를 적은 블록을 읽지 못함: 빈 구간으로 보여 0을 내용인 것처럼 주게 됨
+    // (자리를 따로 둔 블록에 적는 ext와 UFS만: HFS+는 확장 속성만 손상돼도 torn이라 멀쩡한 내용까지 막음)
+    // 맥의 압축 파일이 0바이트로 나오면 압축한 내용이 든 속성을 읽지 못한 것 (빈 파일은 압축하지 않음)
+    if (this.unix && !isDir && meta.flags & META.packed && !it.size)
+      it.elsewhere = 'place';
+    if (!isDir && meta.torn && /^(ext|ufs)/.test(this.info.fs)) {
+      it.elsewhere = 'place';
+      it.torn = true;
+    }
     // 지우면 내용의 자리와 크기까지 지우는 파일시스템(ext3·4 등): 원래 빈 파일이었는지 알 수 없음
     if (this.unix && deleted && !virtual && !(isDir ? meta.size : it.size))
       it.elsewhere ??= 'place';
@@ -764,7 +801,12 @@ export class Volume {
     const { attr } = it;
     if (!it.size) return [];
     if (!attr) throw new EngineError('file run list is incomplete');
-    if (it.wof || attr[5] & ATTR.packed || !(attr[5] & ATTR.nonresident))
+    if (
+      it.wof ||
+      this.info.framed ||
+      attr[5] & ATTR.packed ||
+      !(attr[5] & ATTR.nonresident)
+    )
       return null;
     const [, , , size, written, , , skip, runs] = attr;
     const out: DiskExtent[] = [];
@@ -781,7 +823,7 @@ export class Volume {
       const real = zero ? from : Math.max(from, Math.min(to, written));
       if (real > from)
         out.push({
-          offset: this.start + block * this.info.block + (from - at),
+          offset: this.info.base + block * this.info.block + (from - at),
           length: real - from,
         });
       if (to > real) out.push({ offset: 0, length: to - real, zero: true });
@@ -801,17 +843,17 @@ export class Volume {
   /** 이 파일이 가진 자리 전체 (파일 끝 뒤의 남는 곳, 압축된 바이트까지) */
   owned(it: Item): DiskExtent[] {
     const attr = it.wof?.attr ?? it.attr;
-    if (!attr) return [];
-    const { block, cluster, start } = this.info;
+    if (!attr || this.info.framed) return [];
+    const { base, block, cluster, start } = this.info;
     const out = attr[8]
       .filter((run) => !(run[2] & (RUN.sparse | RUN.filler)))
       .map(([at, count]) => ({
-        offset: this.start + at * block,
+        offset: base + at * block,
         length: count * block,
       }));
     const last = out[out.length - 1];
     if (last && cluster > block) {
-      const end = last.offset + last.length - this.start - start;
+      const end = last.offset + last.length - base - start;
       last.length += Math.ceil(end / cluster) * cluster - end;
     }
     return out;
@@ -819,7 +861,8 @@ export class Volume {
 
   /** 압축된 파일에서 저장된 내용이 끝나는 파일 안 위치 (그 뒤는 모두 0) */
   storedSize({ size, attr, wof }: Item): number {
-    if (wof || !attr) return size;
+    // 맥의 압축은 속성에 적힌 크기가 압축한 크기라, 푼 크기까지
+    if (wof || !attr || this.unix) return size;
     let at = 0;
     let end = 0;
     for (const [, count, flags] of attr[8]) {
@@ -853,7 +896,8 @@ export class Volume {
 
   /** 이 자리를 쓰는지 */
   usage(offset: number): 'free' | 'used' | 'unknown' {
-    const block = Math.floor((offset - this.start) / this.info.block);
+    if (this.info.framed) return 'unknown';
+    const block = Math.floor((offset - this.info.base) / this.info.block);
     const used = this.used(block, 1);
     return used < 0 ? 'unknown' : used ? 'used' : 'free';
   }
@@ -884,6 +928,41 @@ export class Volume {
       inside,
     };
   }
+}
+
+/** CD: 4GB가 넘는 파일은 같은 이름의 기록 여럿에 나눠 적힘 → 하나로 */
+function joined(names: NameAnswer[], block: number): NameAnswer[] {
+  const out: NameAnswer[] = [];
+  for (const n of names) {
+    const last = out.at(-1);
+    const [a] = last?.meta?.attrs ?? [];
+    const [b] = n.meta?.attrs ?? [];
+    if (
+      !last?.meta?.more ||
+      last.name !== n.name ||
+      !a ||
+      !b ||
+      !n.meta ||
+      a[3] % block // 규격과 달리 블록을 채우지 않은 조각은 이어 붙이면 어긋남
+    ) {
+      out.push(n);
+      continue;
+    }
+    const attr: AttrAnswer = [...a];
+    attr[3] += b[3];
+    attr[4] += b[4];
+    attr[8] = [...a[8], ...b[8]];
+    out[out.length - 1] = {
+      ...last,
+      meta: {
+        ...last.meta,
+        size: attr[3],
+        attrs: [attr],
+        more: n.meta.more,
+      },
+    };
+  }
+  return out;
 }
 
 /** "drwxr-xr-x" (엔진의 종류와 권한 비트) */
