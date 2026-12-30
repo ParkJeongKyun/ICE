@@ -27,7 +27,7 @@ import {
 } from '@/utils/diskImage';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
 import EwfVerify from './EwfVerify';
-import { shownName } from '@/utils/shownName';
+import { shownName, shownText } from '@/utils/shownName';
 
 const FileInfoCollapse: React.FC = () => {
   const t = useTranslations();
@@ -196,7 +196,9 @@ const FileInfoCollapse: React.FC = () => {
                         <CellHeaderDiv>
                           {t(`diskExplorer.${key}`)}
                         </CellHeaderDiv>
-                        <CellBodyDiv>{source.entry[key]}</CellBodyDiv>
+                        <CellBodyDiv>
+                          {shownName(source.entry[key])}
+                        </CellBodyDiv>
                       </ContentDiv>
                     )
                 )}
@@ -214,7 +216,7 @@ const FileInfoCollapse: React.FC = () => {
                 <CellBodyDiv>
                   {typeof value === 'number'
                     ? entryDate(value, config.ui)
-                    : value}
+                    : shownText(value)}
                 </CellBodyDiv>
               </ContentDiv>
             ))}

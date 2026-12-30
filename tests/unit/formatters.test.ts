@@ -102,6 +102,8 @@ describe('이름에 숨은 문자', () => {
     // 빈 이름처럼 보이는 한글 채움 문자
     expect(shownName('\u3164\u115f.txt')).toBe('[U+3164][U+115F].txt');
     // 여러 줄의 글에서는 줄 바꿈과 탭을 그대로
+    // 윈도우의 줄 바꿈과 끝을 채운 0은 숨은 문자가 아님
+    expect(shownText('a\r\nb\rc\0\0')).toBe('a\nb[U+000D]c');
     expect(shownText('첫 줄\n\t둘째\u202e 줄')).toBe(
       '첫 줄\n\t둘째[U+202E] 줄'
     );

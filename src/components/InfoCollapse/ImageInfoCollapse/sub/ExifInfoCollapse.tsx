@@ -46,7 +46,10 @@ const ExifInfoCollapse: React.FC = () => {
     jump(base, isByteOrder ? 2 : 1);
   const onJumpToFirstIfdOffset = () =>
     jump(base + Number(exifInfo?.firstIfdOffset ?? NaN));
-  const onJumpToEndOffset = () => jump(Number(exifInfo?.endOffset ?? NaN));
+  // 끝이 파일의 끝이면 마지막 바이트로
+  const last = (activeData?.file.size ?? 0) - 1;
+  const onJumpToEndOffset = () =>
+    jump(Math.min(Number(exifInfo?.endOffset ?? NaN), last));
 
   return (
     <Collapse

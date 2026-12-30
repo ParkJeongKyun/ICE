@@ -95,6 +95,8 @@ export interface ImportItem {
 export interface ImportGroup {
   library: string;
   imports: ImportItem[];
+  /** 처음 부를 때 불러오는 DLL (지연 임포트) */
+  delayed?: boolean;
 }
 
 export interface ExportItem {

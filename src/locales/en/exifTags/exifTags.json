@@ -4,8 +4,8 @@
     "description": "Latitude and Longitude coordinates of the image capture location"
   },
   "DateTime": {
-    "name": "Date/Time",
-    "description": "Image capture date/time, creation date"
+    "name": "Date/Time Modified",
+    "description": "When the image file was last changed. Usually the capture time if the photo was not edited"
   },
   "DateTimeOriginal": {
     "name": "Original Date/Time",
@@ -20,8 +20,8 @@
     "description": "Digital image creation date/time"
   },
   "SubSecTime": {
-    "name": "Sub-second Time",
-    "description": "Sub-second component of capture time"
+    "name": "Sub-second Time Modified",
+    "description": "Sub-second component of the modified time"
   },
   "SubSecTimeOriginal": {
     "name": "Sub-second Time Original",

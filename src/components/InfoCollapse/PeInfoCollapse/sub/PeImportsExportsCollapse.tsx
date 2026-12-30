@@ -15,6 +15,7 @@ import {
   SubHeader,
 } from '../../InfoCollapse.styles';
 import { formatOffset } from '@/utils/formatters';
+import { shownName } from '@/utils/shownName';
 
 const PeImportsExportsCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
@@ -35,13 +36,14 @@ const PeImportsExportsCollapse: React.FC = () => {
           {imports.map((lib, i) => (
             <ContentDiv key={i}>
               <CellHeaderDiv style={{ alignItems: 'flex-start' }}>
-                {lib.library}
+                {shownName(lib.library)}
+                {lib.delayed && ` (${t('imports.delayed')})`}
               </CellHeaderDiv>
               <CellBodyDiv>
                 <ImportNames>
                   {/* Go는 빈 slice를 null로 직렬화함 */}
                   {(lib.imports ?? []).map((imp, j) => (
-                    <span key={j}>{imp.name}</span>
+                    <span key={j}>{shownName(imp.name)}</span>
                   ))}
                 </ImportNames>
               </CellBodyDiv>
@@ -64,7 +66,8 @@ const PeImportsExportsCollapse: React.FC = () => {
             <tbody>
               {exports.map((e, i) => (
                 <tr key={i}>
-                  <td>{e.name}</td>
+                  {/* 이름 없이 번호로만 내보낸 것 */}
+                  <td>{shownName(e.name) || `#${e.ordinal}`}</td>
                   <td>{formatOffset(e.address, config.ui.numberBase)}</td>
                   <td>
                     <OffsetJump offset={e.offset} />

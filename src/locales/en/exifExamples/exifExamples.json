@@ -206,7 +206,7 @@
     "5": "um"
   },
   "SensingMethod": {
-    "1": "Monochrome area",
+    "1": "Not defined",
     "2": "One-chip color area",
     "3": "Two-chip color area",
     "4": "Three-chip color area",
@@ -311,7 +311,9 @@
   },
   "GPSAltitudeRef": {
     "0": "Sea level",
-    "1": "Below sea level"
+    "1": "Below sea level",
+    "00": "Sea level",
+    "01": "Below sea level"
   },
   "GPSStatus": {
     "A": "Active",
@@ -339,9 +341,9 @@
     "M": "Magnetic direction"
   },
   "GPSDestDistanceRef": {
-    "K": "km/h",
-    "M": "mph",
-    "N": "knots"
+    "K": "Kilometers",
+    "M": "Miles",
+    "N": "Nautical miles"
   },
   "GPSDifferential": {
     "0": "No Correction",

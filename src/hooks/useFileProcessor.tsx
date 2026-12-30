@@ -56,6 +56,19 @@ const analyzed = (
   analysis: data.analysis,
 });
 
+/** 분석이 끝나지 않는 파일(조작된 실행 파일 등)도 헥스로는 볼 수 있게, 분석하지 못한 것으로 엶 */
+const unfinished = (error: Error): AnalysisResult => {
+  if (error.message !== 'ANALYSIS_TIMEOUT') throw error;
+  return {
+    data: {
+      mimeType: 'application/octet-stream',
+      extension: '',
+      engines: { core: true, image: false, pe: false },
+      analysis: 'failed',
+    },
+  };
+};
+
 /**
  * 파일 분석 및 탭 생성을 담당하는 재사용 가능한 훅
  * 파일을 받아서 EXIF 분석하고 새로운 탭을 생성합니다.
@@ -90,7 +103,9 @@ export const useFileProcessor = () => {
         // 분석 (형식 알아내기 포함)
         const result = known
           ? undefined
-          : await analysisManager.execute('PROCESS_ANALYSIS', { file });
+          : await analysisManager
+              .execute('PROCESS_ANALYSIS', { file })
+              .catch(unfinished);
         const textEncoding =
           result && (await textEncodingOf(file, result.data));
 

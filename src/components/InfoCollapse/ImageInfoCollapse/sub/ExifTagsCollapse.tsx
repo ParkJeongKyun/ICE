@@ -20,6 +20,7 @@ import {
 } from '../../InfoCollapse.styles';
 import type { ExifRow } from '@/types';
 import { formatOffset, getExifDate } from '@/utils/formatters';
+import { shownText } from '@/utils/shownName';
 
 const ExifTagsCollapse: React.FC = () => {
   const t = useTranslations();
@@ -62,11 +63,16 @@ const ExifTagsCollapse: React.FC = () => {
       const tagKey = `exifExamples.${tag}`;
       if (t.has(tagKey)) {
         const examples = t.raw(tagKey);
-        if (examples && typeof examples === 'object' && rawData in examples) {
+        // 파일에 적힌 값이라 __proto__ 같은 이름일 수 있음
+        if (
+          examples &&
+          typeof examples === 'object' &&
+          Object.hasOwn(examples, rawData)
+        ) {
           return (examples as Record<string, string>)[rawData];
         }
       }
-      return rawData;
+      return shownText(rawData);
     },
     [t, config.ui.dateFormat]
   );
@@ -164,7 +170,7 @@ const ExifTagsCollapse: React.FC = () => {
                         <Thumbnail src={thumbnail} />
                       </ThumbDiv>
                     ) : (
-                      <Tooltip text={item.data}>
+                      <Tooltip text={shownText(item.data)}>
                         <div>{displayData}</div>
                       </Tooltip>
                     )}

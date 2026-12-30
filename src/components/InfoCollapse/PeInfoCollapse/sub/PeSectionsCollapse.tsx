@@ -9,6 +9,7 @@ import { SectionTable, ToneText } from '../../InfoCollapse.styles';
 import { HIGH_ENTROPY_THRESHOLD, toHex } from '../PeInfoRow';
 import OffsetJump from '../OffsetJump';
 import { formatOffset } from '@/utils/formatters';
+import { shownName } from '@/utils/shownName';
 
 const PeSectionsCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
@@ -24,7 +25,7 @@ const PeSectionsCollapse: React.FC = () => {
         <thead>
           <tr>
             <th>{t('sectionName.name')}</th>
-            <th>{t('entropy.name')}</th>
+            <th>{t('sectionEntropy')}</th>
             <th>{t('virtualAddress.name')}</th>
             <th>{t('virtualSize.name')}</th>
             <th>{t('rawSize.name')}</th>
@@ -36,7 +37,7 @@ const PeSectionsCollapse: React.FC = () => {
             const entropy = s.entropy.toFixed(2);
             return (
               <tr key={i}>
-                <td>{s.name}</td>
+                <td>{shownName(s.name)}</td>
                 <td>
                   {s.entropy > HIGH_ENTROPY_THRESHOLD ? (
                     <ToneText $tone="danger">{entropy}</ToneText>

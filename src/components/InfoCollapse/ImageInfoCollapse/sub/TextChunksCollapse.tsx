@@ -15,6 +15,7 @@ import {
 } from '../../InfoCollapse.styles';
 import ChevronRightIcon from '@/components/common/Icons/ChevronRightIcon';
 import { formatOffset } from '@/utils/formatters';
+import { shownText } from '@/utils/shownName';
 
 const TextChunksCollapse: React.FC = () => {
   const t = useTranslations();
@@ -32,7 +33,11 @@ const TextChunksCollapse: React.FC = () => {
     let display = String(value);
     if (t.has(key)) {
       const examples = t.raw(key);
-      if (examples && typeof examples === 'object' && value in examples) {
+      if (
+        examples &&
+        typeof examples === 'object' &&
+        Object.hasOwn(examples, value)
+      ) {
         display = (examples as Record<string, string>)[String(value)];
       }
     }
@@ -142,7 +147,7 @@ const TextChunksCollapse: React.FC = () => {
                   {
                     <Tooltip text={t('textChunks.keyword.description')}>
                       {chunk.type ? ` (${chunk.type}) ` : ''}
-                      {chunk.keyword ? `${chunk.keyword}` : ''}
+                      {shownText(chunk.keyword ?? '')}
                     </Tooltip>
                   }
                   {typeof chunk.offset === 'number' && (
@@ -176,7 +181,9 @@ const TextChunksCollapse: React.FC = () => {
                 </CellHeaderDiv>
                 <CellBodyDiv>
                   <Tooltip text={t('textChunks.data.description')}>
-                    <ScrollableDataDiv>{chunk.data || '-'}</ScrollableDataDiv>
+                    <ScrollableDataDiv>
+                      {shownText(chunk.data) || '-'}
+                    </ScrollableDataDiv>
                   </Tooltip>
                 </CellBodyDiv>
               </ContentDiv>

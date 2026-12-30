@@ -112,7 +112,6 @@ v2026.03.18까지의 기록은 [문서 사이트](https://docs.ice-forensic.com/
 - [hash-wasm - WebAssembly 기반 해시 계산 라이브러리](https://www.npmjs.com/package/hash-wasm)
 - [h2non/filetype - 파일 타입 감지 라이브러리 (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
-- [GO Heic Exif - GoLang HEIC/HEIF 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-heic-exif-extractor/v2)
 - [saferwall/pe - 실행 파일(PE) 분석 라이브러리 (Go)](https://github.com/saferwall/pe)
 - [The Sleuth Kit](https://www.sleuthkit.org/), [libewf](https://github.com/libyal/libewf-legacy), [wimlib](https://wimlib.net/), [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) - 디스크 이미지 엔진 ([라이선스](/licenses/disk-engine.txt))
 - [YARA-X - YARA 규칙 엔진](https://github.com/VirusTotal/yara-x) ([라이선스](/licenses/yara-x.txt))

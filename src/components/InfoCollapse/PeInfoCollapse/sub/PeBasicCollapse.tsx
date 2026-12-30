@@ -16,7 +16,9 @@ import {
 } from '../../InfoCollapse.styles';
 import PeInfoRow, { HIGH_ENTROPY_THRESHOLD } from '../PeInfoRow';
 import { isInFile } from '../OffsetJump';
+import type { PeSection } from '@/types';
 import { formatOffset, getZonedDate } from '@/utils/formatters';
+import { shownName, shownText } from '@/utils/shownName';
 
 const PeBasicCollapse: React.FC = () => {
   const t = useTranslations('peInfo');
@@ -28,7 +30,12 @@ const PeBasicCollapse: React.FC = () => {
   if (!peData) return null;
 
   const { basic, hashes, versionInfo, anomalies } = peData;
-  const entropy = basic.totalEntropy.toFixed(4);
+  // 섹션마다 따로 보아야 패킹이 드러남 (평균은 빈 섹션 때문에 낮아짐)
+  const top = (peData.sections ?? []).reduce<PeSection | undefined>(
+    (best, s) => (!best || s.entropy > best.entropy ? s : best),
+    undefined
+  );
+  const entropy = top && `${top.entropy.toFixed(4)} (${shownName(top.name)})`;
 
   return (
     <Collapse id="pe-basic" title={t('groups.basic')} open>
@@ -41,10 +48,10 @@ const PeBasicCollapse: React.FC = () => {
         <PeInfoRow field="compiler">{basic.compiler}</PeInfoRow>
       )}
       <PeInfoRow field="entropy">
-        {basic.totalEntropy > HIGH_ENTROPY_THRESHOLD ? (
+        {top && top.entropy > HIGH_ENTROPY_THRESHOLD ? (
           <ToneText $tone="danger">{entropy}</ToneText>
         ) : (
-          entropy
+          (entropy ?? '-')
         )}
       </PeInfoRow>
       <PeInfoRow field="timeDateStamp">
@@ -87,8 +94,8 @@ const PeBasicCollapse: React.FC = () => {
           <SubHeader>{t('versionInfo.name')}</SubHeader>
           {Object.entries(versionInfo).map(([key, value]) => (
             <ContentDiv key={key}>
-              <CellHeaderDiv>{key}</CellHeaderDiv>
-              <CellBodyDiv>{value}</CellBodyDiv>
+              <CellHeaderDiv>{shownName(key)}</CellHeaderDiv>
+              <CellBodyDiv>{shownText(value)}</CellBodyDiv>
             </ContentDiv>
           ))}
         </>

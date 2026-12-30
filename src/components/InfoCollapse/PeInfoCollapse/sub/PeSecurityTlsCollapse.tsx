@@ -11,6 +11,7 @@ import {
   ValueList,
 } from '../../InfoCollapse.styles';
 import PeInfoRow from '../PeInfoRow';
+import { shownName } from '@/utils/shownName';
 
 const SECURITY_FLAGS = ['aslr', 'dep', 'cfg', 'seh'] as const;
 
@@ -42,7 +43,8 @@ const PeSecurityTlsCollapse: React.FC = () => {
         <>
           <SubHeader>{t('debugInfo.name')}</SubHeader>
           <PeInfoRow field="pdbPath" mono>
-            {debug.pdbPath}
+            {/* 끝의 0은 칸을 채운 것 */}
+            {shownName(debug.pdbPath.replace(/\0+$/, ''))}
           </PeInfoRow>
         </>
       )}

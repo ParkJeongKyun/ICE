@@ -45,8 +45,8 @@
     "description": "A hash calculated from the list and order of imported DLLs and functions, commonly used to group similar malware families."
   },
   "entropy": {
-    "name": "Entropy",
-    "description": "A measure of data randomness/complexity. Values close to 8 suggest the file is likely compressed, encrypted, or packed."
+    "name": "Highest Entropy (section)",
+    "description": "The highest entropy among the sections. A value close to 8 suggests that section is compressed, encrypted or packed."
   },
   "anomalies": {
     "name": "Anomalies",
@@ -113,6 +113,7 @@
     "description": "The file offset pointing to the start of the section data on disk."
   },
   "imports": {
+    "delayed": "delay-loaded",
     "name": "Imports",
     "description": "The list of functions and libraries imported from external DLLs to support program execution."
   },
@@ -205,5 +206,6 @@
     "version": "Version",
     "count": "Count"
   },
-  "jumpToOffset": "Show in hex viewer"
+  "jumpToOffset": "Show in hex viewer",
+  "sectionEntropy": "Entropy"
 }

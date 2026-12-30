@@ -18,6 +18,8 @@ import PeHeadersCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeHe
 import PeImportsExportsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeImportsExportsCollapse';
 import PeSectionsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeSectionsCollapse';
 import PeSecurityTlsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeSecurityTlsCollapse';
+import { NoDataMessage } from '@/components/InfoCollapse/InfoCollapse.styles';
+import PartBoundary from '@/components/common/PartBoundary';
 import TextView from '@/components/TextView/TextView';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import eventBus from '@/types/eventBus';
@@ -109,7 +111,12 @@ const FileAnalysis: React.FC = () => {
             />
           )
         ) : (
-          <PlainCollapse>{PARTS[part]}</PlainCollapse>
+          <PartBoundary
+            key={activeKey}
+            fallback={<NoDataMessage>{t('partFailed')}</NoDataMessage>}
+          >
+            <PlainCollapse>{PARTS[part]}</PlainCollapse>
+          </PartBoundary>
         )}
       </Body>
       {together && (

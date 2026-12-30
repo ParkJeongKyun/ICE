@@ -4,8 +4,8 @@
     "description": "이미지가 촬영된 위치의 위도 및 경도 좌표"
   },
   "DateTime": {
-    "name": "촬영 시간",
-    "description": "이미지 촬영 일시, 생성 날짜"
+    "name": "이미지 수정 일시",
+    "description": "이미지를 마지막으로 수정한 일시. 편집하지 않은 사진이면 보통 촬영 일시와 같음"
   },
   "DateTimeOriginal": {
     "name": "원본 이미지 촬영 일시",
@@ -20,8 +20,8 @@
     "description": "디지털 이미지의 생성 일시"
   },
   "SubSecTime": {
-    "name": "초 단위 이하 정밀도(촬영 일시)",
-    "description": "촬영 시간의 초단위 이하 부분"
+    "name": "초 단위 이하 정밀도(이미지 수정 일시)",
+    "description": "이미지 수정 일시의 초단위 이하 부분"
   },
   "SubSecTimeOriginal": {
     "name": "초 단위 이하 정밀도(원본 촬영 일시)",
@@ -212,8 +212,8 @@
     "description": "렌즈의 최대 조리개(F-Number) 값을 나타내는 유리수 값"
   },
   "SubjectDistance": {
-    "name": "초점 거리",
-    "description": "초점 거리 값을 나타내는 유리수 값"
+    "name": "피사체 거리",
+    "description": "피사체까지의 거리(미터)"
   },
   "MeteringMode": {
     "name": "측광 모드",
@@ -504,7 +504,7 @@
     "description": "GPS 수신기에서 측정한 일시 (YYYY:MM:DD 형식)"
   },
   "GPSDifferential": {
-    "name": "GPS 측정 시간과 UTC 시간과의 차이",
+    "name": "GPS 차분 보정(DGPS)",
     "description": "DGPS 수신기에서 측정한 보정 정보의 유무"
   }
 }

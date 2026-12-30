@@ -42,7 +42,7 @@ import { Engine, type EngineFactory } from './disk/engine';
 import { EWF_MISSING, EWF_MIXED, EWF_TOO_LARGE } from './disk/ewf';
 import { DiskSessions, NoSession } from './disk/sessions';
 import { blobSource } from './disk/source';
-import { isPeFile } from '@/utils/fileType';
+import { isPeFile, isTextNotType, TYPE_HEAD } from '@/utils/fileType';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -477,6 +477,19 @@ class AnalysisWorker {
         extension = typeResult.data.extension;
       }
     }
+    if (mimeType) {
+      const read = (from: number, size: number) =>
+        this.syncReader.readAsArrayBuffer(file.slice(from, from + size));
+      const head = read(0, TYPE_HEAD);
+      // 앞머리를 글처럼 꾸민 실행 파일: 앞머리에 적힌 자리에 PE 머리가 있음
+      const isPe = () =>
+        head.byteLength >= 64 &&
+        String.fromCharCode(
+          ...new Uint8Array(read(new DataView(head).getUint32(60, true), 4))
+        ) === 'PE\0\0';
+      if (isTextNotType(new Uint8Array(head), mimeType) && !isPe())
+        mimeType = extension = undefined;
+    }
     // core 엔진이 알아보지 못하는 AVIF (ISO 미디어 파일의 종류 칸으로)
     if (!mimeType || mimeType === 'application/octet-stream') {
       const head = new Uint8Array(
@@ -543,6 +556,7 @@ class AnalysisWorker {
         failed ||= !pngResponse?.success;
         if (pngResponse?.success && pngResponse.found) {
           textChunkData = this.parseJsonData(pngResponse.data);
+          failed ||= !textChunkData; // 없는 것이 아니라 읽지 못한 것
         }
       } catch (e) {
         failed = true;
@@ -565,6 +579,7 @@ class AnalysisWorker {
       failed = !wasmResult?.success;
       if (wasmResult && wasmResult.success && wasmResult.found) {
         peData = this.parseJsonData(wasmResult.data) as PeInfo;
+        failed ||= !peData;
         // 인증서 표의 주소는 가상 주소가 아니라 파일 안 위치 (PE 규격)
         for (const d of peData?.dataDirectories ?? [])
           if (d.name === 'Certificate') d.fileOffset = d.virtualAddress;
