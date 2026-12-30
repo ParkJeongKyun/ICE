@@ -129,7 +129,18 @@ const MessageHistory: React.FC = () => {
                   $read={msg.read}
                   $isOpen={isExpanded}
                 >
-                  <HistoryItemHeader onClick={() => toggleExpand(msg.id)}>
+                  <HistoryItemHeader
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpand(msg.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      toggleExpand(msg.id);
+                    }}
+                  >
                     <HistoryItemIcon $type={msg.type}>
                       {(() => {
                         const Icon = MESSAGE_TYPE_ICONS[msg.type] || InfoIcon;

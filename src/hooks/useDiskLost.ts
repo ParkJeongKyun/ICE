@@ -11,6 +11,8 @@ export type DiskLost = Omit<DiskLostStep, 'done'> & {
   status: 'running' | 'done' | 'failed' | 'cancelled';
   /** 찾은 것은 세션에 있음 (워커가 다시 시작돼 세션이 바뀌면 다시 찾아야 함) */
   session: number;
+  /** 다시 찾는 중이거나 그만뒀을 때: 앞서 끝까지 찾아 목록에 남아 있는 것 */
+  kept?: Pick<DiskLost, 'session' | 'folders' | 'files'>;
   /** 결과 줄을 닫음 */
   seen?: boolean;
 };
@@ -35,6 +37,7 @@ export function useDiskLost(
 ) {
   const [losts, setLosts] = useState<Record<string, DiskLost>>({});
   const running = useRef(new Map<string, symbol>());
+  const finished = useRef(new Map<string, DiskLost['kept']>());
 
   const findLost = useCallback(
     async (imageKey: string, partition: number) => {
@@ -52,6 +55,7 @@ export function useDiskLost(
         folders: 0,
         files: 0,
         partial: false,
+        kept: finished.current.get(key),
       };
       const show = (part: Partial<DiskLost>) => {
         if (!active()) return;
@@ -78,6 +82,8 @@ export function useDiskLost(
             ) {
               // 취소를 눌렀어도 이미 끝났으면 찾은 것이 목록에 들어가 있음
               state = { ...step, session, status: 'done' };
+              const { folders, files } = step;
+              finished.current.set(key, { session, folders, files });
               setLosts((all) => ({ ...all, [key]: state }));
               onFound(imageKey, partition);
             }

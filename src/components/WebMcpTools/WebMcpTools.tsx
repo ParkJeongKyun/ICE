@@ -12,6 +12,7 @@ import {
   usePartitionName,
   type DiskImage,
 } from '@/contexts/DiskContext/DiskContext';
+import type { PeInfo } from '@/types';
 import type { HashType } from '@/types/worker/hash.worker.types';
 import { MAX_DATE } from '@/utils/formatters';
 import {
@@ -131,7 +132,7 @@ const entryJson = (e: DiskEntry, detail = false) => ({
   ...(e.elsewhere === 'place'
     ? {
         contentPlaceUnknown:
-          'only the name remains; where the content was on the disk could not be worked out, so it cannot be opened',
+          'where the content was on the disk could not be worked out (its record was erased, damaged or reused), so it cannot be opened',
       }
     : e.elsewhere && {
         contentNotInImage: `the content is not stored in this image (${e.elsewhere})`,
@@ -184,6 +185,9 @@ const utcMs = (value: unknown, name: string) => {
     );
   return ms;
 };
+
+/** 섹션 엔트로피의 평균은 패킹을 가리므로 뺌 (sections에 섹션마다 있음) */
+const peBasic = ({ basic: { totalEntropy: _, ...basic } }: PeInfo) => basic;
 
 function createTools(state: () => AppState): ToolDefinition[] {
   const scanning = createPending();
@@ -367,7 +371,10 @@ function createTools(state: () => AppState): ToolDefinition[] {
             // 없는 것과 구별하게
             ...(skipsDeleted(p.fs) && { deletedFilesSearched: false }),
             ...(p.also && {
-              warning: `Traces of another filesystem (${p.also}) are in the same place; the files shown may be from before a reformat.`,
+              warning:
+                p.also === 'UDF'
+                  ? 'This disc also has a UDF filesystem, which ICE cannot read; files recorded only in UDF are not listed.'
+                  : `Traces of another filesystem (${p.also}) are in the same place; the files shown may be from before a reformat.`,
             }),
             type: p.type,
             start: p.start,
@@ -615,7 +622,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
           pe: peData
             ? {
                 note: 'Use ice_get_pe for full sections, imports, certificates.',
-                basic: peData.basic,
+                basic: peBasic(peData),
               }
             : null,
         });
@@ -666,7 +673,10 @@ function createTools(state: () => AppState): ToolDefinition[] {
                 'certificates',
                 'versionInfo',
               ];
-        const pe = data.peData as unknown as Record<string, unknown>;
+        const pe: Record<string, unknown> = {
+          ...data.peData,
+          basic: peBasic(data.peData),
+        };
         return json(Object.fromEntries(parts.map((p) => [p, pe[p] ?? null])));
       },
     },

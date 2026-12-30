@@ -145,10 +145,13 @@ const MenuBtnZone: React.FC = () => {
         {showToolsMenu && (
           <ToolsDropdownMenu>
             <ToolsMenuList>
-              <ToolsMenuItem
-                onClick={() => handleToolsMenuItemClick('show-ip')}
-              >
-                {t('menu.showIp')}
+              <ToolsMenuItem style={{ padding: 0 }}>
+                <ItemButton
+                  type="button"
+                  onClick={() => handleToolsMenuItemClick('show-ip')}
+                >
+                  {t('menu.showIp')}
+                </ItemButton>
               </ToolsMenuItem>
 
               <ToolsMenuItem style={{ padding: 0 }}>
@@ -244,6 +247,18 @@ const ToolsMenuItem = styled.li`
     background: var(--main-hover-color);
     color: var(--ice-main-color);
   }
+`;
+
+const ItemButton = styled.button`
+  display: block;
+  width: 100%;
+  padding: 3px 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 `;
 
 // 링크노트는 문서 사이트 (docs.ice-forensic.com)로 옮김: 바깥 주소라 일반 링크

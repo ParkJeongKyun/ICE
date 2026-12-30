@@ -103,7 +103,10 @@ export function textPatterns(text: string, ignoreCase: boolean): BytePattern[] {
   const all = [
     ...forms.map((f) => encode(f, 'UTF-8', utf8)),
     ...forms.map((f) => encode(f, 'UTF-16LE', utf16)),
-    encode(nfc, 'CP949', (c) => legacyTable('euc-kr').get(c)),
+    // 입력한 그대로도: 두음법칙을 따른 한자(이민수의 李)는 코드가 따로 있는데 NFC가 다른 글자로 바꿈
+    ...[text, nfc].map((f) =>
+      encode(f, 'CP949', (c) => legacyTable('euc-kr').get(c))
+    ),
     encode(nfc, 'CP1252', (c) => legacyTable('windows-1252').get(c)),
   ];
   // 영문만 있으면 UTF-8과 옛 인코딩의 바이트가 같으므로 하나만

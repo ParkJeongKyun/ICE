@@ -20,6 +20,8 @@ export interface ContentRow {
   match: SearchMatch;
   /** 디스크의 위치 (압축되거나 조각난 파일의 내용에서 찾았으면 없음) */
   disk?: number;
+  /** 모든 파일과 맞춰 봄 (멈추면 자리의 쓰임만 알고 주인은 모를 수 있음) */
+  placed?: boolean;
   /** 그 자리의 쓰임 (주인을 찾기 전이면 없음) */
   spot?: DiskSpot;
   /** 그 자리가 든 파일 */
@@ -92,14 +94,17 @@ export function useDiskContent(
       const run = Symbol(key);
       running.current.set(key, run);
       const active = () => running.current.get(key) === run;
-      const before = more?.rows ?? [];
+      // 어느 파일인지 알아내기 전에 멈춘 것은 이어서 할 때 함께 알아냄
+      const unplaced = (r: ContentRow) => r.disk !== undefined && !r.placed;
+      const before = more?.rows.filter((r) => !unplaced(r)) ?? [];
       let state: DiskContent = {
         query: what.query,
         id: what.id,
         patterns: what.patterns,
         status: 'reading',
         percent: more?.percent ?? 0,
-        rows: before,
+        rows: more?.rows ?? [],
+        next: more?.next,
         damaged: more?.damaged ?? 0,
         failed: 0,
         unread: 0,
@@ -113,7 +118,7 @@ export function useDiskContent(
       show({});
       const { patterns } = what;
       try {
-        const found: SearchMatch[] = [];
+        const found = more?.rows.filter(unplaced).map((r) => r.match) ?? [];
         let cursor = more?.next ?? patterns.map(() => 0);
         let ended = false;
         // 워커가 다시 시작돼도 cursor부터 이어서
@@ -131,6 +136,8 @@ export function useDiskContent(
             ended = !data.next;
             if (data.next) cursor = data.next;
             show({
+              // 여기서 멈춰도 이어서 찾을 수 있게
+              next: data.next,
               percent: Math.min(
                 99,
                 Math.floor((Math.min(...cursor) / size) * 100)
@@ -157,6 +164,7 @@ export function useDiskContent(
           let spots: DiskSpot[] = [];
           const owners = found.map((): DiskOwner[] => []);
           const inFiles: DiskFileMatch[] = [];
+          let placed = false;
           const rows = () =>
             sorted([
               ...before,
@@ -165,6 +173,7 @@ export function useDiskContent(
                   match,
                   disk: match.index,
                   spot: spots[i],
+                  placed,
                   owner: bestOwner(owners[i]),
                 })
               ),
@@ -184,6 +193,7 @@ export function useDiskContent(
             });
             first = false;
             ({ done } = data);
+            placed = done;
             if (data.spots) ({ spots } = data as { spots: DiskSpot[] });
             for (const o of data.owners) owners[o.hit].push(o);
             inFiles.push(...data.matches);
@@ -191,7 +201,8 @@ export function useDiskContent(
               failed: data.failed,
               unread: data.unread,
               capped: data.capped,
-              ...((data.spots?.length ||
+              ...((done ||
+                data.spots?.length ||
                 data.owners.length ||
                 data.matches.length) && { rows: rows() }),
               ...(done && { status: 'done' }),

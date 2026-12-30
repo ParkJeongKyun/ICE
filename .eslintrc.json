@@ -16,5 +16,20 @@
     "@next/next/no-img-element": "off",
     // 접기 칸 (Collapse)에 내용을 children 속성으로 넘기는 것을 일부러 같은 모양으로 씀 (동작에는 차이 없음)
     "react/no-children-prop": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        // Next 15의 개발 모드가 비동기 생성기의 yield*를 잘못 바꿔 한 줄도 나오지 않음 (배포본과 단위 테스트에서는 드러나지 않음)
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "YieldExpression[delegate=true]",
+            "message": "yield* 대신 for 문을 쓰세요 (Next 15 개발 모드 문제)"
+          }
+        ]
+      }
+    }
+  ]
 }

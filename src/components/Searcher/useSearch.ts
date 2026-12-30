@@ -101,7 +101,8 @@ export function useSearch(show: (match: SearchMatch) => void) {
     select,
     clear: useCallback(() => clear(activeKey), [clear, activeKey]),
     cancel: useCallback(
-      () => analysisManager?.cancel('SEARCH_CANCELLED'),
+      // 검색만 그만둠 (그사이 연 파일의 분석이 기다리고 있을 수 있음)
+      () => analysisManager?.cancel('SEARCH_CANCELLED', (p) => 'patterns' in p),
       [analysisManager]
     ),
   };

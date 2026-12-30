@@ -428,6 +428,7 @@
       "wim": "The content is not stored here. It is inside an installation image (WIM) file.",
       "place": "The name remains, but where the content was is unknown. Its record was erased or damaged, or another file has reused it."
     },
+    "alsoUdf": "This disc also has a UDF filesystem. ICE does not read UDF, so files recorded only in UDF are not listed",
     "alsoFs": "Traces of another filesystem ({name}) are in the same place. If the volume was reformatted, the files shown may be the old ones",
     "partitionNotes": {
       "gptBackup": "The partition table (GPT) at the start of the disk is damaged, so the backup table at the end was used",
@@ -537,7 +538,7 @@
     "exportDone": "Exported {count} files, {bytes}.",
     "exportSkipped": "{count} could not be included (see manifest.csv for why).",
     "exportCancelled": "Export cancelled",
-    "exportBroken": "Export failed. Check the unallocated space where you are saving and that the image file is still connected",
+    "exportBroken": "Export failed. Check the free space where you are saving and that the image file is still connected",
     "exportNoMemory": "This browser can export at most 2GB of files from an E01 image at a time. Export in parts, or use Chrome or Edge",
     "exportDismiss": "Close",
     "exportResult": "Result",
@@ -780,6 +781,7 @@
     "scanFailed": "The scan could not be finished.",
     "skipped": "{count} files could not be scanned. The CSV gives the reasons.",
     "incomplete": "Some folders or partitions could not be read, so files may be missing from the scan.",
+    "outdated": "The visible files have changed since this scan. Scan again to cover all of them.",
     "imageAbout": "Open rule files or write a rule, choose which files to scan, and click Scan.",
     "rule": "Rule",
     "ruleFile": "Rule file",
@@ -817,6 +819,7 @@
     "notes": "Notes"
   },
   "fileAnalysis": {
+    "partFailed": "This information could not be shown because the file has unexpected values. Check it in the hex view.",
     "title": "File analysis",
     "summary": "Summary",
     "headers": "Headers",

@@ -98,6 +98,15 @@ describe('zipNames', () => {
   });
 });
 
+it('아주 긴 경로는 ZIP에 담을 수 있는 짧은 이름으로 (같은 폴더의 파일은 같은 곳에)', () => {
+  const name = zipNames();
+  const deep = `p${`/${'가'.repeat(250)}`.repeat(100)}`;
+  const [a, b, c] = ['/a.txt', '/b.txt', '/c/a.txt'].map((n) => name(deep + n));
+  for (const n of [a, b, c]) expect(Buffer.byteLength(n)).toBeLessThan(65_535);
+  expect(a.replace(/a.txt$/, 'b.txt')).toBe(b);
+  expect(new Set([a, b, c]).size).toBe(3);
+});
+
 describe('exportFiles', () => {
   it('표준 도구로 풀리고, 해시 목록이 내용과 맞음', async () => {
     const { sum, bytes } = await run([

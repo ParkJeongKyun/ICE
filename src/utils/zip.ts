@@ -207,6 +207,10 @@ const safeName = (name: string) =>
     .replace(/[. ]+$/, (dots) => '_'.repeat(dots.length))
     .replace(RESERVED, '_$&');
 
+/** ZIP의 이름은 65,535바이트까지라, 이보다 긴 경로는 짧은 폴더로 옮김 (원래 경로는 목록 파일에) */
+const MAX_PATH = 60_000;
+const LONG_PATHS = 'long-paths/';
+
 /**
  * 이미지 안 경로를 ZIP 안의 이름으로 바꾸는 함수를 만듦
  * 풀었을 때 겹치는 이름(대소문자나 한글 자모만 다른 것, 폴더와 파일이 같은 이름)에는 번호를 붙임
@@ -218,7 +222,9 @@ export function zipNames() {
   const folders = new Map([['', '']]);
   const fold = (s: string) => s.normalize('NFC').toLowerCase();
   const assign = (parent: string, name: string) => {
-    const path = parent + safeName(name);
+    let path = parent + safeName(name);
+    if (path.length * 3 > MAX_PATH && encoder.encode(path).length > MAX_PATH)
+      path = LONG_PATHS + safeName(name);
     let out = path;
     if (used.has(fold(out))) {
       const [, base, ext] = /^(.*?[^/])(\.[^./]*)?$/s.exec(path) ?? [, path];

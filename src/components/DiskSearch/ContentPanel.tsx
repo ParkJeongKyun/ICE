@@ -158,6 +158,12 @@ const ContentPanel: React.FC<{
       found.capped ||
       rawOnly.length > 0 ||
       mixed.length > 0);
+  /** 멈춘 자리부터 이어서 */
+  const resume = found?.next && (
+    <HintBtn type="button" onClick={() => findContent(imageKey, found, found)}>
+      {t('contentMoreButton')}
+    </HintBtn>
+  );
   const save = () => {
     if (!image || !found) return;
     const lines = csvLines([
@@ -256,8 +262,12 @@ const ContentPanel: React.FC<{
           )}
         </Note>
       )}
-      {found?.status === 'cancelled' && <Note $bad>{t('contentStopped')}</Note>}
-      {found?.status === 'failed' && <Note $bad>{t('contentFailed')}</Note>}
+      {(found?.status === 'cancelled' || found?.status === 'failed') && (
+        <Note $bad>
+          {t(found.status === 'failed' ? 'contentFailed' : 'contentStopped')}
+          {resume}
+        </Note>
+      )}
       {!!found?.damaged && (
         <Note $bad>
           {t('contentDamaged', { size: formatBytes(found.damaged) })}
@@ -285,12 +295,7 @@ const ContentPanel: React.FC<{
         (found.next ? (
           <Note $bad>
             {t('contentMore', { count: rows.length.toLocaleString() })}
-            <HintBtn
-              type="button"
-              onClick={() => findContent(imageKey, found, found)}
-            >
-              {t('contentMoreButton')}
-            </HintBtn>
+            {resume}
           </Note>
         ) : (
           <Note>{t('contentLimits')}</Note>

@@ -5,7 +5,7 @@ import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
   useDisk,
   usePartitionName,
-  useUnlockedText,
+  useImageNotes,
 } from '@/contexts/DiskContext/DiskContext';
 import { useVerificationText } from '@/hooks/useVerificationText';
 import type { Bookmark, CaseInfo } from '@/utils/bookmarks';
@@ -44,7 +44,7 @@ export function useReport() {
   const { images, verifications, originOf } = useDisk();
   const { imagesOf } = useBookmarks();
   const partitionName = usePartitionName();
-  const unlockedText = useUnlockedText();
+  const imageNotes = useImageNotes();
   const verificationText = useVerificationText();
   const { dateFormat, timeZone, numberBase } = config.ui;
 
@@ -132,7 +132,7 @@ export function useReport() {
                 const check = verifications[image.key];
                 const checked = check && 'md5' in check ? check : undefined;
                 const from = originOf(image.file);
-                const { unlocked, mixed } = unlockedText(image.info);
+                const { unlocked, cautions } = imageNotes(image.info);
                 const skipped = (image.info?.partitions ?? []).filter((p) =>
                   skipsDeleted(p.fs)
                 );
@@ -177,7 +177,9 @@ export function useReport() {
                         }),
                     ],
                     [tDisk('unlocked'), unlocked],
-                    [tDisk('exportCaution'), mixed],
+                    ...cautions.map(
+                      (text): ReportRow => [tDisk('exportCaution'), text]
+                    ),
                     [tDisk('md5Now'), checked?.md5],
                     [tDisk('sha1Now'), checked?.sha1],
                   ]),
@@ -237,7 +239,7 @@ export function useReport() {
       state,
       t,
       tDisk,
-      unlockedText,
+      imageNotes,
       verificationText,
       verifications,
       when,

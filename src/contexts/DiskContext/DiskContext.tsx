@@ -1261,24 +1261,39 @@ export const usePartitionName = () => {
   );
 };
 
-/** 보고서와 내보낸 목록에 남길 것: 잠금을 푼 파티션과 푼 방법, 내용을 확신할 수 없는 볼륨 */
-export const useUnlockedText = () => {
+/** 다른 파일시스템이 함께 있다는 안내 */
+export const useAlsoText = () => {
+  const t = useTranslations('diskExplorer');
+  return useCallback(
+    (name: string) => (name === 'UDF' ? t('alsoUdf') : t('alsoFs', { name })),
+    [t]
+  );
+};
+
+/** 보고서와 내보낸 목록에 남길 것: 잠금을 푼 파티션과 푼 방법, 화면에 보인 경고 */
+export const useImageNotes = () => {
   const t = useTranslations('diskExplorer');
   const name = usePartitionName();
+  const alsoText = useAlsoText();
   return useCallback(
-    (info?: Pick<DiskImageInfo, 'partitions'> | null) => {
+    (info?: Pick<DiskImageInfo, 'partitions' | 'notes'> | null) => {
       const all = info?.partitions ?? [];
-      const mixed = all.filter((p) => p.mixed).map(name);
       return {
         unlocked: all
           .flatMap((p) =>
             p.unlocked ? `${name(p)}: ${t(`unlockedBy.${p.unlocked}`)}` : []
           )
           .join(', '),
-        mixed: mixed.length ? `${mixed.join(', ')}: ${t('mixedVolume')}` : '',
+        cautions: [
+          ...(info?.notes ?? []).map((note) => t(`partitionNotes.${note}`)),
+          ...all.flatMap((p) => [
+            ...(p.mixed ? [`${name(p)}: ${t('mixedVolume')}`] : []),
+            ...(p.also ? [`${name(p)}: ${alsoText(p.also)}`] : []),
+          ]),
+        ],
       };
     },
-    [name, t]
+    [alsoText, name, t]
   );
 };
 

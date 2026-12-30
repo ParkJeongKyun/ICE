@@ -16,6 +16,8 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import type { TabKey } from '@/types';
 import type { DiskQueryRow } from '@/types/worker/analysis.worker.types';
 import type { YaraMatch, YaraSource } from '@/types/yara';
+import { diskReach } from '@/utils/diskReach';
+import { ahead } from '@/utils/findAll';
 import { YARA_LIMIT, YaraEngine, yaraWorkers } from '@/utils/yaraEngine';
 
 /** 불러온 규칙 파일 (error: 쓸 수 없는 이유) */
@@ -50,6 +52,8 @@ export interface ImageScan {
   skipped: { row: DiskQueryRow; problem: YaraProblem }[];
   /** 읽지 못한 폴더나 파티션이 있어 대상에서 빠진 파일이 있을 수 있음 */
   incomplete: boolean;
+  /** 검사를 시작할 때 이미지 안에서 볼 수 있던 것 (diskReach) */
+  reach: string;
 }
 
 interface YaraContextType {
@@ -102,7 +106,12 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { tabData } = useTab();
-  const { images, readFile } = useDisk();
+  const { images, losts, readFile } = useDisk();
+  const reach = useRef<(key: string) => string>(() => '');
+  reach.current = (key) => {
+    const image = images.find((i) => i.key === key);
+    return image ? diskReach(image, losts) : '';
+  };
   const [rules, setRules] = useState<RuleFile[]>([]);
   const [draft, setDraft] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -242,6 +251,7 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
         hits: [],
         skipped: [],
         incomplete: false,
+        reach: reach.current(imageKey),
       };
       let shown = 0;
       const show = (now = true) => {
@@ -269,7 +279,7 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
       pools.current.set(imageKey, pool);
       show();
       try {
-        const source = await find();
+        const source = await ahead(await find());
         if (!active) return;
         if (!source) throw new Error('DISK_SCAN_FAILED');
         state.total = source.total;
@@ -301,7 +311,9 @@ export const YaraProvider: React.FC<{ children: React.ReactNode }> = ({
             try {
               if (row.entry.size > YARA_LIMIT)
                 throw new Error('YARA_TOO_LARGE');
-              const matches = await mine.scan(await readFile(imageKey, row));
+              const file = await readFile(imageKey, row);
+              if (!active) return;
+              const matches = await mine.scan(file);
               if (matches.length) state.hits.push({ row, matches });
             } catch (error) {
               if (!active) return;

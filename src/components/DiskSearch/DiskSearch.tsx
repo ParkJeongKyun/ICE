@@ -19,6 +19,7 @@ import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { isExporting } from '@/hooks/useDiskExport';
 import { useEntryTable } from '@/hooks/useEntryTable';
 import { useExportFiles } from '@/hooks/useExportFiles';
+import { diskReach } from '@/utils/diskReach';
 import { QUERY_PAGE } from '@/utils/findAll';
 import { usePatternInput } from '@/hooks/usePatternInput';
 import { useCenterView } from '@/contexts/CenterViewContext/CenterViewContext';
@@ -236,16 +237,11 @@ const SearchPanel: React.FC<{
       desc,
     ]
   );
-  // 지워진 폴더를 새로 찾았으면 다시 찾음
-  const added = Object.entries(losts)
-    .filter(
-      ([k, l]) =>
-        k.startsWith(`${imageKey}|`) &&
-        l.status === 'done' &&
-        l.session === image?.info?.session
-    )
-    .map(([, l]) => l.folders + l.files);
-  const key = `${imageKey}|${added}|${JSON.stringify(q)}`;
+  // 잠금을 풀거나 지워진 폴더를 새로 찾았으면 다시 찾음
+  // (이미지를 다시 여는 동안에는 앞의 값으로: 보던 자리와 고른 줄이 그대로 남게)
+  const reach = useRef('');
+  if (image?.info) reach.current = diskReach(image, losts);
+  const key = `${imageKey}|${reach.current}|${JSON.stringify(q)}`;
 
   const [results, setResults] = useState<Results | null>(null);
   // 읽지 못했거나 취소함 (다시 읽기를 누를 때까지 되풀이하지 않게)

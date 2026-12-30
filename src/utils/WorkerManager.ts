@@ -128,6 +128,7 @@ export class WorkerManager {
   // 외부에서 워커를 강제로 재시작할 수 있도록 공개 메서드 추가
   public restart(errorCode: string = 'WORKER_RESTARTED') {
     this.rejectAll(errorCode);
+    if (this.terminated) return;
     this.respawnWorker();
   }
 
@@ -346,13 +347,17 @@ export class WorkerManager {
     return Math.round(finalTimeout);
   }
 
-  // 최종 응늵 타입은 ExecuteResponse<TaskMap[K]['res']>
+  /** 끝낸 뒤에는 일을 받지 않음 (받으면 답이 없어 시간 제한까지 파일을 붙들고, 워커를 새로 띄움) */
+  private terminated = false;
+
+  // 최종 응답 타입은 ExecuteResponse<TaskMap[K]['res']>
   public async execute<K extends keyof TaskMap>(
     type: K,
     payload: TaskMap[K]['req'],
     /** 오류를 알림으로 띄우지 않음 (부른 쪽이 모아서 알릴 때) */
     { quiet }: { quiet?: boolean } = {}
   ): Promise<ExecuteResponse<TaskMap[K]['res']>> {
+    if (this.terminated) throw new Error('WORKER_TERMINATED');
     const id = generateUUID();
 
     // 타입별 타임아웃 토스트 코드 매핑
@@ -462,6 +467,7 @@ export class WorkerManager {
   }
 
   public terminate() {
+    this.terminated = true;
     // 대기 중인 모든 요청을 에러 처리
     this.rejectAll('WORKER_TERMINATED');
 

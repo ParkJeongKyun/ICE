@@ -22,6 +22,31 @@ const places = (found: ReturnType<typeof run>) =>
   found.matches.map((m) => [m.index, m.encoding]);
 
 describe('텍스트', () => {
+  it('CP949의 모든 글자를 그 글자로 찾음 (읽는 소리에 따라 코드가 여럿인 한자도)', () => {
+    const decoder = new TextDecoder('euc-kr', { fatal: true });
+    const missed: string[] = [];
+    let count = 0;
+    for (let lead = 0x81; lead < 0xff; lead++)
+      for (let trail = 0x41; trail < 0xff; trail++) {
+        const bytes = Uint8Array.from([lead, trail]);
+        let char;
+        try {
+          char = decoder.decode(bytes);
+        } catch {
+          continue;
+        }
+        if ([...char].length !== 1) continue;
+        count++;
+        const found = textPatterns(char, false).some(
+          ({ encoding, cells }) =>
+            encoding === 'CP949' && cells.flat().join() === bytes.join()
+        );
+        if (!found) missed.push(char);
+      }
+    expect(count).toBeGreaterThan(8_000); // (Node는 KS X 1001 글자만 앎)
+    expect(missed).toEqual([]);
+  });
+
   it('한글을 UTF-8, 풀어쓴 UTF-8, UTF-16, CP949에서 찾음', () => {
     const word = '한글';
     const data = Uint8Array.from([

@@ -3,6 +3,7 @@ import type { ExportSource } from '@/hooks/useDiskExport';
 import type {
   DiskQuery,
   DiskQueryResult,
+  DiskQueryRow,
 } from '@/types/worker/analysis.worker.types';
 import { unsearchedPartitions } from '@/utils/diskImage';
 
@@ -44,5 +45,24 @@ export async function findAll(
     bytes: first.bytes,
     incomplete,
     rows: rows(),
+  };
+}
+
+/**
+ * 줄을 먼저 다 받아 둠: 오래 걸리는 일(내보내기, YARA)을 하는 동안 잠금을 풀거나 삭제된 폴더를 찾아
+ * 색인을 다시 만들어도, 누른 그때의 목록으로 끝까지 함
+ */
+export async function ahead(
+  source: ExportSource | null
+): Promise<ExportSource | null> {
+  if (!source) return null;
+  const all: DiskQueryRow[] = [];
+  for await (const row of source.rows) all.push(row);
+  return {
+    ...source,
+    rows: (async function* () {
+      // (yield*는 Next 15의 개발 모드가 잘못 바꿔 한 줄도 나오지 않음)
+      for (const row of all) yield row;
+    })(),
   };
 }

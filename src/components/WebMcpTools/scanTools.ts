@@ -6,6 +6,7 @@ import type { DiskQueryRow } from '@/types/worker/analysis.worker.types';
 import type { YaraMatch } from '@/types/yara';
 import { MAX_MATCHES } from '@/utils/byteSearch';
 import { hasStoredHash, unsearchedPartitions } from '@/utils/diskImage';
+import { diskReach } from '@/utils/diskReach';
 import { findAll } from '@/utils/findAll';
 import { matchText } from '@/utils/matchText';
 import { num } from '@/utils/webMcp';
@@ -108,15 +109,9 @@ export function createScanTools(
       .join(', ');
   };
 
-  /** 검사를 시작할 때 이미지 안에서 볼 수 있던 것 (잠금을 풀거나 삭제된 폴더를 찾으면 달라짐) */
+  /** 내용 검색을 시작할 때 이미지 안에서 볼 수 있던 것 */
   const seen = new Map<string, string>();
-  const visible = ({ key, info }: DiskImage, withLost = true) =>
-    JSON.stringify([
-      info?.partitions.map((p) => p.fs),
-      Object.entries(withLost ? state().disk.losts : {})
-        .filter(([k, lost]) => k.startsWith(`${key}|`) && lost.files)
-        .map(([k, lost]) => [k, lost.session, lost.files]),
-    ]);
+  const reach = (image: DiskImage) => diskReach(image, state().disk.losts);
 
   const yaraImage = async (args: Record<string, unknown>) => {
     const { image } = resolve.image(args.image);
@@ -144,8 +139,7 @@ export function createScanTools(
       running ||
       (scan()?.status === 'done' &&
         scan().target === target &&
-        seen.get(key) === visible(image));
-    if (!ready) seen.set(key, visible(image));
+        scan().reach === reach(image));
     const done = await follow(
       scan,
       (now) => now.status === 'running',
@@ -179,15 +173,23 @@ export function createScanTools(
       throw new Error('ICE could not finish the scan of this image.');
     const start = num(args.start, 0, 0, Number.MAX_SAFE_INTEGER);
     const page = now.hits.slice(start, start + MAX_FILES);
+    const latest = resolve.image(args.image).image;
+    const changed = now.reach !== reach(latest);
     return json({
       status: 'done',
       image: image.file.name,
       rules,
       scanned: now.done - now.skipped.length,
       matchedFiles: now.hits.length,
-      ...(now.incomplete && {
-        warning:
-          'Some folders or partitions could not be read, so files may be missing from the scan.',
+      ...((now.incomplete || changed) && {
+        warning: [
+          now.incomplete &&
+            'Some folders or partitions could not be read, so files may be missing from the scan.',
+          changed &&
+            'The visible files changed during the scan (a volume was unlocked or deleted folders were found); call again to scan them too.',
+        ]
+          .filter(Boolean)
+          .join(' '),
       }),
       ...(now.skipped.length && {
         notScanned: {
@@ -300,8 +302,7 @@ export function createScanTools(
         const status = mine() ? content().status : undefined;
         pending.check(job, busy() || status === 'done', status === 'failed');
         // 삭제된 폴더를 더 찾았으면, 앞의 결과에는 그 파일의 이름이 없음
-        const fresh =
-          (seen.get(job) ?? visible(image, false)) === visible(image);
+        const fresh = (seen.get(job) ?? diskReach(image, {})) === reach(image);
         const old = mine() ? content() : undefined;
         const begin =
           old && busy()
@@ -312,7 +313,7 @@ export function createScanTools(
                 old.next && start >= old.rows.length
                 ? () => state().disk.findContent(key, old, old)
                 : undefined;
-        if (begin) seen.set(job, visible(image));
+        if (begin) seen.set(job, reach(image));
         const done = await follow(
           () => (mine() ? content() : undefined),
           busy,

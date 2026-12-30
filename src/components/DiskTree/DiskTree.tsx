@@ -11,6 +11,7 @@ import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
   isSourceOf,
   placeKey,
+  useAlsoText,
   useDisk,
   useShownPartitionName,
   type DiskImage,
@@ -187,6 +188,7 @@ const DiskTree: React.FC = () => {
   const { upper } = useCenterView();
   const { config } = useConfig();
   const partitionName = useShownPartitionName();
+  const alsoText = useAlsoText();
   // 보여 달라고 한 줄 (폴더를 읽어 그 줄이 그려지면 스크롤)
   const pending = useRef<string | null>(null);
 
@@ -414,7 +416,7 @@ const DiskTree: React.FC = () => {
           kind: 'hint',
           key: `${placeKey(place)}#also`,
           depth: 2,
-          text: t('alsoFs', { name: part.also }),
+          text: alsoText(part.also),
           bad: true,
         });
       if (partOpen) pushFolder(place, 2);

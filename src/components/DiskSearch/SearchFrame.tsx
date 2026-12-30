@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { useDisk } from '@/contexts/DiskContext/DiskContext';
+import { useYara } from '@/contexts/YaraContext/YaraContext';
+import { isExporting } from '@/hooks/useDiskExport';
 import Select from '@/components/common/Select/Select';
 import FoldButton from '@/components/TabWindow/FoldButton';
 import DiskPane from '@/components/DiskPane/DiskPane';
@@ -27,7 +29,13 @@ const SearchFrame: React.FC<{
   children: React.ReactNode;
 }> = ({ imageKey, view, panelRef, actions, controls, children }) => {
   const t = useTranslations('diskExplorer');
-  const { images, scans, cancelScan, retryScan, openSearch } = useDisk();
+  const { images, scans, cancelScan, retryScan, openSearch, exporting } =
+    useDisk();
+  const { imageScans } = useYara();
+  // 창을 닫아도 이어지는 일이 이 색인을 기다릴 수 있음
+  const needed =
+    imageScans[imageKey]?.status === 'running' ||
+    (isExporting(exporting) && exporting?.imageKey === imageKey);
   const scan = scans[imageKey];
   return (
     <DiskPane paneRef={panelRef} label={t('searchAll')}>
@@ -40,7 +48,7 @@ const SearchFrame: React.FC<{
           title={t('closeSearch')}
           aria-label={t('closeSearch')}
           onClick={() => {
-            cancelScan(imageKey);
+            if (!needed) cancelScan(imageKey);
             openSearch(null);
           }}
         >

@@ -75,6 +75,8 @@ export async function exportFiles(
       try {
         file = await job.read(row);
         if (file.size !== entry.size) throw new Error('size differs');
+        // 읽는 동안 취소했으면 해시를 시작하지 않음
+        if (!job.active()) return null;
         const { crc32, ...hashes } = await job.hash(file);
         Object.assign(item, hashes);
         crc = crc32;

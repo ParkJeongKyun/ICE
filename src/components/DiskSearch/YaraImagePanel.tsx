@@ -24,6 +24,7 @@ import { useExportFiles } from '@/hooks/useExportFiles';
 import { useShowRange } from '@/hooks/useShowRange';
 import type { DiskQueryRow } from '@/types/worker/analysis.worker.types';
 import { entryLabel, parentPath } from '@/utils/diskImage';
+import { diskReach } from '@/utils/diskReach';
 import { CSV_BOM, csvLines } from '@/utils/report';
 import { saveFile } from '@/utils/saveFile';
 import { useFollowRow } from '@/hooks/useVirtualRows';
@@ -47,7 +48,7 @@ const YaraImagePanel: React.FC<{
   const t = useTranslations('yara');
   const tDisk = useTranslations('diskExplorer');
   const { config } = useConfig();
-  const { images } = useDisk();
+  const { images, losts } = useDisk();
   const { ready, imageScans, scanImage, cancelImage } = useYara();
   const { found } = useExportFiles(imageKey);
   const table = useEntryTable();
@@ -57,6 +58,9 @@ const YaraImagePanel: React.FC<{
   const [run, setRun] = useState(0);
   const hits = scan?.hits ?? [];
   const running = scan?.status === 'running';
+  // 검사한 뒤에 잠금을 풀거나 삭제된 폴더를 찾아 파일이 늘어남
+  const outdated =
+    !!scan && !!image?.info && scan.reach !== diskReach(image, losts);
   const grid = useGridRows(hits.length, `${imageKey}|${run}`);
   useFollowRow(grid, hits, (h) => h.matches);
   const { cursor } = grid;
@@ -82,7 +86,10 @@ const YaraImagePanel: React.FC<{
 
   const incomplete =
     !!scan &&
-    (scan.status !== 'done' || scan.incomplete || scan.skipped.length > 0);
+    (scan.status !== 'done' ||
+      scan.incomplete ||
+      outdated ||
+      scan.skipped.length > 0);
   const save = () => {
     if (!image?.info || !scan) return;
     const place = table.placeOf(image.info);
@@ -206,6 +213,7 @@ const YaraImagePanel: React.FC<{
         </Note>
       )}
       {scan?.incomplete && <Note $bad>{t('incomplete')}</Note>}
+      {outdated && <Note $bad>{t('outdated')}</Note>}
 
       <ResultGrid
         id="disk-yara"

@@ -73,6 +73,7 @@ export const useHexViewerYScroll = ({
   // ===== 1. Wheel Scroll =====
   const handleWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
+      if (!e.deltaY) return; // 가로로만 미는 중
       const nextRow =
         e.deltaY > 0
           ? Math.min(firstRowRef.current + 1, maxFirstRow)

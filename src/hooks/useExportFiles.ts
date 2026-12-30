@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { useDisk, useUnlockedText } from '@/contexts/DiskContext/DiskContext';
+import { useDisk, useImageNotes } from '@/contexts/DiskContext/DiskContext';
 import type { ExportSource } from '@/hooks/useDiskExport';
 import { useEntryTable } from '@/hooks/useEntryTable';
 import type {
@@ -9,7 +9,7 @@ import type {
 } from '@/types/worker/analysis.worker.types';
 import { getBytes, MAX_DATE } from '@/utils/formatters';
 import { ewfDetails } from '@/utils/diskImage';
-import { findAll } from '@/utils/findAll';
+import { ahead, findAll } from '@/utils/findAll';
 import { CSV_BOM, csvLines } from '@/utils/report';
 
 /** 고른 폴더 안의 모든 파일을 찾는 조건 */
@@ -30,7 +30,7 @@ export function useExportFiles(imageKey?: string) {
   const t = useTranslations('diskExplorer');
   const { images, query, startExport } = useDisk();
   const table = useEntryTable();
-  const unlockedText = useUnlockedText();
+  const imageNotes = useImageNotes();
   const image = images.find((i) => i.key === imageKey);
 
   /** 조건에 맞는 줄 모두 */
@@ -82,12 +82,12 @@ export function useExportFiles(imageKey?: string) {
       if (!image?.info) return;
       const { info, file } = image;
       const placeOf = table.placeOf(info);
-      const { unlocked, mixed } = unlockedText(info);
+      const { unlocked, cautions } = imageNotes(info);
       let incomplete = false;
       return startExport({
         imageKey: image.key,
         prepare: async () => {
-          const source = await prepare();
+          const source = await ahead(await prepare());
           incomplete = !!source?.incomplete;
           return source;
         },
@@ -140,16 +140,7 @@ export function useExportFiles(imageKey?: string) {
                 ? [[t('exportCaution'), t('exportIncomplete')]]
                 : []),
               // 화면에 보인 경고도 증거와 함께 남김
-              ...(info.notes ?? []).map((note) => [
-                t('exportCaution'),
-                t(`partitionNotes.${note}`),
-              ]),
-              ...(mixed ? [[t('exportCaution'), mixed]] : []),
-              ...info.partitions.flatMap((p) =>
-                p.also
-                  ? [[t('exportCaution'), t('alsoFs', { name: p.also })]]
-                  : []
-              ),
+              ...cautions.map((text) => [t('exportCaution'), text]),
             ]
               // 이미지에 적힌 값의 줄바꿈으로 가짜 줄이 생기지 않게
               .map(([k, v]) => `${k}: ${String(v).replace(/\s+/g, ' ')}\r\n`),
@@ -157,7 +148,7 @@ export function useExportFiles(imageKey?: string) {
         ],
       });
     },
-    [image, startExport, t, table, unlockedText]
+    [image, startExport, t, table, imageNotes]
   );
 
   return { start, found, picked };

@@ -46,6 +46,7 @@ import {
   Viewport,
 } from './TextView.styles';
 import { useSelectAll } from '@/hooks/useSelectAll';
+import { HIDDEN_CHARS } from '@/utils/shownName';
 
 const NAMES: Record<TextEncoding, string> = {
   'utf-8': 'UTF-8',
@@ -64,11 +65,9 @@ const SMALL = 64 * 1024;
 const CONTEXT = 3;
 
 /** 보이지 않는 제어 문자는 점으로 (한 글자를 한 글자로 바꿔 자리는 그대로) */
-const visible = (text: string) =>
-  text.replace(
-    /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFEFF]/g,
-    '·'
-  );
+// (이모지를 잇는 U+200C·U+200D도: 글자마다 폭을 재므로 하나로 합쳐지면 고른 자리가 어긋남)
+const HIDDEN = new RegExp(`[${HIDDEN_CHARS}\\u200c\\u200d\\u2028\\u2029]`, 'g');
+const visible = (text: string) => text.replace(HIDDEN, '·');
 
 /** 글자의 폭 (한 번 재면 기억) */
 const widths = new Map<string, number>();
