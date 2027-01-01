@@ -368,19 +368,19 @@
       "dark": "Dark",
       "system": "System Settings"
     },
-    "languageHint": "Want to add a language or found a translation error?",
-    "languageCloseNote": "The settings modal will close when the language is changed.",
     "resetSettings": "Reset to Defaults",
     "notifications": {
       "title": "Notifications",
-      "enable": "Enable Notifications",
-      "note": "Errors and warnings are always shown."
+      "enable": "Enable Notifications"
     },
     "analysis": {
       "title": "Behavior",
-      "mapAutoLoad": "Show maps automatically (sends coordinates to OpenStreetMap)",
-      "diskExplorer": "Browse disk images as soon as they are opened",
-      "saveNotes": "Keep notes and bookmarks in this browser (turning off deletes them)"
+      "mapAutoLoad": "Show maps automatically",
+      "mapAutoLoadHint": "Sends photo coordinates to OpenStreetMap",
+      "diskExplorer": "Show file lists automatically",
+      "diskExplorerHint": "When a disk image or ZIP is opened",
+      "saveNotes": "Save notes automatically",
+      "saveNotesHint": "Kept in this browser. Turning this off deletes the saved notes and bookmarks"
     },
     "ui": {
       "title": "UI",

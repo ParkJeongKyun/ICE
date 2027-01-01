@@ -78,9 +78,7 @@ test('지도 자동으로 보기를 켜면 파일을 다시 열지 않아도 주
 
   await page.getByRole('button', { name: ko.settings.title }).click();
   await page
-    .getByText(ko.settings.analysis.mapAutoLoad, { exact: true })
-    .locator('..')
-    .getByRole('switch')
+    .getByRole('switch', { name: ko.settings.analysis.mapAutoLoad })
     .click();
   await page.keyboard.press('Escape');
 

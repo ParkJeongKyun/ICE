@@ -23,7 +23,6 @@ import {
   SettingsContent,
   SettingsSection,
   SettingsSectionLabel,
-  SettingsSectionNote,
   SettingsWrapper,
   SettingsRow,
   SettingsLabel,
@@ -218,9 +217,6 @@ const SettingsModal: React.FC = () => {
                             English
                           </LangFlagBtn>
                         </LangFlagRow>
-                        <SettingsSectionNote>
-                          {t('languageCloseNote')}
-                        </SettingsSectionNote>
                       </SettingsSection>
 
                       {/* 테마 설정 */}
@@ -269,11 +265,13 @@ const SettingsModal: React.FC = () => {
                           [
                             [
                               t('analysis.mapAutoLoad'),
+                              t('analysis.mapAutoLoadHint'),
                               config.analysis.mapAutoLoad,
                               handleToggleMapAutoLoad,
                             ],
                             [
                               t('analysis.diskExplorer'),
+                              t('analysis.diskExplorerHint'),
                               config.analysis.diskExplorer,
                               () =>
                                 updateConfig({
@@ -284,6 +282,7 @@ const SettingsModal: React.FC = () => {
                             ],
                             [
                               t('analysis.saveNotes'),
+                              t('analysis.saveNotesHint'),
                               config.notes.autoSave,
                               () =>
                                 updateConfig({
@@ -291,9 +290,11 @@ const SettingsModal: React.FC = () => {
                                 }),
                             ],
                           ] as const
-                        ).map(([label, checked, onChange]) => (
+                        ).map(([label, hint, checked, onChange]) => (
                           <SettingsRow key={label}>
-                            <SettingsLabel>{label}</SettingsLabel>
+                            <Tooltip text={hint} placement="top">
+                              <SettingsLabel>{label}</SettingsLabel>
+                            </Tooltip>
                             <ToggleSwitch
                               label={label}
                               checked={checked}
@@ -401,17 +402,6 @@ const SettingsModal: React.FC = () => {
                   </SettingsSection>
 
                   <ReportSection>
-                    <div
-                      style={{
-                        fontSize: '0.68rem',
-                        marginBottom: '4px',
-                        color: 'var(--main-color)',
-                        opacity: 0.85,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {t('languageHint')}
-                    </div>
                     <ReportLink
                       href={`${process.env.NEXT_PUBLIC_GITHUB_ISSUES_URL}`}
                       target="_blank"
