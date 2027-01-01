@@ -84,20 +84,25 @@ test.describe('WebMCP 도구', () => {
   test('도구 18개 등록, 화면을 바꾸는 것 외에는 읽기 전용', async ({
     page,
   }) => {
-    const tools = await page.evaluate(async () =>
-      (
-        await (
-          document as unknown as {
-            modelContext: {
-              getTools: () => Promise<
-                { name: string; annotations?: { readOnlyHint?: boolean } }[]
-              >;
-            };
-          }
-        ).modelContext.getTools()
-      ).map((t) => ({ name: t.name, readOnly: t.annotations?.readOnlyHint }))
-    );
-    expect(tools.map((t) => t.name).sort()).toEqual(TOOLS);
+    const read = () =>
+      page.evaluate(async () =>
+        (
+          await (
+            document as unknown as {
+              modelContext: {
+                getTools: () => Promise<
+                  { name: string; annotations?: { readOnlyHint?: boolean } }[]
+                >;
+              };
+            }
+          ).modelContext.getTools()
+        ).map((t) => ({ name: t.name, readOnly: t.annotations?.readOnlyHint }))
+      );
+    // 화면이 다 그려진 뒤에 등록됨
+    await expect
+      .poll(async () => (await read()).map((t) => t.name).sort())
+      .toEqual(TOOLS);
+    const tools = await read();
     // 파일은 바꾸지 않지만 화면(헥스 뷰어 위치, 탐색기, 새 탭, 규칙, 북마크)을 바꾸는 도구
     const changesView = [
       'ice_show_offset',
