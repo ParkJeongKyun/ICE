@@ -47,10 +47,13 @@ export function useCaseDraft(
   const used = useRef(false);
   const writing = useRef(Promise.resolve(false));
   const channel = useRef<BroadcastChannel | null>(null);
+  /** 저장을 끈 횟수 (끄기 전에 시작한 저장은 지워졌으므로 저장된 것으로 치지 않게) */
+  const offs = useRef(0);
 
   const write = useCallback(async () => {
     const now = latest.current;
     const id = key.current;
+    const off = offs.current;
     if (!now.autoSave) return false;
     const filled = hasCase(now.bookmarks, now.info);
     let ok = true;
@@ -59,9 +62,13 @@ export function useCaseDraft(
       ok = filled
         ? await writeDraft(id, now.bookmarks, now.info, now.dirty)
         : await removeDraft(id);
-      // 그사이 끄거나 다른 작업으로 바꿨으면 지금 자리의 것이 아님
-      if (ok && key.current === id && latest.current.autoSave)
-        saved.current = now;
+      if (!latest.current.autoSave) {
+        // 그사이 껐으면 남기지 않음 (IndexedDB가 늦어 localStorage에 적었을 수 있음)
+        await removeDraft(id);
+        return false;
+      }
+      // 껐다 켰거나 다른 작업으로 바꿨으면 지금 자리의 것이 아님
+      if (ok && key.current === id && offs.current === off) saved.current = now;
     }
     setFailed(!ok);
     return ok;
@@ -99,17 +106,22 @@ export function useCaseDraft(
       leaveDraft(key.current, now.bookmarks, now.info, now.dirty);
       void flush();
     };
-    const removed = new BroadcastChannel('ice_case_removed');
+    let removed: BroadcastChannel | null = null;
+    try {
+      removed = new BroadcastChannel('ice_case_removed');
+      removed.onmessage = ({ data }) =>
+        setLeftovers((list) => list.filter((d) => d.key !== data));
+    } catch {
+      // 사이트 데이터를 막은 파이어폭스: 다른 탭에 알리지 못할 뿐임
+    }
     channel.current = removed;
-    removed.onmessage = ({ data }) =>
-      setLeftovers((list) => list.filter((d) => d.key !== data));
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);
     return () => {
       leave();
       left = true;
       release.current?.();
-      removed.close();
+      removed?.close();
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', leave);
     };
@@ -122,6 +134,7 @@ export function useCaseDraft(
   useEffect(() => {
     if (!autoSave) {
       // 끄면 저장해 둔 것도 남기지 않음
+      offs.current++;
       void removeAllDrafts();
       saved.current = null;
       setLeftovers([]);

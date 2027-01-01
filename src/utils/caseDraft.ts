@@ -178,13 +178,19 @@ export const summarize = (
   memo: !!info.memo.trim(),
 });
 
-/** 지웠는지 (IndexedDB에서 지우지 못했으면 비웠다고 남겨 되살아나지 않게) */
+/** 지웠는지 (다 지우기 전에 닫혀도 되살아나지 않게, 비웠다고 먼저 남김) */
 export async function removeDraft(key: string) {
-  local.remove(key);
-  return change((store) => store.delete(key)).then(
-    () => true,
-    () => leaveDraft(key, [], { name: '', author: '', memo: '' }, false)
-  );
+  const empty = pack([], { name: '', author: '', memo: '' }, false);
+  const left = local.put(key, empty);
+  if (!left) local.remove(key);
+  try {
+    await change((store) => store.delete(key));
+  } catch {
+    return left;
+  }
+  // 지우는 동안 새로 적고 떠난 것은 지우지 않음
+  if (atOf(local.get(key)) <= atOf(empty)) local.remove(key);
+  return true;
 }
 export async function removeAllDrafts() {
   local.keys().forEach(local.remove);
@@ -209,7 +215,11 @@ export async function holdDraft(key: string): Promise<(() => void) | null> {
 
 /** 지난번에 남은 작업들 (다른 탭에서 지금 쓰는 것은 빼고), 최근 것부터 */
 export async function leftoverDrafts(mine: string): Promise<CaseDraft[]> {
-  const kept = await withDb((db) => db.getAllKeys(STORE)).catch(() => []);
+  const list = () => withDb((db) => db.getAllKeys(STORE));
+  // 늦게 열리는 것이면 한 번 더 (남은 작업이 있는데 없는 것처럼 보이지 않게)
+  const kept = await list()
+    .catch(list)
+    .catch(() => []);
   const found = await Promise.all(
     [...new Set([...kept.map(String), ...local.keys()])]
       .filter((key) => key !== mine)

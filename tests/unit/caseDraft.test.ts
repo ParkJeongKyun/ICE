@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore, IDBOpenDBRequest } from 'fake-indexeddb';
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bookmark } from '@/utils/bookmarks';
@@ -102,6 +102,23 @@ describe('브라우저에 저장한 메모·북마크', () => {
     expect(localStorage).toHaveLength(0);
   });
 
+  it('지우다 닫혀도 되살아나지 않고, 지우는 동안 새로 적고 떠난 것은 남음', async () => {
+    const key = d.newDraftKey();
+    await d.writeDraft(key, [], info, true);
+    const real = IDBObjectStore.prototype.delete;
+    const stuck = vi
+      .spyOn(IDBObjectStore.prototype, 'delete')
+      .mockImplementation(() => new IDBOpenDBRequest() as never);
+    void d.removeDraft(key);
+    expect(await d.readDraft(key).then((x) => x && memoOf(key))).toBe('');
+    stuck.mockImplementation(real);
+    const removing = d.removeDraft(key);
+    d.leaveDraft(key, [], { ...info, memo: '새로 씀' }, true);
+    await removing;
+    await reopen();
+    expect(await memoOf(key)).toBe('새로 씀');
+  });
+
   it('읽지 못한 항목만 있는 것은 빈 것으로 보고 지우지 않음', async () => {
     const key = d.newDraftKey();
     d.leaveDraft(key, [{ id: 1 } as never], none, true);
@@ -128,7 +145,7 @@ describe('브라우저에 저장한 메모·북마크', () => {
   });
 
   it('IndexedDB를 쓸 수 없거나 답이 없어도 저장하고 지움', async () => {
-    const never = { open: () => new EventTarget() };
+    const never = { open: () => new IDBOpenDBRequest() };
     for (const broken of [undefined, never]) {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       vi.stubGlobal('indexedDB', broken);

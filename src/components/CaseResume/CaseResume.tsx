@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCaseFile } from '@/components/Bookmarks/useCaseFile';
 import XIcon from '@/components/common/Icons/XIcon';
@@ -18,6 +18,8 @@ const CaseResume: React.FC = () => {
   const { resumeCase } = useCaseFile();
   // 지우기를 한 번 누른 것 (되돌릴 수 없으므로 한 번 더 물어봄)
   const [asked, setAsked] = useState<string | null>(null);
+  // 바꿔 여는 동안 다른 것을 누르면 두 사건이 엇갈리므로
+  const opening = useRef(false);
   if (!leftovers.length) return null;
 
   return (
@@ -44,7 +46,11 @@ const CaseResume: React.FC = () => {
               // 보던 것을 저장할 수 없거나 북마크의 해시를 계산하는 중이면 (바꾸면 해시가 빠짐) 바꾸지 않음
               disabled={(unsaved && !stored) || hashing.size > 0}
               title={t(hashing.size > 0 ? 'hashing' : 'resumeHint')}
-              onClick={() => resumeCase(key)}
+              onClick={() => {
+                if (opening.current) return;
+                opening.current = true;
+                void resumeCase(key).finally(() => (opening.current = false));
+              }}
             >
               {t('resume')}
             </InlineButton>
