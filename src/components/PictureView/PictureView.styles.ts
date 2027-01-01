@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { CHECKER } from '@/constants/checker';
 
 export const Frame = styled.div`
   display: flex;
@@ -12,6 +13,13 @@ export const Info = styled.span<{ $bad?: boolean }>`
   white-space: nowrap;
   color: ${({ $bad }) =>
     $bad ? 'var(--ice-main-color-warning)' : 'var(--main-color-reverse)'};
+`;
+
+/** 좁으면 단추들이 함께 다음 줄로 */
+export const Tools = styled.div`
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 `;
 
 /** 그림이 칸보다 크면 밀어서 봄 */
@@ -30,9 +38,7 @@ export const Stage = styled.div`
     /* 작으면 가운데, 크면 왼쪽 위부터 잘리지 않게 */
     margin: auto;
     flex-shrink: 0;
-    /* 투명한 곳이 보이게 바둑판 무늬 */
-    background: repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 0 0 /
-      16px 16px;
+    background: ${CHECKER};
   }
 `;
 

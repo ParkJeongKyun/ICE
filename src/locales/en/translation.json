@@ -288,7 +288,8 @@
   },
   "exifThumbnail": {
     "title": "EXIF Thumbnail",
-    "made": "The file has no thumbnail data; this preview was made by ICE",
+    "made": "The file has no stored thumbnail, so ICE made this one",
+    "cut": "The end of the file is missing",
     "madeTitle": "Thumbnail"
   },
   "map": {
@@ -587,7 +588,7 @@
     "removeAction": "Remove",
     "pickFile": "Choose a folder or file in the Explorer",
     "removeAsk": "Remove {name} from the Explorer?",
-    "removeText": "{count, plural, =0 {} one {Its tab closes too. } other {Its # related tabs close too. }}The original file, notes and bookmarks are kept.",
+    "removeText": "{inside, plural, =0 {} one {One image opened inside it is removed too. } other {# images opened inside it are removed too. }}{count, plural, =0 {} one {Its tab closes too. } other {Its # related tabs close too. }}The original file, notes and bookmarks are kept.",
     "more": "Show more ({count} left)",
     "deleted": "deleted",
     "filter": "Find by name (loaded folders)",
@@ -702,14 +703,16 @@
     "exportEncrypted": "Protected with a password",
     "exportMethod": "Unsupported compression method",
     "pathInZip": "Path in ZIP",
-    "contentLimitsZip": "Password-protected files, and content inside another ZIP or Office document in the ZIP, cannot be found.",
+    "contentLimitsZip": "Password-protected files, and content inside other ZIPs or Office documents in this ZIP, cannot be found.",
     "kindPicture": "Pictures",
     "pictureNote": "Found by extension. For pictures with a changed extension, see 'Extension mismatch'.",
     "showTiles": "Show as gallery",
     "showList": "Show as list",
     "noPreview": "No preview",
-    "largePicture": "Too large to preview",
-    "pictureCut": "end missing"
+    "largePicture": "Too large to show",
+    "pictureCut": "end missing",
+    "sourceImage": "Image",
+    "takenFrom": "Taken from"
   },
   "bookmarks": {
     "removeTitle": "Remove bookmark for {name}?",
@@ -887,11 +890,11 @@
     "fit": "Fit",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "rotated": "Rotation applied (Orientation {value})",
-    "firstPage": "Only the first of {count} pages is shown",
-    "broken": "Cannot be shown. The file is damaged or the format is not supported.",
-    "large": "This picture has over 100 million pixels and needs a lot of memory.",
+    "rotated": "Shown with its rotation applied (Orientation {value})",
+    "firstPage": "Showing only the first of {count} pages",
+    "broken": "This picture cannot be shown. The file is damaged or the format is not supported.",
+    "large": "This picture has over 100 million pixels and uses a lot of memory.",
     "showAnyway": "Show",
-    "cut": "The end of the file is missing. Blank areas are not part of the real picture."
+    "cut": "The end of the file is missing, so only part of the picture may be shown."
   }
 }

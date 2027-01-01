@@ -288,7 +288,8 @@
   },
   "exifThumbnail": {
     "title": "EXIF 썸네일",
-    "made": "파일에 썸네일 정보가 없어 ICE가 생성한 미리보기입니다",
+    "made": "파일에 저장된 썸네일이 없어 ICE가 만들었습니다",
+    "cut": "파일의 끝부분이 누락되었습니다",
     "madeTitle": "썸네일"
   },
   "map": {
@@ -587,7 +588,7 @@
     "removeAction": "제거",
     "pickFile": "탐색기에서 폴더나 파일을 선택하세요",
     "removeAsk": "‘{name}’ 항목을 탐색기에서 제거할까요?",
-    "removeText": "{count, plural, =0 {} other {관련된 탭 #개도 함께 닫힙니다. }}원본 파일과 메모·북마크는 그대로 남습니다.",
+    "removeText": "{inside, plural, =0 {} other {안에서 펼친 이미지 #개도 함께 제거됩니다. }}{count, plural, =0 {} other {관련된 탭 #개도 함께 닫힙니다. }}원본 파일과 메모·북마크는 그대로 남습니다.",
     "more": "더 보기 ({count}개 남음)",
     "deleted": "삭제됨",
     "filter": "이름으로 필터링 (읽은 폴더 내)",
@@ -702,14 +703,16 @@
     "exportEncrypted": "암호가 설정됨",
     "exportMethod": "지원하지 않는 압축 방식",
     "pathInZip": "ZIP 내 경로",
-    "contentLimitsZip": "암호가 설정된 파일이나 ZIP 안에 든 다른 ZIP·오피스 문서의 내용은 검색되지 않습니다.",
+    "contentLimitsZip": "암호가 설정된 파일과, 안에 든 다른 ZIP·오피스 문서의 내용은 검색되지 않습니다.",
     "kindPicture": "사진·그림",
-    "pictureNote": "확장자로 찾습니다. 확장자를 바꾼 사진은 '확장자와 내용이 다른 파일'에서 확인하세요.",
+    "pictureNote": "확장자를 기준으로 찾습니다. 확장자가 바뀐 사진은 '확장자와 내용이 다른 파일'에서 확인하세요.",
     "showTiles": "갤러리로 보기",
     "showList": "목록으로 보기",
     "noPreview": "미리 보기 없음",
-    "largePicture": "너무 커서 미리 보기 없음",
-    "pictureCut": "끝부분 없음"
+    "largePicture": "너무 커서 표시하지 않음",
+    "pictureCut": "끝부분 누락",
+    "sourceImage": "이미지",
+    "takenFrom": "추출 위치"
   },
   "bookmarks": {
     "removeTitle": "북마크를 삭제할까요? {name}",
@@ -887,11 +890,11 @@
     "fit": "화면 맞춤",
     "zoomIn": "확대",
     "zoomOut": "축소",
-    "rotated": "회전 정보 적용 (Orientation {value})",
-    "firstPage": "{count}쪽 중 첫 쪽만 표시",
-    "broken": "표시할 수 없습니다. 손상되었거나 지원하지 않는 형식입니다.",
-    "large": "1억 화소가 넘는 사진입니다. 메모리를 많이 사용합니다.",
-    "showAnyway": "표시",
-    "cut": "파일의 끝부분이 없습니다. 빈 곳은 실제 사진이 아닙니다."
+    "rotated": "회전 정보를 적용해 표시 (Orientation {value})",
+    "firstPage": "전체 {count}쪽 중 첫 쪽만 표시",
+    "broken": "사진을 표시할 수 없습니다. 파일이 손상되었거나 지원하지 않는 형식입니다.",
+    "large": "1억 화소가 넘는 사진이라 메모리를 많이 사용합니다.",
+    "showAnyway": "표시하기",
+    "cut": "파일의 끝부분이 누락되어 사진의 일부만 표시될 수 있습니다."
   }
 }

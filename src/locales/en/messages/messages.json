@@ -223,7 +223,7 @@
   },
   "ZIP_OPEN_FAILED": {
     "title": "Cannot Read the ZIP List",
-    "message": "The list of the ZIP was not found near the end of the file. The file may be cut off or damaged."
+    "message": "The list of the ZIP was not found. The file may not be a ZIP, or it may be cut off or damaged."
   },
   "ZIP_ENCRYPTED": {
     "title": "Password-Protected File",

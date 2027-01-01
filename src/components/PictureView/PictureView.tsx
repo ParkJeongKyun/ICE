@@ -1,13 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
-import { Spacer } from '@/components/DiskSearch/DiskSearch.styles';
 import { Bar } from '@/components/TextView/TextView.styles';
 import type { TabData } from '@/types';
 import { contentHints, entryState } from '@/utils/diskImage';
 import { inspectPicture, lacksEnd } from '@/utils/pictures';
 import { toViewable } from '@/utils/thumbnail';
-import { Frame, Info, Message, Stage } from './PictureView.styles';
+import { Frame, Info, Message, Stage, Tools } from './PictureView.styles';
 
 const STEPS = [0.1, 0.25, 0.5, 1, 2, 4, 8, 16];
 /** 이만큼 키우면 화소가 네모로 보이게 (흐리게 섞으면 없는 모양이 생김) */
@@ -206,30 +205,31 @@ const PictureView: React.FC<{ tab: TabData[string] }> = ({ tab }) => {
         {ready && pages > 1 && (
           <Info $bad>{t('firstPage', { count: pages })}</Info>
         )}
-        <Spacer />
-        <InlineButton
-          disabled={!ready || zoom === null}
-          onClick={() => zoomTo(null)}
-        >
-          {t('fit')}
-        </InlineButton>
-        <InlineButton disabled={!ready} onClick={() => zoomTo(1)}>
-          100%
-        </InlineButton>
-        <InlineButton
-          aria-label={t('zoomOut')}
-          disabled={!ready || scale <= STEPS[0]}
-          onClick={() => step(false)}
-        >
-          −
-        </InlineButton>
-        <InlineButton
-          aria-label={t('zoomIn')}
-          disabled={!ready || scale >= STEPS[STEPS.length - 1]}
-          onClick={() => step(true)}
-        >
-          +
-        </InlineButton>
+        <Tools>
+          <InlineButton
+            disabled={!ready || zoom === null}
+            onClick={() => zoomTo(null)}
+          >
+            {t('fit')}
+          </InlineButton>
+          <InlineButton disabled={!ready} onClick={() => zoomTo(1)}>
+            100%
+          </InlineButton>
+          <InlineButton
+            aria-label={t('zoomOut')}
+            disabled={!ready || scale <= STEPS[0]}
+            onClick={() => step(false)}
+          >
+            −
+          </InlineButton>
+          <InlineButton
+            aria-label={t('zoomIn')}
+            disabled={!ready || scale >= STEPS[STEPS.length - 1]}
+            onClick={() => step(true)}
+          >
+            +
+          </InlineButton>
+        </Tools>
       </Bar>
       <Stage
         ref={stage}

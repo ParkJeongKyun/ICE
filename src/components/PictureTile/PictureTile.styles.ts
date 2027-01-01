@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { CHECKER } from '@/constants/checker';
 
 /** 바둑판 한 칸의 가장 좁은 너비와 높이 */
 export const TILE = { width: 124, height: 134 };
@@ -63,6 +64,7 @@ export const Picture = styled.div`
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+    background: ${CHECKER};
   }
 `;
 

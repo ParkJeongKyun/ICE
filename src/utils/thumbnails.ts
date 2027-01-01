@@ -28,10 +28,18 @@ const KEEP = 400;
 const MAX_BYTES = 200 * 1024 * 1024;
 /** 조작된 그림을 푸느라 멈춘 워커를 버리는 시간 */
 const TIMEOUT_MS = 15_000;
-/** 크롬·파이어폭스가 풀지 못하는 형식: 이미 있는 변환 기능으로 */
+/**
+ * 워커가 풀지 못하면 화면 쪽에서 다시 해 볼 형식
+ * HEIC·TIFF는 바꿔서, 나머지는 잘린 사진도 있는 데까지 보여 주는 <img>로 (크롬의 워커는 통째로 실패함)
+ */
 const CONVERT: Record<string, string> = {
   heic: 'image/heic',
   tif: 'image/tiff',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  webp: 'image/webp',
 };
 
 export class ThumbnailLoader {
@@ -122,7 +130,7 @@ export class ThumbnailLoader {
 
   private async make(
     item: Item
-  ): Promise<Thumbnail | { file: File; convert: string }> {
+  ): Promise<Thumbnail | { file: File; convert: string; cut?: boolean }> {
     let file: File;
     try {
       file = await item.read();
@@ -132,13 +140,15 @@ export class ThumbnailLoader {
     const { blob, problem, cut, content = '' } = await this.shrink(file);
     if (blob) return { url: URL.createObjectURL(blob), cut };
     const convert = CONVERT[content];
-    return problem === 'format' && convert ? { file, convert } : { problem };
+    return problem === 'format' && convert
+      ? { file, convert, cut }
+      : { problem };
   }
 
   /** 브라우저가 풀지 못하는 형식을 하나씩 바꿈 */
   private async convert(
     item: Item,
-    { file, convert }: { file: File; convert: string }
+    { file, convert, cut }: { file: File; convert: string; cut?: boolean }
   ) {
     const before = this.converting;
     let free!: () => void;
@@ -154,7 +164,7 @@ export class ThumbnailLoader {
       const url = await generateThumbnailInMainThread(file, convert).catch(
         () => null
       );
-      this.finish(item, url ? { url } : { problem: 'format' });
+      this.finish(item, url ? { url, cut } : { problem: 'format' });
     } finally {
       free();
     }

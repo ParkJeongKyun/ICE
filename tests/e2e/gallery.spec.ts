@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
+import { noisePng, photo } from '../fixtures/photo';
 import { makeZip } from '../fixtures/zip';
 import { FIXTURES, choose, openFile } from './helpers';
 
@@ -75,6 +76,67 @@ test('ZIP의 사진: 깨졌거나 너무 큰 것은 이유를 보이고, 목록�
   ).toBeVisible();
   await panel(page).getByRole('button', { name: t.showTiles }).click();
   await expect(tile(page, '그림.png').locator('img')).toBeVisible();
+});
+
+test('끝부분이 누락된 사진도 남은 곳까지 보이고, 누락된 곳은 검지 않게', async ({
+  page,
+}) => {
+  const whole = noisePng(600, 600);
+  const cut = whole.subarray(0, whole.length * 0.6);
+  await page.goto('/ko');
+  await openFile(page, {
+    name: 'photos.zip',
+    mimeType: '',
+    buffer: makeZip([
+      { name: '일부.png', data: cut },
+      { name: '온전.png', data: whole },
+    ]),
+  });
+  await expect(page.getByRole('treeitem', { name: '일부.png' })).toBeVisible();
+  await openGallery(page);
+  await expect(tile(page, '일부.png').locator('img')).toBeVisible();
+  await expect(tile(page, '일부.png')).toContainText(t.pictureCut);
+  await expect(tile(page, '온전.png').locator('img')).toBeVisible();
+  await expect(tile(page, '온전.png')).not.toContainText(t.pictureCut);
+
+  // 왼쪽 썸네일도 같게 (EXIF에 썸네일이 없는 JPEG)
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 900;
+    const context = canvas.getContext('2d')!;
+    for (let i = 0; i < 900; i += 9) {
+      context.fillStyle = `hsl(${i * 7} 80% 60%)`;
+      context.fillRect(0, i, 900, 9);
+    }
+    return canvas.toDataURL('image/jpeg', 1).split(',')[1];
+  });
+  const made = Buffer.from(base64, 'base64');
+  const exif = photo(1);
+  const jpeg = Buffer.concat([
+    exif.subarray(0, 4 + exif.readUInt16BE(4)),
+    made.subarray(2),
+  ]);
+  await openFile(page, {
+    name: '따로.jpg',
+    mimeType: '',
+    buffer: jpeg.subarray(0, jpeg.length * 0.6),
+  });
+  await expect(page.getByText(ko.exifThumbnail.cut)).toBeVisible();
+  const thumbnail = page
+    .getByText(ko.exifThumbnail.made)
+    .locator('xpath=..')
+    .locator('img');
+  const bottom = await thumbnail.evaluate((img: HTMLImageElement) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(img, 0, 0);
+    return [
+      ...context.getImageData(5, img.naturalHeight - 5, 1, 1).data,
+    ].join();
+  });
+  expect(bottom).not.toBe('0,0,0,255');
 });
 
 test('디스크 이미지의 사진을 골라 내보내고, 든 폴더로 감', async ({ page }) => {

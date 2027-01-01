@@ -27,7 +27,7 @@ async function shrink(file: Blob): Promise<ThumbnailAnswer> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    return { problem: 'format', content };
+    return { problem: 'format', content, cut: await lacksEnd(file) };
   }
   const scale = Math.min(1, EDGE / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(

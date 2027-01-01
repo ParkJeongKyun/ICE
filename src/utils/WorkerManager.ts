@@ -249,14 +249,18 @@ export class WorkerManager {
       // 썸네일 처리 (이미지 타입만 메인 스레드에서 생성)
       if (typedData.exifInfo && !typedData.exifInfo.thumbnail && req.file) {
         // 동적 import로 썸네일 생성 함수 로드
-        import('@/utils/thumbnail')
-          .then(({ generateThumbnailInMainThread }) =>
-            generateThumbnailInMainThread(req.file!, typedData.mimeType)
+        Promise.all([import('@/utils/thumbnail'), import('@/utils/pictures')])
+          .then(([{ generateThumbnailInMainThread }, { lacksEnd }]) =>
+            Promise.all([
+              generateThumbnailInMainThread(req.file!, typedData.mimeType),
+              lacksEnd(req.file!),
+            ])
           )
-          .then((generatedThumbnail) => {
+          .then(([generatedThumbnail, cut]) => {
             if (generatedThumbnail) {
               typedData.exifInfo.thumbnail = generatedThumbnail;
               typedData.exifInfo.thumbnailMade = true;
+              typedData.exifInfo.thumbnailCut = cut;
             }
             this.resolveRequest(id, req, typedData, stats);
           })

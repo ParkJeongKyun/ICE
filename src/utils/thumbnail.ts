@@ -3,13 +3,15 @@
  * 메인 스레드에서 모든 포맷의 썸네일 생성
  */
 
-import { readTiff } from './pictures';
+import { inspectPicture, readTiff } from './pictures';
 
 // ============================================================================
 // 상수 및 유틸 함수
 // ============================================================================
 
 const MAX_THUMBNAIL_SIZE = 512;
+/** WebP를 만들지 못하는 브라우저(사파리)는 PNG로 만듦: 둘 다 투명한 곳과 누락된 곳이 검게 되지 않음 */
+const SMALL = ['image/webp', 0.8] as const;
 
 /**
  * 썸네일 크기 계산 (비율 유지)
@@ -54,6 +56,9 @@ export async function generateThumbnailInMainThread(
 ): Promise<string | null> {
   const mime = mimeType.toLowerCase();
   try {
+    // 아주 큰 그림은 묻지 않고 풀지 않음 (미리 보기 탭에서 고르면 보임)
+    if ((await inspectPicture(file)).large) return null;
+
     // HEIC/HEIF 처리
     if (mime === 'image/heic' || mime === 'image/heif') {
       return await generateHeicThumbnail(file);
@@ -150,10 +155,7 @@ async function generateTiffThumbnail(file: File): Promise<string | null> {
       thumbCtx.imageSmoothingEnabled = true;
       thumbCtx.imageSmoothingQuality = 'high';
       thumbCtx.drawImage(canvas, 0, 0, width, height);
-      const mimeType = supportsWebP() ? 'image/webp' : 'image/jpeg';
-      return await blobToDataUrl(
-        await canvasToBlob(thumbCanvas, mimeType, 0.8)
-      );
+      return await blobToDataUrl(await canvasToBlob(thumbCanvas, ...SMALL));
     }
   } catch (error) {
     console.error('[thumbnail] TIFF thumbnail generation failed:', error);
@@ -205,9 +207,7 @@ async function generateThumbnailFromBlob(blob: Blob): Promise<string | null> {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, width, height);
 
-    // 6️⃣ WebP 지원 (메모리 50% 감소) + JPEG 폴백
-    const mimeType = supportsWebP() ? 'image/webp' : 'image/jpeg';
-    const thumbBlob = await canvasToBlob(canvas, mimeType, 0.8);
+    const thumbBlob = await canvasToBlob(canvas, ...SMALL);
 
     return await blobToDataUrl(thumbBlob);
   } finally {
@@ -241,15 +241,6 @@ function loadImageWithTimeout(
 
     img.src = imageUrl;
   });
-}
-
-/**
- * WebP 지원 여부 확인
- */
-function supportsWebP(): boolean {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 1;
-  return canvas.toDataURL('image/webp').indexOf('webp') === 5;
 }
 
 /**

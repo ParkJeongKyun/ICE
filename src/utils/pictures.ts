@@ -34,11 +34,12 @@ export function pictureSize(
   const at = (from: number, text: string) =>
     b.length >= from + text.length &&
     [...text].every((c, i) => b[from + i] === c.charCodeAt(0));
-  if (at(1, 'PNG') && b.length >= 24)
+  // (머리가 덮인 파일의 엉뚱한 값을 크기로 여기지 않게, 머리의 모양도 봄)
+  if (at(1, 'PNG') && at(12, 'IHDR') && b.length >= 24)
     return { width: v.getUint32(16), height: v.getUint32(20) };
   if (at(0, 'GIF8') && b.length >= 10)
     return { width: v.getUint16(6, true), height: v.getUint16(8, true) };
-  if (at(0, 'BM') && b.length >= 26)
+  if (at(0, 'BM') && b.length >= 26 && v.getUint32(14, true) <= 124)
     return v.getUint32(14, true) === 12
       ? { width: v.getUint16(18, true), height: v.getUint16(20, true) }
       : {
@@ -180,7 +181,7 @@ async function hasBytes(file: Blob, from: number, bytes: number[]) {
 /**
  * 끝을 알리는 표시가 없는지: 잘렸거나 일부만 복구된 사진
  * (브라우저는 잘린 사진도 있는 데까지 보이고 나머지를 채우므로 따로 알려야 함)
- * JPEG, PNG, WebP만 알 수 있고, 나머지는 거짓
+ * JPEG, PNG, WebP, GIF, 압축하지 않은 BMP만 알 수 있고, 나머지는 거짓
  */
 export async function lacksEnd(file: Blob): Promise<boolean> {
   const at = async (from: number, length: number) =>
@@ -191,6 +192,8 @@ export async function lacksEnd(file: Blob): Promise<boolean> {
     return !(await hasBytes(file, 8, [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42]));
   if (text.startsWith('RIFF') && text.endsWith('WEBP'))
     return new DataView(b.buffer).getUint32(4, true) + 8 > file.size;
+  if (text.startsWith('GIF8')) return gifLacksEnd(file);
+  if (text.startsWith('BM')) return bmpLacksEnd(await at(0, 34), file.size);
   if (!text.startsWith('\xff\xd8')) return false;
   // EXIF 썸네일에도 끝 표시가 있으므로, 그림의 내용이 시작하는 곳(SOS)부터 찾음
   // (그림의 내용에서는 FF 다음에 D9가 올 수 없음)
@@ -204,6 +207,39 @@ export async function lacksEnd(file: Blob): Promise<boolean> {
     else if (head[1] === 0xd9) return false;
     else pos += 2 + head[2] * 256 + head[3];
   }
+}
+
+/** GIF: 토막들을 따라가다 끝 표시(3B) 전에 파일이 끝남 */
+async function gifLacksEnd(file: Blob) {
+  const b = new Uint8Array(await file.arrayBuffer());
+  const colors = (flags: number) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0);
+  /** 길이가 적힌 토막들을 건너뜀 (길이 0에서 끝) */
+  const skip = (from: number) => {
+    let i = from;
+    while (b[i]) i += 1 + b[i];
+    return i + 1;
+  };
+  let i = 13 + colors(b[10]);
+  while (i < b.length) {
+    if (b[i] === 0x3b) return false;
+    if (b[i] === 0x21) i = skip(i + 2);
+    else if (b[i] === 0x2c) i = skip(i + 11 + colors(b[i + 9]));
+    else return false; // 모르는 구조
+  }
+  return true;
+}
+
+/** 압축하지 않은 BMP: 적힌 크기만큼의 내용이 없음 */
+function bmpLacksEnd(b: Uint8Array, size: number) {
+  const v = new DataView(b.buffer);
+  const known = b.length === 34 && [40, 52, 56, 108, 124];
+  if (!known || !known.includes(v.getUint32(14, true))) return false;
+  if (![0, 3].includes(v.getUint32(30, true))) return false;
+  const row =
+    Math.ceil((v.getInt32(18, true) * v.getUint16(28, true)) / 32) * 4;
+  const end = v.getUint32(10, true) + row * Math.abs(v.getInt32(22, true));
+  // 마지막 줄의 채움 바이트(3까지)를 빼고 저장하는 프로그램이 있음
+  return end > size + 3;
 }
 
 /** 풀기 전에 알아낸 크기와, TIFF면 그 정보 */

@@ -54,6 +54,10 @@ describe('사진·그림 찾기', () => {
     view.setInt32(18, 800, true);
     view.setInt32(22, -600, true);
     expect(pictureSize(bmp)).toEqual({ width: 800, height: 600 });
+    // 머리가 덮였으면 크기를 모르는 것
+    const broken = png.slice(0, 64).fill(7, 8);
+    expect(pictureSize(broken)).toBeUndefined();
+    expect(pictureSize(bmp.slice().fill(7, 2))).toBeUndefined();
     for (let n = 0; n < 40; n++) {
       pictureSize(png.subarray(0, n));
       pictureSize(fixture('sample.jpg').subarray(0, n));
@@ -134,10 +138,36 @@ describe('끝부분이 없는 사진', () => {
     expect(await lacks(png)).toBe(false);
     expect(await lacks(png.subarray(0, png.length - 5))).toBe(true);
   });
+  it('GIF는 끝 표시, 압축하지 않은 BMP는 적힌 크기로', async () => {
+    const gif = Buffer.concat([
+      Buffer.from('GIF89a'),
+      // 2×2, 색 두 개
+      Buffer.from([2, 0, 2, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]),
+      // 설명에 끝 표시(3B)와 같은 바이트가 있어도
+      Buffer.from([0x21, 0xfe, 3, 0x3b, 0x3b, 0x3b, 0]),
+      Buffer.from([0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0, 2, 2, 0x8c, 0x0a, 0]),
+      Buffer.from([0x3b]),
+    ]);
+    expect(await lacks(gif)).toBe(false);
+    for (const n of [1, 3, 15, 20])
+      expect(await lacks(gif.subarray(0, gif.length - n))).toBe(true);
+    const bmp = Buffer.alloc(54 + 12 * 10);
+    bmp.write('BM');
+    bmp.writeUInt32LE(54, 10);
+    bmp.writeUInt32LE(40, 14);
+    bmp.writeInt32LE(3, 18);
+    bmp.writeInt32LE(-10, 22);
+    bmp.writeUInt16LE(24, 28);
+    expect(await lacks(bmp)).toBe(false);
+    expect(await lacks(bmp.subarray(0, 100))).toBe(true);
+    // 압축한 것은 모름
+    bmp.writeUInt32LE(1, 30);
+    expect(await lacks(bmp.subarray(0, 100))).toBe(false);
+  });
   it('뒤에 다른 데이터가 길게 붙은 사진은 온전함, 모르는 형식은 모른다고 하지 않음', async () => {
     const motion = Buffer.concat([plainJpeg, Buffer.alloc(300_000, 1)]);
     expect(await lacks(motion)).toBe(false);
-    expect(await lacks(Buffer.from('GIF89a......'))).toBe(false);
+    expect(await lacks(Buffer.from('BM 으로 시작하는 글'))).toBe(false);
     expect(await lacks(new Uint8Array())).toBe(false);
   });
 });
@@ -239,6 +269,21 @@ describe('썸네일 만들기', () => {
     await tick();
     answer(heic);
     expect(await again.done).toEqual({ url: 'data:2' });
+    l.close();
+  });
+
+  it('워커가 풀지 못한 잘린 사진은 화면 쪽에서 있는 데까지, 끝부분이 없다고 알림', async () => {
+    convert.mockReset();
+    convert.mockResolvedValueOnce('data:1').mockResolvedValueOnce(null);
+    const l = loader();
+    const cut = l.show('cut.jpg', 1, read);
+    await tick();
+    answer({ problem: 'format', content: 'jpg', cut: true });
+    expect(await cut.done).toEqual({ url: 'data:1', cut: true });
+    const broken = l.show('broken.jpg', 1, read);
+    await tick();
+    answer({ problem: 'format', content: 'jpg', cut: true });
+    expect(await broken.done).toEqual({ problem: 'format' });
     l.close();
   });
 

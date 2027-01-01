@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { CHECKER } from '@/constants/checker';
 
 export const ContentDiv = styled.div`
   display: flex;
@@ -16,6 +17,7 @@ export const Thumbnail = styled.img`
   max-width: 100%;
   max-height: 150px;
   border: 1px solid var(--main-line-color);
+  background: ${CHECKER};
 `;
 
 export const CellHeaderDiv = styled.div`

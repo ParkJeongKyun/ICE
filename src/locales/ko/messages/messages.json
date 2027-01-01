@@ -223,7 +223,7 @@
   },
   "ZIP_OPEN_FAILED": {
     "title": "ZIP 목록을 읽을 수 없음",
-    "message": "파일의 끝부분에서 ZIP의 목록을 찾지 못했습니다. 잘렸거나 손상된 파일일 수 있습니다."
+    "message": "ZIP의 목록을 찾지 못했습니다. ZIP이 아니거나, 잘렸거나 손상된 파일일 수 있습니다."
   },
   "ZIP_ENCRYPTED": {
     "title": "암호가 설정된 파일",
