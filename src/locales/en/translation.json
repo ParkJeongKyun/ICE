@@ -47,6 +47,10 @@
       "a": "Yes, when the filesystem still has a record of them. If another file has overwritten the data, or the content is not certain, ICE marks it as overwritten, position assumed or content uncertain. On a quick-formatted USB drive (FAT or exFAT), Find Deleted Folders recovers folders and files from before the format. Files from before a format on NTFS, deleted files on Mac volumes (HFS+, APFS) and deleted partitions are not searched."
     },
     {
+      "q": "Can I look inside ZIP files?",
+      "a": "Yes. Open a ZIP to browse its folders and open or search the files without extracting them. Office documents, APK and JAR files work too, with the 'Browse Files Inside' button. ICE tells you when content does not match the CRC stored in the ZIP, or when there are traces of files missing from its list. Password-protected files cannot be opened."
+    },
+    {
       "q": "Can it show what was done on a Windows computer?",
       "a": "You can view all file times as a timeline. ICE does not interpret Windows records such as the registry, shortcuts or Prefetch. Find those files in the disk image, export them, and open them in a dedicated tool."
     },

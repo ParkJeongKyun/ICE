@@ -8,6 +8,7 @@
 | --- | --- |
 | Any file | Hex and text viewer, search, data inspector, hashes, YARA |
 | Disk images (dd, E01) | Filesystem browsing, deleted files, whole-image search, timeline, export |
+| ZIP (also Office documents, APK) | Browse and search inside, CRC check |
 | Photos, PNG | EXIF, GPS, text chunks (AI prompts) |
 | Executables (EXE, DLL) | Headers, sections, imports and exports, signatures |
 | Findings | Notes, bookmarks, reports (HTML, CSV) |
@@ -21,6 +22,7 @@ Widely used open-source engines interpret the data. They run inside your browser
 | Partitions, filesystems, deleted files | The Sleuth Kit (the engine behind Autopsy) | 4.15.0 |
 | E01 | libewf | 20140817 |
 | YARA | YARA-X (official, by VirusTotal) | 1.25.0 |
+| ZIP | zip.js | 2.31.1 |
 | EXIF, PE | go-exif, saferwall/pe | 3.0.1, 1.6.5 |
 
 Results were checked against images with published answers and against other tools.
@@ -109,6 +111,8 @@ Full license texts: [web page](/licenses/web.txt) and [file type, photo and PE e
 - [heic2any - HEIC/HEIF Image Converter Library](https://www.npmjs.com/package/heic2any)
 - [utif - TIFF Image Decoder/Encoder Library](https://www.npmjs.com/package/utif)
 - [react-dropzone - File Drag and Drop Library](https://react-dropzone.js.org/)
+- [zip.js - ZIP Reading Library](https://github.com/gildas-lormeau/zip.js)
+- [idb - IndexedDB Library](https://github.com/jakearchibald/idb)
 - [hash-wasm - WebAssembly-based Hash Calculation Library](https://www.npmjs.com/package/hash-wasm)
 - [h2non/filetype - File Type Detection Library (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif Analysis Library](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)

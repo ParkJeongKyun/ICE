@@ -8,6 +8,7 @@
 | --- | --- |
 | 모든 파일 | 헥스·텍스트 뷰어, 검색, 데이터 검사, 해시, YARA |
 | 디스크 이미지 (dd, E01) | 파일시스템 탐색, 삭제된 파일, 전체 검색, 타임라인, 내보내기 |
+| ZIP (오피스 문서, APK 포함) | 안의 파일 보기, 검색, CRC 확인 |
 | 사진, PNG | EXIF, GPS, 텍스트 청크(AI 프롬프트) |
 | 실행 파일 (EXE, DLL) | 헤더, 섹션, 임포트·익스포트, 서명 |
 | 결과 정리 | 메모, 북마크, 보고서(HTML, CSV) |
@@ -21,6 +22,7 @@
 | 파티션, 파일시스템, 삭제된 파일 | The Sleuth Kit (Autopsy의 기반 엔진) | 4.15.0 |
 | E01 | libewf | 20140817 |
 | YARA | YARA-X (VirusTotal 공식) | 1.25.0 |
+| ZIP | zip.js | 2.31.1 |
 | EXIF, PE | go-exif, saferwall/pe | 3.0.1, 1.6.5 |
 
 결과는 공개된 정답 이미지와 다른 도구로 대조했습니다.
@@ -109,6 +111,8 @@ v2026.03.18까지의 기록은 [문서 사이트](https://docs.ice-forensic.com/
 - [heic2any - HEIC/HEIF 이미지 변환 라이브러리](https://www.npmjs.com/package/heic2any)
 - [utif - TIFF 이미지 디코더/인코더 라이브러리](https://www.npmjs.com/package/utif)
 - [react-dropzone - 파일 드래그앤드롭 라이브러리](https://react-dropzone.js.org/)
+- [zip.js - ZIP 읽기 라이브러리](https://github.com/gildas-lormeau/zip.js)
+- [idb - IndexedDB 라이브러리](https://github.com/jakearchibald/idb)
 - [hash-wasm - WebAssembly 기반 해시 계산 라이브러리](https://www.npmjs.com/package/hash-wasm)
 - [h2non/filetype - 파일 타입 감지 라이브러리 (Go)](https://github.com/h2non/filetype)
 - [Go Exif - GoLang Exif 분석 라이브러리](https://pkg.go.dev/github.com/dsoprea/go-exif/v3)
