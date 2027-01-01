@@ -9,6 +9,7 @@ export interface Thumbnail {
 }
 
 interface Item {
+  key: string;
   read: () => Promise<File>;
   done: Promise<Thumbnail>;
   settle: (thumbnail: Thumbnail) => void;
@@ -35,18 +36,23 @@ export class ThumbnailLoader {
   private items = new Map<string, Item>();
   private idle: Worker[] = [];
   private running = 0;
-  private converting: Promise<unknown> = Promise.resolve();
+  private converting: Promise<void> = Promise.resolve();
   private closed = false;
 
   constructor(private newWorker: () => Worker) {}
 
   /** 칸이 보임 (같은 파일이면 만들어 둔 것을 함께 씀), 돌려준 것으로 그만 봄을 알림 */
-  show(key: string, read: () => Promise<File>) {
+  show(key: string, size: number, read: () => Promise<File>) {
     let item = this.items.get(key);
     if (!item) {
       let settle!: Item['settle'];
       const done = new Promise<Thumbnail>((resolve) => (settle = resolve));
-      item = { read, done, settle, users: 0, state: 'waiting' };
+      item = { key, read, done, settle, users: 0, state: 'waiting' };
+      // 읽기 전에 (E01 안의 큰 파일을 통째로 꺼내지 않게)
+      if (size > MAX_BYTES) {
+        item.state = 'done';
+        settle({ problem: 'large' });
+      }
     }
     // 마지막에 본 것이 뒤로 (오래 안 본 것부터 버림)
     this.items.delete(key);
@@ -93,40 +99,63 @@ export class ThumbnailLoader {
       this.running++;
       void this.make(item)
         .catch((): Thumbnail => ({ problem: 'format' }))
-        .then((thumbnail) => {
+        .then((made) => {
           this.running--;
-          item.state = 'done';
-          item.url = thumbnail.url;
-          if (this.closed && item.url) URL.revokeObjectURL(item.url);
-          item.settle(thumbnail);
-          this.trim();
+          // 변환은 오래 걸리므로 다른 사진을 막지 않게 자리를 비우고
+          if ('convert' in made) void this.convert(item, made);
+          else this.finish(item, made);
           this.next();
         });
       if (this.running >= WORKERS) return;
     }
   }
 
-  private async make(item: Item): Promise<Thumbnail> {
+  private finish(item: Item, thumbnail: Thumbnail) {
+    item.state = 'done';
+    item.url = thumbnail.url;
+    if (this.closed && item.url) URL.revokeObjectURL(item.url);
+    item.settle(thumbnail);
+    this.trim();
+  }
+
+  private async make(
+    item: Item
+  ): Promise<Thumbnail | { file: File; convert: string }> {
     let file: File;
     try {
       file = await item.read();
     } catch {
       return { problem: 'read' };
     }
-    if (file.size > MAX_BYTES) return { problem: 'large' };
     const { blob, problem, content = '' } = await this.shrink(file);
     if (blob) return { url: URL.createObjectURL(blob) };
-    const type = CONVERT[content];
-    if (problem !== 'format' || !type) return { problem };
-    // 변환은 무거우므로 하나씩, 지나갔으면 하지 않음
-    const converted = this.converting.then(() =>
-      item.users && !this.closed
-        ? generateThumbnailInMainThread(file, type)
-        : null
-    );
-    this.converting = converted.catch(() => undefined);
-    const url = await converted;
-    return url ? { url } : { problem };
+    const convert = CONVERT[content];
+    return problem === 'format' && convert ? { file, convert } : { problem };
+  }
+
+  /** 브라우저가 풀지 못하는 형식을 하나씩 바꿈 */
+  private async convert(
+    item: Item,
+    { file, convert }: { file: File; convert: string }
+  ) {
+    const before = this.converting;
+    let free!: () => void;
+    this.converting = new Promise<void>((resolve) => (free = resolve));
+    await before;
+    try {
+      if (this.closed) return;
+      if (!item.users) {
+        // 그사이 지나감: 실패로 남기지 않고, 다시 보이면 처음부터
+        if (this.items.get(item.key) === item) this.items.delete(item.key);
+        return;
+      }
+      const url = await generateThumbnailInMainThread(file, convert).catch(
+        () => null
+      );
+      this.finish(item, url ? { url } : { problem: 'format' });
+    } finally {
+      free();
+    }
   }
 
   private shrink(file: File): Promise<ThumbnailAnswer> {

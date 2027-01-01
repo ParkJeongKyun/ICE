@@ -85,7 +85,8 @@ export function useVirtualRows({
     perRowRef.current = perRow;
     const grid = gridRef.current;
     if (!grid || before === perRow) return;
-    const top = Math.floor(grid.scrollTop / rowHeight) * before;
+    // (줄이 줄어 브라우저가 이미 당겨 놓았을 수 있으므로 기억해 둔 자리로)
+    const top = Math.floor(seen.current.top / rowHeight) * before;
     grid.scrollTop = Math.floor(top / perRow) * rowHeight;
   }, [perRow, rowHeight]);
 

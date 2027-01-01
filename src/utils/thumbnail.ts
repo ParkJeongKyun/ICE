@@ -3,6 +3,8 @@
  * 메인 스레드에서 모든 포맷의 썸네일 생성
  */
 
+import { readTiff } from './pictures';
+
 // ============================================================================
 // 상수 및 유틸 함수
 // ============================================================================
@@ -83,8 +85,14 @@ async function heicToJpeg(file: File): Promise<Blob> {
   return Array.isArray(converted) ? converted[0] : converted;
 }
 
+/** UTIF가 풀 수 있는 압축: 없음, 팩스(G3, G4), LZW, JPEG, Deflate, PackBits, ThunderScan */
+const TIFF_COMPRESSIONS = [1, 3, 4, 5, 6, 7, 8, 32773, 32809];
 /** TIFF의 첫 쪽을 그림으로 (원래 크기) */
 async function drawTiff(file: File) {
+  // 모르는 압축이거나 내용이 잘렸으면 UTIF는 오류 없이 검은 그림을 줌
+  const info = await readTiff(file);
+  if (!info?.complete || !TIFF_COMPRESSIONS.includes(info.compression))
+    throw new Error('unsupported or damaged TIFF');
   const utifModule = await import('utif');
   const utif = utifModule.default || utifModule;
   const arrayBuffer = await file.arrayBuffer();

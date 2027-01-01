@@ -101,6 +101,19 @@ test('깨진 사진, 너무 큰 사진, 여러 쪽 TIFF는 그렇다고 알림',
   await button(page, t.showAnyway).click();
   await expect(view(page)).toContainText(t.broken);
 
+  // 풀 수 없거나 잘린 TIFF를 검은 사진으로 보이지 않음
+  const unknown = tiff(64, 48, 1);
+  unknown.writeUInt32LE(50_000, 8 + 2 + 3 * 12 + 8);
+  const cut = tiff(64, 48, 1);
+  for (const [name, buffer] of [
+    ['모르는 압축.tiff', unknown],
+    ['잘림.tiff', cut.subarray(0, cut.length - 500)],
+  ] as const) {
+    await openFile(page, file(name, buffer));
+    await expect(page.getByRole('tab', { name, selected: true })).toBeVisible();
+    await expect(view(page)).toContainText(t.broken);
+  }
+
   await openFile(page, file('깨짐.jpg', plainJpeg.subarray(0, 30)));
   await expect(view(page)).toContainText(t.broken);
 });

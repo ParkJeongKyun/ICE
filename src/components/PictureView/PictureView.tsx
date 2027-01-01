@@ -5,12 +5,7 @@ import { Spacer } from '@/components/DiskSearch/DiskSearch.styles';
 import { Bar } from '@/components/TextView/TextView.styles';
 import type { TabData } from '@/types';
 import { contentHints, entryState } from '@/utils/diskImage';
-import {
-  MAX_PIXELS,
-  PICTURE_HEAD,
-  pictureSize,
-  tiffPages,
-} from '@/utils/pictures';
+import { inspectPicture } from '@/utils/pictures';
 import { toViewable } from '@/utils/thumbnail';
 import { Frame, Info, Message, Stage } from './PictureView.styles';
 
@@ -56,25 +51,21 @@ const PictureView: React.FC<{ tab: TabData[string] }> = ({ tab }) => {
     setShown(null);
     setProblem(null);
     const start = async () => {
-      const head = await file.slice(0, PICTURE_HEAD).arrayBuffer();
-      const size = pictureSize(new Uint8Array(head));
+      const { tiff, large } = await inspectPicture(file);
       if (!active) return;
-      if (!forced && size && size.width * size.height > MAX_PIXELS) {
-        setProblem('large');
-        return;
-      }
+      if (large && !forced) return setProblem('large');
+      // 잘린 TIFF는 없는 곳이 검게 나오므로 온전한 사진처럼 보이지 않게
+      if (tiff && !tiff.complete) return setProblem('broken');
+      setPages(tiff?.pages ?? 1);
       url = URL.createObjectURL(file);
       setShown({ url });
-      if (fileInfo.mimeType !== 'image/tiff') return;
-      const count = await tiffPages(file);
-      if (active) setPages(count);
     };
     start().catch(() => active && setProblem('broken'));
     return () => {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [file, fileInfo.mimeType, forced]);
+  }, [file, forced]);
 
   /** 브라우저가 풀지 못함: 바꿀 수 있는 형식(HEIC, TIFF)이면 바꿔서 */
   const converting = useRef<Shown | null>(null);

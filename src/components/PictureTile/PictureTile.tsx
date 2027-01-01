@@ -26,8 +26,10 @@ const PictureTile: React.FC<
     setThumbnail(null);
     if (!loader || empty) return;
     let shown = true;
-    const { done, hide } = loader.show(`${partition}|${entry.path}`, () =>
-      read(row)
+    const { done, hide } = loader.show(
+      `${partition}|${entry.path}`,
+      entry.size,
+      () => read(row)
     );
     void done.then((made) => shown && setThumbnail(made));
     return () => {

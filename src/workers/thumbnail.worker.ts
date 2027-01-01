@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /** 갤러리의 썸네일: 실제 그림을 풀어 줄임 (EXIF에 든 썸네일은 실제 사진과 다를 수 있어 쓰지 않음) */
-import { MAX_PIXELS, PICTURE_HEAD, pictureSize } from '@/utils/pictures';
+import { inspectPicture } from '@/utils/pictures';
 import { detectContent, CONTENT_HEAD } from './disk/content';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -16,11 +16,11 @@ export interface ThumbnailAnswer {
 const EDGE = 240;
 
 async function shrink(file: Blob): Promise<ThumbnailAnswer> {
-  const head = new Uint8Array(await file.slice(0, PICTURE_HEAD).arrayBuffer());
+  const { head, tiff, large } = await inspectPicture(file);
   const content = detectContent(head.subarray(0, CONTENT_HEAD));
-  const size = pictureSize(head);
-  if (size && size.width * size.height > MAX_PIXELS)
-    return { problem: 'large', content };
+  if (large) return { problem: 'large', content };
+  // 잘린 TIFF는 없는 곳이 검게 나오므로 온전한 사진처럼 보이지 않게
+  if (tiff && !tiff.complete) return { problem: 'format' };
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
