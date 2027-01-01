@@ -4,11 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslations } from 'next-intl';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
-import {
-  useDisk,
-  useShownPartitionName,
-} from '@/contexts/DiskContext/DiskContext';
-import { isZip, looksLikeDiskImage, pathCrumbs } from '@/utils/diskImage';
+import { useDisk, useCrumbs } from '@/contexts/DiskContext/DiskContext';
+import { isZip, looksLikeDiskImage } from '@/utils/diskImage';
 import { shownName } from '@/utils/shownName';
 
 const Bar = styled.nav`
@@ -67,8 +64,9 @@ const AddBtn = styled.button`
 const DiskBreadcrumb: React.FC = () => {
   const t = useTranslations('diskExplorer');
   const { activeData } = useTab();
-  const { reveal, addImage, imageFor, autoAdd, autoHandled } = useDisk();
-  const partitionName = useShownPartitionName();
+  const { reveal, addImage, imageFor, insideOf, autoAdd, autoHandled } =
+    useDisk();
+  const crumbsOf = useCrumbs();
   const source = activeData?.diskSource;
 
   // 경로가 넘치면 끝(지금 파일)이 보이게 (앞의 이미지·파티션 이름이 가려짐)
@@ -109,12 +107,18 @@ const DiskBreadcrumb: React.FC = () => {
     isDiskImage &&
     !!file &&
     !imageFor({ file }) &&
+    // 탐색기에서 이미 펼침 (탭의 것과 File이 다름)
+    !(source && insideOf({ ...source, path: source.entry.path })) &&
     !(autoAdd && !source && !autoHandled(file));
   const addBtn = canAdd && (
     <AddBtn
       type="button"
       title={t(isDiskImage === 'zip' ? 'openZipHint' : 'openHint')}
-      onClick={() => addImage(file)}
+      onClick={() => {
+        addImage(file);
+        // 안에서 꺼낸 것이면 그 자리에 펼쳐지므로 보이게
+        if (source) reveal({ ...source, path: source.entry.path }, false);
+      }}
     >
       {t('open')}
     </AddBtn>
@@ -132,15 +136,10 @@ const DiskBreadcrumb: React.FC = () => {
     );
   }
 
-  const place = (path: string) => ({
-    imageKey: source.imageKey,
-    partition: source.partition,
-    path,
-  });
-  const crumbs = pathCrumbs(
+  const crumbs = crumbsOf(
+    { ...source, path: source.entry.path },
     source.imageName,
-    partitionName(source.partitionInfo),
-    source.entry.path
+    source.partitionInfo
   );
 
   return (
@@ -149,7 +148,7 @@ const DiskBreadcrumb: React.FC = () => {
         <React.Fragment key={i}>
           {i > 0 && <span aria-hidden>›</span>}
           {/* 마지막 칸은 파일: 그 파일이 든 폴더까지만 펼침 */}
-          <Crumb onClick={() => reveal(place(c.path), i < crumbs.length - 1)}>
+          <Crumb onClick={() => reveal(c.place, i < crumbs.length - 1)}>
             {shownName(c.label)}
           </Crumb>
         </React.Fragment>

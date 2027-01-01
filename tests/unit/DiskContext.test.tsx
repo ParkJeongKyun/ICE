@@ -574,22 +574,45 @@ describe('DiskContext', () => {
     });
   });
 
-  it('이미지를 빼면 이미지와 그 안에서 연 파일의 탭만 닫음 (따로 넣은 안쪽 이미지는 그대로)', async () => {
+  it('이미지를 빼면 그 안에서 연 파일의 탭과 안에서 펼친 이미지도 함께, 직접 연 파일은 그대로', async () => {
     const { hook, key } = await addAndOpen();
     const inner = new File([new Uint8Array(1024)], 'inner.img');
-    act(() => {
-      hook.result.current.addImage(inner);
+    const from = (path: string) => ({
+      imageKey: key,
+      partition: 1,
+      entry: { path },
     });
     env.tabData = {
       image: { file: image },
-      inside: { file: new File([], 'a.txt'), diskSource: { imageKey: key } },
-      inner: { file: inner, diskSource: { imageKey: key } },
+      inside: { file: new File([], 'a.txt'), diskSource: from('/a.txt') },
+      inner: { file: inner, diskSource: from('/inner.img') },
       photo: { file: new File([], 'a.jpg') },
     };
     hook.rerender();
+    let innerKey = '';
+    act(() => {
+      innerKey = hook.result.current.addImage(inner);
+    });
+    expect(hook.result.current.outerOf(innerKey)?.imageKey).toBe(key);
+    // 같은 자리의 파일을 다시 꺼낸 것이면 하나로
+    const again = new File([new Uint8Array(1024)], 'inner.img');
+    env.tabData = {
+      ...env.tabData,
+      again: { file: again, diskSource: from('/inner.img') },
+    };
+    hook.rerender();
+    act(() => {
+      expect(hook.result.current.addImage(again)).toBe(innerKey);
+    });
+    expect(hook.result.current.images).toHaveLength(2);
     act(() => hook.result.current.removeImage(key));
-    expect(env.closeTabs).toHaveBeenCalledExactlyOnceWith(['image', 'inside']);
-    expect(hook.result.current.images.map((i) => i.file)).toEqual([inner]);
+    expect(env.closeTabs).toHaveBeenCalledExactlyOnceWith([
+      'image',
+      'inside',
+      'inner',
+      'again',
+    ]);
+    expect(hook.result.current.images).toEqual([]);
   });
 
   it('직접 연 일반 파일만 따로 모음 (이미지로 넣은 것과 이미지에서 꺼낸 파일은 빼고)', async () => {

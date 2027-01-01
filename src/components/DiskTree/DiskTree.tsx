@@ -75,6 +75,15 @@ const HEIGHT_KEY = 'ice_disk_tree_height';
 const MIN_HEIGHT = 80;
 const DEFAULT_HEIGHT = 260;
 
+/** 열어 보지 않고도 펼칠 수 있다고 볼 파일 (내용은 꺼낸 뒤에 확인) */
+const isNestable = (e: DiskEntry) =>
+  /\.zip$/i.test(e.name) && !!e.size && !e.elsewhere && !e.closed;
+/** ZIP은 볼륨이 없어 파티션 줄 없이 바로 폴더를 보임 */
+const zipRoot = ({ key, info }: DiskImage): DiskPlace | undefined =>
+  info?.format === 'zip'
+    ? { imageKey: key, partition: 0, path: '/' }
+    : undefined;
+
 const canUnlock = (part: DiskPartition) => part.kind === 'BitLocker';
 
 /** 화면에 그릴 한 줄 (펼친 트리를 위에서부터 늘어놓은 것) */
@@ -108,6 +117,10 @@ type Row =
       depth: number;
       place: DiskPlace;
       entry: DiskEntry;
+      /** 그 자리에서 펼친 것 (ZIP, 디스크 이미지) */
+      inside?: DiskImage;
+      /** 펼칠 수 있으면 펼쳤는지 */
+      open?: boolean;
     }
   | { kind: 'more'; key: string; depth: number; folder: string; left: number }
   /** 직접 연 일반 파일 */
@@ -184,7 +197,20 @@ const DiskTree: React.FC = () => {
     showFile,
     openFiles,
     removeFile,
+    outerOf,
+    insideOf,
+    openInside,
   } = useDisk();
+  // 꺼내는 중인 ZIP
+  const [opening, setOpening] = useState<ReadonlySet<string>>(new Set());
+  /** 이미지의 줄 (다른 이미지 안에서 펼친 것이면 그 파일의 줄) */
+  const rowOfImage = useCallback(
+    (key: string) => {
+      const outer = outerOf(key);
+      return outer ? placeKey({ ...outer, path: outer.entry.path }) : key;
+    },
+    [outerOf]
+  );
   const { upper } = useCenterView();
   const { config } = useConfig();
   const partitionName = useShownPartitionName();
@@ -195,6 +221,8 @@ const DiskTree: React.FC = () => {
   // 탐색기 칸을 접어 두었어도 탭 위 경로를 누르면 다시 열린 채로 그림 (Collapse는 열림 상태를 스스로 가짐)
   const [shownCount, setShownCount] = useState(0);
 
+  const latestImages = useRef(images);
+  latestImages.current = images;
   // 탭 위 경로를 눌렀을 때: 찾기를 비우고 이미지를 펼친 뒤 그 줄이 그려지기를 기다림
   useEffect(() => {
     if (!revealed) return;
@@ -202,23 +230,35 @@ const DiskTree: React.FC = () => {
     setQuery('');
     setClosedImages((prev) => {
       const next = new Set(prev);
-      next.delete(revealed.imageKey);
+      for (
+        let key: string | undefined = revealed.imageKey;
+        key;
+        key = outerOf(key)?.imageKey
+      )
+        next.delete(key);
       return next;
     });
-    pending.current = placeKey(revealed);
+    // ZIP의 맨 위는 따로 줄이 없음
+    const image = latestImages.current.find((i) => i.key === revealed.imageKey);
+    pending.current =
+      image && zipRoot(image) && revealed.path === '/'
+        ? rowOfImage(image.key)
+        : placeKey(revealed);
     setFocusKey(pending.current);
-  }, [revealed]);
+  }, [revealed, outerOf, rowOfImage]);
 
   // 이미지를 새로 추가하면 그 줄을 맨 위로 (아래 안내·단추까지 보이게)
   const imageCount = useRef(images.length);
   const toTop = useRef(false);
   useEffect(() => {
-    if (images.length > imageCount.current) {
-      pending.current = images[images.length - 1].key;
+    const last = images[images.length - 1];
+    // (다른 이미지 안에서 펼친 것은 누른 그 자리에)
+    if (images.length > imageCount.current && !outerOf(last.key)) {
+      pending.current = last.key;
       toTop.current = true;
     }
     imageCount.current = images.length;
-  }, [images]);
+  }, [images, outerOf]);
 
   // 일부러 의존성 없이 그릴 때마다: 펼친 줄이 실제로 그려진 뒤에 스크롤해야 함 (pending은 ref)
   // setShown은 '더 보기'를 늘릴 때만 부르고, 늘린 뒤에는 조건이 다시 맞지 않아 반복되지 않음
@@ -233,14 +273,26 @@ const DiskTree: React.FC = () => {
       // 큰 폴더에서 '더 보기' 뒤에 있으면 그 항목까지 펼쳐 보임
       // (보여 줄 항목뿐 아니라 그 위의 폴더들도 각자 상위 폴더에서 '더 보기' 뒤에 있을 수 있음)
       // (루트 '/'는 파티션 줄 자체라 펼칠 상위 목록이 없음)
-      const chain =
-        revealed.path === '/'
+      // 다른 이미지 안에서 펼친 것이면 그 바깥 이미지의 폴더부터
+      const places = [{ ...revealed }];
+      for (
+        let outer = outerOf(revealed.imageKey);
+        outer;
+        outer = outerOf(outer.imageKey)
+      )
+        places.unshift({ ...outer, path: outer.entry.path });
+      const chain = places.flatMap((place) =>
+        place.path === '/'
           ? []
-          : [...ancestors(revealed.path).slice(1), revealed.path];
+          : [...ancestors(place.path).slice(1), place.path].map((path) => ({
+              ...place,
+              path,
+            }))
+      );
       const more: Record<string, number> = {};
-      for (const path of chain) {
-        const parent = placeKey({ ...revealed, path: parentPath(path) });
-        const at = folders[parent]?.findIndex((e) => e.path === path);
+      for (const place of chain) {
+        const parent = placeKey({ ...place, path: parentPath(place.path) });
+        const at = folders[parent]?.findIndex((e) => e.path === place.path);
         if (at === undefined) break; // 아직 읽는 중
         // 폴더를 읽었는데 그 항목이 없으면 기다리지 않음 (나중에 엉뚱하게 스크롤하지 않게)
         if (at === -1) {
@@ -283,14 +335,31 @@ const DiskTree: React.FC = () => {
     const key = placeKey(place);
     if (found.has(key)) return found.get(key)!;
     found.set(key, false);
-    const result = (folders[key] ?? []).some(
-      (e) => hit(e.name) || (e.dir && hasHit({ ...place, path: e.path }))
-    );
+    const result = (folders[key] ?? []).some((e) => hitIn(place, e));
     found.set(key, result);
     return result;
   };
+  /** 안에서 펼친 것에 맞는 항목이 있는지 */
+  const hasHitInside = (image?: DiskImage) =>
+    !!image?.info?.partitions.some(
+      (p) =>
+        p.fs && hasHit({ imageKey: image.key, partition: p.index, path: '/' })
+    );
+  /** 이름이 맞거나, 그 안에 맞는 것이 있는지 */
+  const hitIn = (folder: DiskPlace, e: DiskEntry): boolean => {
+    if (hit(e.name)) return true;
+    const place = { ...folder, path: e.path };
+    return e.dir ? hasHit(place) : hasHitInside(insideOf(place));
+  };
   const isOpen = (place: DiskPlace) =>
     expanded.has(placeKey(place)) || (!!q && hasHit(place));
+
+  /** 펼친 이미지인지 (목록을 읽지 못한 ZIP은 접힌 것으로: 다시 누르면 다시 읽음) */
+  const isUnfolded = (image: DiskImage) => {
+    if (closedImages.has(image.key)) return false;
+    const zip = zipRoot(image);
+    return !zip || !!folders[placeKey(zip)] || expanded.has(placeKey(zip));
+  };
 
   const askKey = (place: DiskPlace, part: DiskPartition) =>
     setUnlocking({ place, name: partitionName(part) });
@@ -308,11 +377,7 @@ const DiskTree: React.FC = () => {
       });
       return;
     }
-    const list = q
-      ? entries.filter(
-          (e) => hit(e.name) || (e.dir && hasHit({ ...place, path: e.path }))
-        )
-      : entries;
+    const list = q ? entries.filter((e) => hitIn(place, e)) : entries;
     if (isPartial(entries))
       rows.push({
         kind: 'hint',
@@ -339,7 +404,26 @@ const DiskTree: React.FC = () => {
         });
         if (open) pushFolder(child, depth + 1);
       } else {
-        rows.push({ kind: 'file', key: childKey, depth, place: child, entry });
+        const inside = insideOf(child);
+        const open =
+          !!inside && (isUnfolded(inside) || (!!q && hasHitInside(inside)));
+        rows.push({
+          kind: 'file',
+          key: childKey,
+          depth,
+          place: child,
+          entry,
+          inside,
+          ...((inside || isNestable(entry)) && { open }),
+        });
+        if (inside && open) pushContents(inside, depth + 1);
+        else if (!inside && opening.has(childKey))
+          rows.push({
+            kind: 'hint',
+            key: `${childKey}#opening`,
+            depth: depth + 1,
+            text: t('loading'),
+          });
       }
     }
     if (list.length > limit)
@@ -352,15 +436,13 @@ const DiskTree: React.FC = () => {
       });
   };
 
-  for (const image of images) {
-    const open = !closedImages.has(image.key);
-    rows.push({ kind: 'image', key: image.key, depth: 0, image, open });
-    if (!open) continue;
+  /** 이미지의 줄 아래: 알릴 것, 파티션과 그 안 */
+  function pushContents(image: DiskImage, depth: number) {
     if (!image.info) {
       rows.push({
         kind: 'hint',
         key: `${image.key}#hint`,
-        depth: 1,
+        depth,
         ...(image.missing
           ? {
               text: t('ewfMissing', { count: image.segments.length + 1 }),
@@ -374,23 +456,28 @@ const DiskTree: React.FC = () => {
             }
           : { text: t('loading') }),
       });
-      continue;
+      return;
     }
     for (const note of image.info.notes ?? [])
       rows.push({
         kind: 'hint',
         key: `${image.key}#${note}`,
-        depth: 1,
+        depth,
         text: t(`partitionNotes.${note}`),
         bad: true,
       });
+    const zip = zipRoot(image);
+    if (zip) {
+      pushFolder(zip, depth);
+      return;
+    }
     for (const part of image.info.partitions) {
       const place = { imageKey: image.key, partition: part.index, path: '/' };
       const partOpen = !!part.fs && isOpen(place);
       rows.push({
         kind: 'partition',
         key: placeKey(place),
-        depth: 1,
+        depth,
         place,
         part,
         open: partOpen,
@@ -399,7 +486,7 @@ const DiskTree: React.FC = () => {
         rows.push({
           kind: 'hint',
           key: `${placeKey(place)}#locked`,
-          depth: 2,
+          depth: depth + 1,
           text: t('unlockHint'),
           action: { label: t('unlock'), run: () => askKey(place, part) },
         });
@@ -407,7 +494,7 @@ const DiskTree: React.FC = () => {
         rows.push({
           kind: 'hint',
           key: `${placeKey(place)}#mixed`,
-          depth: 2,
+          depth: depth + 1,
           text: t('mixedVolume'),
           bad: true,
         });
@@ -415,12 +502,19 @@ const DiskTree: React.FC = () => {
         rows.push({
           kind: 'hint',
           key: `${placeKey(place)}#also`,
-          depth: 2,
+          depth: depth + 1,
           text: alsoText(part.also),
           bad: true,
         });
-      if (partOpen) pushFolder(place, 2);
+      if (partOpen) pushFolder(place, depth + 1);
     }
+  }
+  for (const image of images) {
+    // 다른 이미지 안에서 펼친 것은 그 파일 아래에
+    if (outerOf(image.key)) continue;
+    const open = isUnfolded(image) || (!!q && hasHitInside(image));
+    rows.push({ kind: 'image', key: image.key, depth: 0, image, open });
+    if (open) pushContents(image, 1);
   }
 
   // (이미지가 없으면 찾기 줄도 없으므로 거르지 않음)
@@ -445,7 +539,12 @@ const DiskTree: React.FC = () => {
   const source = activeData?.diskSource;
   const isActive = (place: DiskPlace) => isSourceOf(source, place);
 
-  const selectedKey = selected && placeKey(selected);
+  const shownZip = images.find((i) => i.key === selected?.imageKey);
+  const selectedKey =
+    selected &&
+    (selected.path === '/' && shownZip && zipRoot(shownZip)
+      ? rowOfImage(shownZip.key)
+      : placeKey(selected));
   // 화살표를 누르면 고르지 않고 접고 펼치기만
   const chevron = (row: ItemRow, open?: boolean, hidden?: boolean) => (
     <Chevron
@@ -465,16 +564,33 @@ const DiskTree: React.FC = () => {
   const expandable = (row: ItemRow) =>
     row.kind === 'image' ||
     row.kind === 'folder' ||
+    (row.kind === 'file' && row.open !== undefined) ||
     (row.kind === 'partition' && !!row.part.fs);
 
   const setOpen = (row: ItemRow, open: boolean) => {
-    if (row.kind === 'image')
+    const image =
+      row.kind === 'image'
+        ? row.image
+        : row.kind === 'file'
+          ? row.inside
+          : undefined;
+    if (image) {
       setClosedImages((prev) => {
         const next = new Set(prev);
-        if (open) next.delete(row.image.key);
-        else next.add(row.image.key);
+        if (open) next.delete(image.key);
+        else next.add(image.key);
         return next;
       });
+      // 모두 접은 뒤에 펼쳐도 목록을 읽게
+      const zip = zipRoot(image);
+      if (zip && open && !expanded.has(placeKey(zip))) toggle(zip);
+    } else if (row.kind === 'file') {
+      if (!open || opening.has(row.key)) return;
+      setOpening((prev) => new Set(prev).add(row.key));
+      void openInside(row.place, row.entry).finally(() =>
+        setOpening((prev) => new Set([...prev].filter((k) => k !== row.key)))
+      );
+    }
     // 펼침 상태(expanded)를 기준으로: 찾기 중에는 맞는 항목이 있어 펼쳐 보이는 폴더도 있으므로
     // 보이는 상태(row.open)로 비교하면 접으려다 오히려 펼침에 넣게 됨
     else if (
@@ -555,7 +671,11 @@ const DiskTree: React.FC = () => {
         // 접을 수 있으면 접고, 아니면 상위 줄로 (찾기 중에 맞는 항목 때문에 펼쳐 보이는 폴더는 접을 수 없음)
         if (
           expandable(row) &&
-          (row.kind === 'image' ? row.open : expanded.has(row.key))
+          (row.kind === 'image'
+            ? isUnfolded(row.image)
+            : row.kind === 'file'
+              ? !!row.inside && isUnfolded(row.inside)
+              : expanded.has(row.key))
         )
           setOpen(row, false);
         else {
@@ -669,6 +789,7 @@ const DiskTree: React.FC = () => {
             aria-label={shownName(image.file.name)}
             aria-selected={image.file === activeData?.file}
             $active={image.file === activeData?.file}
+            $selected={row.key === selectedKey}
             title={tip}
             $muted={!info}
           >
@@ -745,7 +866,7 @@ const DiskTree: React.FC = () => {
             $busy={row.kind === 'file' && busy}
           >
             {guides}
-            {chevron(row, open, row.kind === 'file')}
+            {chevron(row, open, !expandable(row))}
             {row.kind === 'folder' ? (
               <IconBox $kind="folder">
                 <FolderIcon open={open} />
@@ -773,6 +894,20 @@ const DiskTree: React.FC = () => {
                 >
                   <DownloadIcon />
                 </RowBtn>
+                {row.inside && (
+                  <RowBtn
+                    aria-label={t('remove')}
+                    title={t('remove')}
+                    tabIndex={btnTab}
+                    disabled={isProcessing}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setClosing({ image: row.inside! });
+                    }}
+                  >
+                    <CloseIcon />
+                  </RowBtn>
+                )}
               </>
             )}
           </TreeRow>
@@ -858,6 +993,16 @@ const DiskTree: React.FC = () => {
             aria-label={t('collapseAll')}
             onClick={() => {
               collapseAll();
+              // 파티션 줄이 없는 ZIP과, 안에서 펼친 것은 그 줄을 접음
+              setClosedImages(
+                (prev) =>
+                  new Set([
+                    ...prev,
+                    ...images
+                      .filter((i) => zipRoot(i) || outerOf(i.key))
+                      .map((i) => i.key),
+                  ])
+              );
               setQuery('');
             }}
           >

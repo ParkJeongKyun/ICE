@@ -6,7 +6,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-const { KEY, placeKey, folders, state } = vi.hoisted(() => {
+const { KEY, placeKey, folders, state, none } = vi.hoisted(() => {
   const KEY = 'img';
   const placeKey = (p: { imageKey: string; partition: number; path: string }) =>
     `${p.imageKey}|${p.partition}|${p.path}`;
@@ -29,7 +29,9 @@ const { KEY, placeKey, folders, state } = vi.hoisted(() => {
   const revealed = { imageKey: KEY, partition: 1, path: '/A/F340/x.txt' };
   // 테스트마다 바꾸는 값 (보여 달라고 한 자리)
   const state: { revealed: typeof revealed | null } = { revealed };
-  return { KEY, placeKey, folders, revealed, state };
+  // 실제처럼 그릴 때마다 같은 함수
+  const none = () => undefined;
+  return { KEY, placeKey, folders, revealed, state, none };
 });
 
 vi.mock('@/contexts/CenterViewContext/CenterViewContext', () => ({
@@ -81,6 +83,9 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
     openFile: vi.fn(),
     download: vi.fn(),
     removeImage: vi.fn(),
+    outerOf: none,
+    insideOf: none,
+    openInside: vi.fn(),
     addSegments: vi.fn(),
     select: vi.fn(),
   }),

@@ -37,6 +37,7 @@ import {
   isZip,
   looksLikeDiskImage,
   markPartial,
+  pathCrumbs,
   readDiskFile,
   sameEwfImage,
   type DiskVerification,
@@ -141,6 +142,12 @@ interface DiskContextType {
   removeFile: (file: File) => void;
   /** 이미지 안에서 꺼낸 파일이면 그 출처 */
   originOf: (file: File) => DiskSource | undefined;
+  /** 이 이미지가 든 바깥 이미지의 자리 (바깥 이미지가 탐색기에 있을 때) */
+  outerOf: (imageKey: string) => DiskSource | undefined;
+  /** 이 자리의 파일을 탐색기에서 펼친 것 (ZIP, 디스크 이미지) */
+  insideOf: (place: DiskPlace) => DiskImage | undefined;
+  /** 이 자리의 ZIP을 꺼내 그 자리에서 펼침 (이미 펼쳤으면 그것), 열지 못하면 null */
+  openInside: (place: DiskPlace, entry: DiskEntry) => Promise<string | null>;
   /** 이미지를 빼면 함께 닫을 탭: 이미지 파일과 그 안에서 연 파일 */
   tabsOf: (key: string) => TabKey[];
   /** 이미지를 탐색기에서 빼고, 이미지 파일과 그 안에서 연 파일의 탭도 닫음 */
@@ -584,6 +591,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     setSearching((prev) => (prev?.imageKey === key ? null : prev));
   };
 
+  // 이미지 안에서 꺼낸 파일의 출처 (탐색기에서 다시 열 때도 남게)
+  const sources = useRef(new WeakMap<File, DiskSource>());
   const addSegments = useCallback(
     (key: string, files: File[]) => {
       // 최신 목록으로 (같은 순간에 E02, E03을 잇달아 더해도 앞의 것이 빠지지 않게)
@@ -632,6 +641,18 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       // 최신 목록으로 확인 (버튼을 빠르게 두 번 눌러도 한 번만 추가)
       const existing = imagesRef.current.find((i) => filesOf(i).includes(file));
       if (existing) return existing.key;
+      // 안에서 꺼낸 같은 파일 (탭으로 연 것과 탐색기에서 펼친 것은 File이 다름)
+      const from = sources.current.get(file);
+      const same =
+        from &&
+        imagesRef.current.find((i) =>
+          isSourceOf(sources.current.get(i.file), {
+            imageKey: from.imageKey,
+            partition: from.partition,
+            path: from.entry.path,
+          })
+        );
+      if (same) return same.key;
       const together = brought.current.get(file) ?? [];
       const name = file.name.toLowerCase();
       const hasName = (files: File[]) =>
@@ -683,8 +704,6 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   const { config } = useConfig();
   const autoAdd = config.analysis.diskExplorer;
   const seenFiles = useRef(new WeakSet<File>());
-  // 이미지 안에서 꺼낸 파일의 출처 (탐색기에서 다시 열 때도 남게)
-  const sources = useRef(new WeakMap<File, DiskSource>());
   const [listed, setListed] = useState<File[]>([]);
   const files = useMemo(() => {
     const inImages = new Set(images.flatMap(filesOf));
@@ -756,6 +775,19 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const originOf = useCallback((file: File) => sources.current.get(file), []);
+  const outerOf = useCallback((key: string) => {
+    const list = imagesRef.current;
+    const image = list.find((i) => i.key === key);
+    const from = image && sources.current.get(image.file);
+    return list.some((i) => i.key === from?.imageKey) ? from : undefined;
+  }, []);
+  const insideOf = useCallback(
+    (place: DiskPlace) =>
+      imagesRef.current.find((i) =>
+        isSourceOf(sources.current.get(i.file), place)
+      ),
+    []
+  );
 
   const removeFile = useCallback(
     (file: File) => {
@@ -771,37 +803,56 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     [autoAdd]
   );
 
+  /** 이 이미지와, 그 안에서 펼친 것들 (그 안의 것까지) */
+  const withInside = useCallback(
+    (key: string): DiskImage[] =>
+      images.filter((i) => {
+        for (let at: string | undefined = i.key; at; at = outerOf(at)?.imageKey)
+          if (at === key) return true;
+        return false;
+      }),
+    [images, outerOf]
+  );
+
   const tabsOf = useCallback(
     (key: string) => {
-      const own = images.filter((i) => i.key === key).flatMap(filesOf);
-      // 그 안에서 꺼내 탐색기에 따로 넣은 이미지의 탭은 그대로
-      const others = images.filter((i) => i.key !== key).flatMap(filesOf);
+      const all = withInside(key);
+      const own = all.flatMap(filesOf);
       return Object.entries(tabData)
         .filter(
           ([, { file, diskSource }]) =>
             own.includes(file) ||
-            (diskSource?.imageKey === key && !others.includes(file))
+            all.some((i) => {
+              if (i.key === diskSource?.imageKey) return true;
+              // 펼친 것과 탭으로 연 것은 File이 다르므로 자리로
+              const from = sources.current.get(i.file);
+              return (
+                !!from &&
+                isSourceOf(diskSource, { ...from, path: from.entry.path })
+              );
+            })
         )
         .map(([tab]) => tab);
     },
-    [images, tabData]
+    [withInside, tabData]
   );
 
   const removeImage = useCallback(
     (key: string) => {
-      const image = imageOf(key);
-      if (!image) return;
-      // 자동 추가로 다시 들어오지 않게
-      filesOf(image).forEach((f) => seenFiles.current.add(f));
+      const all = withInside(key);
       closeTabs(tabsOf(key));
-      setListed((prev) => prev.filter((f) => !filesOf(image).includes(f)));
-      if (image.info)
-        getDiskManager()
-          .execute('DISK_CLOSE', { session: image.info.session })
-          .catch(() => undefined);
-      forget(key);
+      for (const image of all) {
+        // 자동 추가로 다시 들어오지 않게
+        filesOf(image).forEach((f) => seenFiles.current.add(f));
+        setListed((prev) => prev.filter((f) => !filesOf(image).includes(f)));
+        if (image.info)
+          getDiskManager()
+            .execute('DISK_CLOSE', { session: image.info.session })
+            .catch(() => undefined);
+      }
+      for (const image of all) forget(image.key);
     },
-    [getDiskManager, imageOf, forget, tabsOf, closeTabs]
+    [getDiskManager, withInside, forget, tabsOf, closeTabs]
   );
 
   const toggle = useCallback((place: DiskPlace) => {
@@ -839,17 +890,34 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
           : prev
     );
   }, []);
-  const reveal = useCallback((place: DiskPlace, isFolder = true) => {
-    setRevealed({ ...place });
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      // 파일 자체는 펼칠 폴더가 아님 (폴더로 읽으려 하지 않게)
-      const paths = ancestors(place.path);
-      if (isFolder) paths.push(place.path);
-      for (const path of paths) next.add(placeKey({ ...place, path }));
-      return next;
-    });
-  }, []);
+  const reveal = useCallback(
+    (place: DiskPlace, isFolder = true) => {
+      setRevealed({ ...place });
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        // 파일 자체는 펼칠 폴더가 아님 (폴더로 읽으려 하지 않게)
+        const paths = ancestors(place.path);
+        if (isFolder) paths.push(place.path);
+        for (const path of paths) next.add(placeKey({ ...place, path }));
+        // 다른 이미지 안에서 펼친 것이면 그 바깥도
+        for (
+          let outer = outerOf(place.imageKey);
+          outer;
+          outer = outerOf(outer.imageKey)
+        )
+          for (const path of ancestors(outer.entry.path))
+            next.add(
+              placeKey({
+                imageKey: outer.imageKey,
+                partition: outer.partition,
+                path,
+              })
+            );
+        return next;
+      });
+    },
+    [outerOf]
+  );
 
   const listFolder = useCallback(
     (place: DiskPlace): Promise<DiskEntry[] | null> => {
@@ -1133,6 +1201,56 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     [tabData, setActiveKey, imageOf, read, processFile]
   );
 
+  const unpacking = useRef(new Map<string, Promise<string | null>>());
+  const openInside = useCallback(
+    (place: DiskPlace, entry: DiskEntry): Promise<string | null> => {
+      const key = placeKey(place);
+      const pending = unpacking.current.get(key);
+      if (pending) return pending;
+      const run = async () => {
+        const inside = insideOf(place);
+        if (inside) return inside.key;
+        const image = imageOf(place.imageKey);
+        const part = image?.info?.partitions.find(
+          (p) => p.index === place.partition
+        );
+        if (!image || !part) return null;
+        const outerStillThere = () =>
+          imagesRef.current.some((i) => i.key === image.key);
+        // 탭으로 열어 두었으면 그것을 (다시 꺼내지 않게)
+        let file = Object.values(tabsRef.current).find((tab) =>
+          isSourceOf(tab.diskSource, place)
+        )?.file;
+        if (!file) {
+          const found = await read(place, entry);
+          // 꺼내는 동안 바깥 이미지를 탐색기에서 뺐으면 넣지 않음
+          if (!found || !outerStillThere()) return null;
+          file = found.file;
+          sources.current.set(file, {
+            imageKey: image.key,
+            imageName: image.file.name,
+            partition: part.index,
+            partitionInfo: part,
+            entry: found.entry,
+          });
+        }
+        // 이름만 zip인 것
+        if (!(await isZip(file)) && !(await looksLikeDiskImage(file))) {
+          eventBus.emit('toast', { code: 'ZIP_OPEN_FAILED' });
+          return null;
+        }
+        // 확인하는 동안 바깥 이미지를 뺐으면 넣지 않음
+        return outerStillThere() ? addImageRef.current(file) : null;
+      };
+      const opened = run()
+        .catch(() => null)
+        .finally(() => unpacking.current.delete(key));
+      unpacking.current.set(key, opened);
+      return opened;
+    },
+    [insideOf, imageOf, read]
+  );
+
   const download = useCallback(
     async (place: DiskPlace, entry: DiskEntry) => {
       const found = await read(place, entry);
@@ -1155,6 +1273,9 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       showFile,
       removeFile,
       originOf,
+      outerOf,
+      insideOf,
+      openInside,
       tabsOf,
       removeImage,
       unlock,
@@ -1208,6 +1329,9 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       showFile,
       removeFile,
       originOf,
+      outerOf,
+      insideOf,
+      openInside,
       tabsOf,
       removeImage,
       unlock,
@@ -1285,6 +1409,56 @@ export const usePartitionName = () => {
                 : t('unknownFs')
           }`,
     [t]
+  );
+};
+
+/** 경로의 칸: 누르면 그 자리로 */
+export interface Crumb {
+  label: string;
+  place: DiskPlace;
+}
+/** 경로 표시줄: 이미지 › 파티션 › 폴더… (다른 이미지 안에서 펼친 것이면 그 바깥부터) */
+export const useCrumbs = () => {
+  const { outerOf } = useDisk();
+  const partitionName = useShownPartitionName();
+  return useCallback(
+    (place: DiskPlace, imageName: string, part: DiskPartition): Crumb[] => {
+      const crumbs = (
+        at: DiskPlace,
+        name: string,
+        partition: DiskPartition
+      ): Crumb[] => {
+        const own = pathCrumbs(
+          name,
+          // ZIP에는 볼륨이 없음
+          partition.fs === 'zip' ? null : partitionName(partition),
+          at.path
+        ).map(({ label, path }) => ({ label, place: { ...at, path } }));
+        const outer = outerOf(at.imageKey);
+        if (!outer) return own;
+        // 바깥의 마지막 칸(이 파일)이 곧 이 이미지
+        const before = crumbs(
+          {
+            imageKey: outer.imageKey,
+            partition: outer.partition,
+            path: outer.entry.path,
+          },
+          outer.imageName,
+          outer.partitionInfo
+        );
+        return [...before.slice(0, -1), ...own];
+      };
+      return crumbs(
+        {
+          imageKey: place.imageKey,
+          partition: place.partition,
+          path: place.path,
+        },
+        imageName,
+        part
+      );
+    },
+    [outerOf, partitionName]
   );
 };
 

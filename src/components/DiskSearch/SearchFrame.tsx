@@ -29,8 +29,15 @@ const SearchFrame: React.FC<{
   children: React.ReactNode;
 }> = ({ imageKey, view, panelRef, actions, controls, children }) => {
   const t = useTranslations('diskExplorer');
-  const { images, scans, cancelScan, retryScan, openSearch, exporting } =
-    useDisk();
+  const {
+    images,
+    scans,
+    cancelScan,
+    retryScan,
+    openSearch,
+    exporting,
+    outerOf,
+  } = useDisk();
   const { imageScans } = useYara();
   // 창을 닫아도 이어지는 일이 이 색인을 기다릴 수 있음
   const needed =
@@ -64,7 +71,13 @@ const SearchFrame: React.FC<{
             value={imageKey}
             options={images
               .filter((i) => i.info || i.key === imageKey)
-              .map((i) => ({ value: i.key, label: shownName(i.file.name) }))}
+              .map((i) => ({
+                value: i.key,
+                // 다른 이미지 안에서 펼친 것이면 어디의 것인지도
+                label: [outerOf(i.key)?.imageName, i.file.name]
+                  .flatMap((name) => (name ? shownName(name) : []))
+                  .join(' › '),
+              }))}
             onChange={openSearch}
           />
         )}

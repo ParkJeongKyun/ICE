@@ -12,7 +12,7 @@ import {
   isSourceOf,
   placeKey,
   useDisk,
-  useShownPartitionName,
+  useCrumbs,
   type DiskPlace,
 } from '@/contexts/DiskContext/DiskContext';
 import { formatBytes } from '@/utils/formatters';
@@ -25,7 +25,6 @@ import {
   isPartial,
   mftNumber,
   parentPath,
-  pathCrumbs,
   fsName,
   looksFormatted,
   skipsDeleted,
@@ -103,8 +102,9 @@ const DiskFileList: React.FC = () => {
     download,
     exporting,
     losts,
+    outerOf,
   } = useDisk();
-  const partitionName = useShownPartitionName();
+  const crumbsOf = useCrumbs();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({
     key: 'name',
     desc: false,
@@ -199,10 +199,21 @@ const DiskFileList: React.FC = () => {
     };
   const lost = losts[lostKey(image.key, part.index)];
 
-  const go = (path: string) => {
-    select(placeOf(path));
-    reveal(placeOf(path));
+  const goTo = (place: DiskPlace) => {
+    select(place);
+    reveal(place);
   };
+  const go = (path: string) => goTo(placeOf(path));
+  // 맨 위 폴더의 위는, 다른 이미지 안에서 펼친 것이면 그 파일이 든 폴더
+  const outer = atRoot ? outerOf(image.key) : undefined;
+  const goUp = () =>
+    outer
+      ? goTo({
+          imageKey: outer.imageKey,
+          partition: outer.partition,
+          path: parentPath(outer.entry.path),
+        })
+      : go(parentPath(selected.path));
   const open = (e: DiskEntry) => {
     if (e.dir) go(e.path);
     else openFile(placeOf(e.path), e);
@@ -228,11 +239,7 @@ const DiskFileList: React.FC = () => {
     return true;
   };
 
-  const crumbs = pathCrumbs(
-    image.file.name,
-    partitionName(part),
-    selected.path
-  );
+  const crumbs = crumbsOf(placeOf(selected.path), image.file.name, part);
 
   const date = (e: DiskEntry, ms?: number) =>
     ms ? entryDate(ms, config.ui, e.local) : '';
@@ -276,8 +283,8 @@ const DiskFileList: React.FC = () => {
           type="button"
           title={t('parentFolder')}
           aria-label={t('parentFolder')}
-          disabled={selected.path === '/'}
-          onClick={() => go(parentPath(selected.path))}
+          disabled={atRoot && !outer}
+          onClick={goUp}
         >
           <UpIcon />
         </HeaderBtn>
@@ -285,7 +292,7 @@ const DiskFileList: React.FC = () => {
           {crumbs.map((c, i) => (
             <React.Fragment key={i}>
               {i > 0 && <span aria-hidden>›</span>}
-              <button type="button" onClick={() => go(c.path)}>
+              <button type="button" onClick={() => goTo(c.place)}>
                 {shownName(c.label)}
               </button>
             </React.Fragment>
@@ -345,7 +352,7 @@ const DiskFileList: React.FC = () => {
               : t(selected.path === '/' ? 'emptyRoot' : 'empty')
         }
         onOpen={() => rows[cursor] && open(rows[cursor])}
-        onBack={() => selected.path !== '/' && go(parentPath(selected.path))}
+        onBack={() => (!atRoot || outer) && goUp()}
         onKey={onKey}
         renderRow={(i) => {
           const e = rows[i];

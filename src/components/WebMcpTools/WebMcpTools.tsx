@@ -12,7 +12,7 @@ import {
   usePartitionName,
   type DiskImage,
 } from '@/contexts/DiskContext/DiskContext';
-import type { PeInfo } from '@/types';
+import type { DiskSource, PeInfo } from '@/types';
 import type { HashType } from '@/types/worker/hash.worker.types';
 import { MAX_DATE } from '@/utils/formatters';
 import {
@@ -356,6 +356,15 @@ function createTools(state: () => AppState): ToolDefinition[] {
   };
 
   /** 탐색기의 디스크 이미지 목록 (파티션, 파일시스템, 상태) */
+  /** 다른 이미지 안에서 꺼낸 것이면 그 자리 */
+  const insideJson = (outer?: DiskSource) =>
+    outer && {
+      takenFrom: {
+        image: outer.imageKey,
+        partition: outer.partition,
+        path: outer.entry.path,
+      },
+    };
   const imagesJson = (image?: unknown) => {
     const { disk } = state();
     const name = typeof image === 'string' ? image : '';
@@ -366,6 +375,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
         name: i.file.name,
         files: [i.file, ...i.segments].map((f) => f.name),
         status: i.info ? 'open' : i.missing ? 'missingSegments' : 'opening',
+        ...insideJson(disk.outerOf(i.key)),
         ...(i.info && {
           format: i.info.format,
           diskSize: i.info.size,

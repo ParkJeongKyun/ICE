@@ -333,13 +333,13 @@ export const ancestors = (path: string) => {
 /** 경로 표시줄의 칸들: 이미지 › 파티션 › 폴더… (누르면 그 경로로) */
 export const pathCrumbs = (
   imageName: string,
-  partitionName: string,
+  partitionName: string | null,
   path: string
 ) => {
   const parts = path.split('/').filter(Boolean);
   return [
     { label: imageName, path: '/' },
-    { label: partitionName, path: '/' },
+    ...(partitionName === null ? [] : [{ label: partitionName, path: '/' }]),
     ...parts.map((name, i) => ({
       label: name,
       path: '/' + parts.slice(0, i + 1).join('/'),

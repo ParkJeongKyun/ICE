@@ -214,6 +214,11 @@ describe('경로·번호 도우미', () => {
       { label: 'DCIM', path: '/DCIM' },
       { label: 'a.jpg', path: '/DCIM/a.jpg' },
     ]);
+    // 볼륨이 없는 ZIP
+    expect(pathCrumbs('a.zip', null, '/x')).toEqual([
+      { label: 'a.zip', path: '/' },
+      { label: 'x', path: '/x' },
+    ]);
   });
 
   it('시각 정렬: 시각 없는 항목은 1970년 이전 시각과 섞이지 않고 맨 앞에', () => {

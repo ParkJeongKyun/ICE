@@ -21,7 +21,11 @@ vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   isSourceOf: () => false,
   usePartitionName: () => () => '',
   useShownPartitionName: () => () => '',
+  useCrumbs: () => (place: { path: string }, label: string) => [
+    { label, place },
+  ],
   useDisk: () => ({
+    outerOf: () => undefined,
     images: [
       {
         key: 'k',

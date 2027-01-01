@@ -20,10 +20,14 @@ vi.mock('@/contexts/TabDataContext/TabDataContext', () => ({
 vi.mock('@/contexts/DiskContext/DiskContext', () => ({
   usePartitionName: () => () => 'C · FAT32',
   useShownPartitionName: () => () => 'C · FAT32',
+  useCrumbs: () => (place: { path: string }, label: string) => [
+    { label, place },
+  ],
   useDisk: () => ({
     reveal: vi.fn(),
     addImage: state.addImage,
     imageFor: () => (state.inExplorer ? { key: 'k' } : undefined),
+    insideOf: () => undefined,
     autoAdd: state.autoAdd,
     autoHandled: () => state.handled,
   }),
