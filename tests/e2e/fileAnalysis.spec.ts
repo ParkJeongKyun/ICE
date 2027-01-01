@@ -64,9 +64,7 @@ test('사진: 썸네일은 왼쪽, 태그·지도·구조는 가운데, 텍스�
   await openFile(page, FIXTURES.jpeg);
   const pane = page.getByRole('region', { name: f.title });
   await expect(pane).toContainText(EXIF_MAKE);
-  await expect(
-    page.getByText(ko.exifThumbnail.title, { exact: true })
-  ).toBeVisible();
+  await expect(page.getByText(ko.exifThumbnail.made)).toBeVisible();
   // 좌표가 없는 사진에는 지도도 없음
   await expect(button(page, f.map)).toHaveCount(0);
   await button(page, f.structure).click();

@@ -316,7 +316,12 @@ const SearchPanel: React.FC<{
 
   const rowAt = (i: number) => current?.pages[Math.floor(i / PAGE)]?.[i % PAGE];
   const { placeOf, openRow, showInFolder } = useOpenRow(imageKey);
-  const open = (r?: DiskQueryRow) => r && void openRow(r);
+  const { previewPictures } = useCenterView();
+  const open = (r?: DiskQueryRow) => {
+    if (!r) return;
+    if (tiles) previewPictures();
+    void openRow(r);
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') clearRows();
     else if (e.key === ' ') {

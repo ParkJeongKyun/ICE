@@ -16,6 +16,7 @@ import { BREAKPOINTS } from '@/layouts/MainLayout/MainLayout.styles';
 import eventBus from '@/types/eventBus';
 import type { PanelView } from '@/utils/diskViews';
 import { partsOf, type PartId } from '@/utils/fileParts';
+import { isViewable } from '@/utils/pictures';
 
 /** 두 칸 가운데 무엇을 펼쳤는지: 디스크만, 둘 다, 파일만 */
 export type CenterView = 'list' | 'split' | 'hex';
@@ -42,6 +43,8 @@ interface CenterViewValue {
   /** 아래 칸(파일)에서 보는 것 */
   part: PartId | 'hex';
   setPart: (part: PartId | 'hex') => void;
+  /** 갤러리에서 열었으면 그림부터 (이어서 여는 사진도) */
+  previewPictures: () => void;
   /** 분석 아래에 헥스도 함께 */
   together: boolean;
   setTogether: (on: boolean) => void;
@@ -123,21 +126,25 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const isText = !!activeData?.textEncoding;
+  const picture = isViewable(activeData?.fileInfo.mimeType);
   const type = activeData?.peData
     ? 'pe'
     : isText
       ? 'text'
-      : activeData?.exifInfo || activeData?.textChunkData
+      : activeData?.exifInfo || activeData?.textChunkData || picture
         ? 'image'
         : 'other';
-  // 글로 보기는 어떤 파일이든, 좁은 화면에서도 여기에서 (분석은 아래 정보 칸에)
+  // 글로 보기는 어떤 파일이든, 그림은 사진·그림이면, 좁은 화면에서도 여기에서 (분석은 아래 정보 칸에)
   const analysis = useMemo(
     () => (narrow ? [] : partsOf(activeData)),
     [narrow, activeData]
   );
   const parts = useMemo<PartId[]>(
-    () => (activeData ? ['plain', ...analysis] : []),
-    [activeData, analysis]
+    () =>
+      activeData
+        ? ['plain', ...(picture ? (['preview'] as const) : []), ...analysis]
+        : [],
+    [activeData, picture, analysis]
   );
   // 직접 연 파일은 글이면 글, 아니면 분석부터. 이미지에서 연 파일과 좁은 화면은 헥스부터
   const wanted =
@@ -211,6 +218,10 @@ export const CenterViewProvider: React.FC<{ children: React.ReactNode }> = ({
         setJumped(null);
         // 접어 둔 아래 칸에서 골랐으면 펼침
         if (view === 'list') setPicked((p) => ({ ...p, [slot]: 'split' }));
+      },
+      previewPictures: () => {
+        setSeen((s) => ({ ...s, image: 'preview' }));
+        setJumped(null);
       },
       together,
       setTogether: (on) => setBoth((b) => ({ ...b, [kind]: on })),

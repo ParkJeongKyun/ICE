@@ -4,6 +4,7 @@ import { isValidLocation } from '@/utils/getAddress';
 /** 아래 칸에서 헥스와 번갈아 보는 분석의 부분 */
 export type PartId =
   | 'plain'
+  | 'preview'
   | 'summary'
   | 'headers'
   | 'sections'
@@ -15,7 +16,7 @@ export type PartId =
   | 'structure'
   | 'text';
 
-/** 이 파일에서 볼 것이 있는 분석의 부분들 (글로 보기 plain은 따로) */
+/** 이 파일에서 볼 것이 있는 분석의 부분들 (글로 보기 plain과 그림 preview는 따로) */
 export function partsOf(tab?: TabData[string]): PartId[] {
   if (!tab) return [];
   const { peData: pe, exifInfo: exif, textChunkData } = tab;

@@ -20,6 +20,7 @@ import PeSectionsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeS
 import PeSecurityTlsCollapse from '@/components/InfoCollapse/PeInfoCollapse/sub/PeSecurityTlsCollapse';
 import { NoDataMessage } from '@/components/InfoCollapse/InfoCollapse.styles';
 import PartBoundary from '@/components/common/PartBoundary';
+import PictureView from '@/components/PictureView/PictureView';
 import TextView from '@/components/TextView/TextView';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import eventBus from '@/types/eventBus';
@@ -28,7 +29,7 @@ import { useResizableHeight } from '@/hooks/useResizableHeight';
 import type { PartId } from '@/utils/fileParts';
 import { Body } from './FileAnalysis.styles';
 
-const PARTS: Record<Exclude<PartId, 'plain'>, React.ReactNode> = {
+const PARTS: Record<Exclude<PartId, 'plain' | 'preview'>, React.ReactNode> = {
   summary: <PeBasicCollapse />,
   headers: <PeHeadersCollapse />,
   sections: <PeSectionsCollapse />,
@@ -81,13 +82,13 @@ const FileAnalysis: React.FC = () => {
       <Body
         key={part}
         ref={body}
-        $fill={part === 'map'}
+        $fill={part === 'map' || part === 'preview'}
         $text={part === 'plain'}
         // 헥스와 함께면 내용이 짧을 때 그만큼만 (남는 자리는 헥스가 씀), 지도는 정한 높이를 가득
         style={
           !together
             ? { flex: '1 1 0' }
-            : part === 'map'
+            : part === 'map' || part === 'preview'
               ? { height }
               : { maxHeight: height }
         }
@@ -110,6 +111,8 @@ const FileAnalysis: React.FC = () => {
               onHex={together ? undefined : () => eventBus.emit('showHex')}
             />
           )
+        ) : part === 'preview' ? (
+          activeData && <PictureView key={activeKey} tab={activeData} />
         ) : (
           <PartBoundary
             key={activeKey}

@@ -70,27 +70,54 @@ export async function generateThumbnailInMainThread(
   }
 }
 
+/** HEIC를 JPEG로 (원래 크기) */
+async function heicToJpeg(file: File): Promise<Blob> {
+  // 동적 import로 heic2any 로드 (번들 크기 최적화)
+  const heic2any = (await import('heic2any')).default;
+  const converted = await heic2any({
+    blob: file,
+    toType: 'image/jpeg',
+    quality: 0.8,
+  });
+  // 여러 장이면 첫 장
+  return Array.isArray(converted) ? converted[0] : converted;
+}
+
+/** TIFF의 첫 쪽을 그림으로 (원래 크기) */
+async function drawTiff(file: File) {
+  const utifModule = await import('utif');
+  const utif = utifModule.default || utifModule;
+  const arrayBuffer = await file.arrayBuffer();
+  const images = utif.decode(arrayBuffer);
+  const first = images[0];
+  utif.decodeImage(arrayBuffer, first);
+  const canvas = document.createElement('canvas');
+  canvas.width = first.width;
+  canvas.height = first.height;
+  const ctx = canvas.getContext('2d')!;
+  const imageData = ctx.createImageData(first.width, first.height);
+  // 색의 배치(RGB, 회색, 팔레트, 16비트 등)를 풀어서
+  imageData.data.set(utif.toRGBA8(first));
+  ctx.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+/** 브라우저가 풀지 못하는 그림을 볼 수 있는 것으로 (원래 크기), 바꿀 수 없는 형식이면 null */
+export async function toViewable(
+  file: File,
+  mimeType: string
+): Promise<Blob | null> {
+  if (/^image\/hei[cf]$/.test(mimeType)) return heicToJpeg(file);
+  if (mimeType !== 'image/tiff') return null;
+  return canvasToBlob(await drawTiff(file), 'image/png', 1);
+}
+
 /**
  * HEIC/HEIF 썸네일 생성
  */
 async function generateHeicThumbnail(file: File): Promise<string | null> {
   try {
-    // 동적 import로 heic2any 로드 (번들 크기 최적화)
-    const heic2any = (await import('heic2any')).default;
-
-    // HEIC -> JPEG 변환
-    const convertedBlob = await heic2any({
-      blob: file,
-      toType: 'image/jpeg',
-      quality: 0.8, // 일관된 품질 설정
-    });
-
-    // 배열인 경우 첫 번째 요소 사용
-    const blob = Array.isArray(convertedBlob)
-      ? convertedBlob[0]
-      : convertedBlob;
-
-    return await generateThumbnailFromBlob(blob);
+    return await generateThumbnailFromBlob(await heicToJpeg(file));
   } catch (error) {
     console.error('[thumbnail] HEIC thumbnail generation failed:', error);
   }
@@ -102,49 +129,23 @@ async function generateHeicThumbnail(file: File): Promise<string | null> {
  */
 async function generateTiffThumbnail(file: File): Promise<string | null> {
   try {
-    const utifModule = await import('utif');
-    const utif = utifModule.default || utifModule;
-    const arrayBuffer = await file.arrayBuffer();
-    const images = utif.decode(arrayBuffer);
-
-    if (images && images.length > 0) {
-      const firstImage = images[0];
-      utif.decodeImage(arrayBuffer, firstImage);
-
-      const canvas = document.createElement('canvas');
-      canvas.width = firstImage.width;
-      canvas.height = firstImage.height;
-      const ctx = canvas.getContext('2d');
-
-      if (ctx) {
-        const imageData = ctx.createImageData(
-          firstImage.width,
-          firstImage.height
-        );
-        // 색의 배치(RGB, 회색, 팔레트, 16비트 등)를 풀어서
-        imageData.data.set(utif.toRGBA8(firstImage));
-        ctx.putImageData(imageData, 0, 0);
-
-        const { width, height } = calculateThumbnailSize(
-          firstImage.width,
-          firstImage.height
-        );
-
-        const thumbCanvas = document.createElement('canvas');
-        thumbCanvas.width = width;
-        thumbCanvas.height = height;
-        const thumbCtx = thumbCanvas.getContext('2d');
-
-        if (thumbCtx) {
-          thumbCtx.imageSmoothingEnabled = true;
-          thumbCtx.imageSmoothingQuality = 'high';
-          thumbCtx.drawImage(canvas, 0, 0, width, height);
-
-          const mimeType = supportsWebP() ? 'image/webp' : 'image/jpeg';
-          const thumbBlob = await canvasToBlob(thumbCanvas, mimeType, 0.8);
-          return await blobToDataUrl(thumbBlob);
-        }
-      }
+    const canvas = await drawTiff(file);
+    const { width, height } = calculateThumbnailSize(
+      canvas.width,
+      canvas.height
+    );
+    const thumbCanvas = document.createElement('canvas');
+    thumbCanvas.width = width;
+    thumbCanvas.height = height;
+    const thumbCtx = thumbCanvas.getContext('2d');
+    if (thumbCtx) {
+      thumbCtx.imageSmoothingEnabled = true;
+      thumbCtx.imageSmoothingQuality = 'high';
+      thumbCtx.drawImage(canvas, 0, 0, width, height);
+      const mimeType = supportsWebP() ? 'image/webp' : 'image/jpeg';
+      return await blobToDataUrl(
+        await canvasToBlob(thumbCanvas, mimeType, 0.8)
+      );
     }
   } catch (error) {
     console.error('[thumbnail] TIFF thumbnail generation failed:', error);

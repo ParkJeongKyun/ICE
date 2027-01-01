@@ -14,7 +14,12 @@ const ExifThumbnailCollapse: React.FC = () => {
   return (
     <Collapse
       id="img-exif-thumbnail"
-      title={t('exifThumbnail.title')}
+      // 파일에 든 것은 실제 사진과 다를 수 있으므로 (편집하기 전의 모습 등) 이름으로 구별
+      title={t(
+        activeData?.exifInfo?.thumbnailMade
+          ? 'exifThumbnail.madeTitle'
+          : 'exifThumbnail.title'
+      )}
       children={
         thumbnail ? (
           <ThumbDiv>

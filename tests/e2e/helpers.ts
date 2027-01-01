@@ -183,9 +183,7 @@ export async function confirmRemove(page: Page) {
 export async function checkPhotoAnalysis(page: Page) {
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true });
-  await expect(
-    page.getByText(ko.exifThumbnail.title, { exact: true })
-  ).toBeVisible();
+  await expect(page.getByText(ko.exifThumbnail.made)).toBeVisible();
   await button(ko.fileAnalysis.tags).click();
   await expect(
     page.getByRole('region', { name: ko.fileAnalysis.title })
