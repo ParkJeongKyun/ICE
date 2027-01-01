@@ -20,7 +20,7 @@ export const isViewable = (mimeType?: string) => VIEWABLE.has(mimeType ?? '');
 
 /** 이보다 화소가 많으면 묻지 않고는 풀지 않음 (1억 화소를 풀면 메모리 400MB) */
 export const MAX_PIXELS = 100_000_000;
-/** 크기를 알아내려고 읽는 앞부분 (JPEG의 크기는 EXIF 뒤에 있음) */
+/** 크기를 알아내려고 읽는 앞부분 (HEIC의 크기는 뒤쪽에 있을 수 있음) */
 export const PICTURE_HEAD = 256 * 1024;
 
 /**
@@ -51,6 +51,15 @@ export function pictureSize(
       width: 1 + (v.getUint32(24, true) & 0xffffff),
       height: 1 + (v.getUint32(26, true) >>> 8),
     };
+  if (at(12, 'VP8 ') && b.length >= 30)
+    return {
+      width: v.getUint16(26, true) & 0x3fff,
+      height: v.getUint16(28, true) & 0x3fff,
+    };
+  if (at(12, 'VP8L') && b.length >= 25) {
+    const bits = v.getUint32(21, true);
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
+  }
   if (at(4, 'ftyp')) {
     // HEIC·AVIF: 타일과 전체의 크기가 ispe 상자마다 있으므로 가장 큰 것
     let best: { width: number; height: number } | undefined;
@@ -63,22 +72,66 @@ export function pictureSize(
       }
     return best;
   }
-  if (b[0] === 0xff && b[1] === 0xd8)
-    for (let i = 2; i + 9 <= b.length; ) {
-      if (b[i] !== 0xff) return undefined;
-      const marker = b[i + 1];
-      if (marker === 0xff) i++;
-      // SOF0~SOF15 (DHT, JPG, DAC는 아님)
-      else if (
-        marker >= 0xc0 &&
-        marker <= 0xcf &&
-        ![4, 8, 12].includes(marker & 15)
-      )
-        return { width: v.getUint16(i + 7), height: v.getUint16(i + 5) };
-      else if (marker === 1 || (marker >= 0xd0 && marker <= 0xd8)) i += 2;
-      else i += 2 + v.getUint16(i + 2);
-    }
   return undefined;
+}
+
+/** JPEG의 마디를 이만큼까지만 따라감 (조작된 파일로 끝없이 읽지 않게) */
+const MAX_SEGMENTS = 20_000;
+const WINDOW = 64 * 1024;
+/**
+ * JPEG의 크기와, 그림의 내용이 시작하는 곳(SOS)
+ * ended: 내용이 나오기 전에 파일이 끝남 (구조를 모르면 아무것도 없음)
+ */
+export async function readJpeg(file: Blob) {
+  const out: {
+    size?: { width: number; height: number };
+    scan?: number;
+    ended?: boolean;
+  } = {};
+  // 조금씩 여러 번 읽으면 느리므로 덩어리로 읽어 둠
+  let from = 0;
+  let b = new Uint8Array();
+  const need = async (pos: number, length: number) => {
+    if (pos < from || pos + length > from + b.length) {
+      from = pos;
+      b = new Uint8Array(await file.slice(pos, pos + WINDOW).arrayBuffer());
+    }
+    return b.length - (pos - from) >= length;
+  };
+  let pos = 2;
+  for (let n = 0; n < MAX_SEGMENTS; n++) {
+    // 표시 앞을 채운 FF들
+    for (;;) {
+      if (!(await need(pos, 2))) return { ...out, ended: true };
+      if (b[pos - from] !== 0xff) return out;
+      let i = pos - from + 1;
+      while (b[i] === 0xff) i++;
+      pos = from + i - 1;
+      if (i < b.length) break;
+    }
+    const marker = b[pos - from + 1];
+    if (marker === 0xda) return { ...out, scan: pos };
+    if (marker === 0xd9) return out;
+    if (marker === 1 || (marker >= 0xd0 && marker <= 0xd8)) {
+      pos += 2;
+      continue;
+    }
+    if (!(await need(pos, 4))) return { ...out, ended: true };
+    const at = pos - from;
+    const length = b[at + 2] * 256 + b[at + 3];
+    if (length < 2) return out;
+    // SOF0~SOF15 (DHT, JPG, DAC는 아님)
+    if (marker >= 0xc0 && marker <= 0xcf && ![4, 8, 12].includes(marker & 15)) {
+      if (!(await need(pos, 9))) return { ...out, ended: true };
+      const k = pos - from;
+      out.size ??= {
+        width: b[k + 7] * 256 + b[k + 8],
+        height: b[k + 5] * 256 + b[k + 6],
+      };
+    }
+    pos += 2 + length;
+  }
+  return out;
 }
 
 /** TIFF 첫 쪽의 정보와 쪽수 */
@@ -108,6 +161,8 @@ export async function readTiff(file: Blob): Promise<TiffInfo | undefined> {
   if (count.byteLength < 2) return undefined;
   const size = count.getUint16(0, little) * 12;
   const ifd = await at(first + 2, size);
+  /** 적힌 값들이 모두 있는지 */
+  let whole = true;
   /** 태그의 값들 (2바이트와 4바이트 정수만) */
   const values = async (tag: number): Promise<number[]> => {
     for (let i = 0; i + 12 <= ifd.byteLength; i += 12) {
@@ -128,6 +183,7 @@ export async function readTiff(file: Blob): Promise<TiffInfo | undefined> {
           out.push(data.getUint16(k, little));
           k += 2;
         }
+      if (out.length < n) whole = false;
       return out;
     }
     return [];
@@ -141,6 +197,7 @@ export async function readTiff(file: Blob): Promise<TiffInfo | undefined> {
     ? [strips, await values(279)]
     : await Promise.all([324, 325].map(values));
   const complete =
+    whole &&
     ifd.byteLength === size &&
     offsets.length > 0 &&
     offsets.every((from, i) => from + (lengths[i] ?? 0) <= file.size);
@@ -196,21 +253,39 @@ export async function lacksEnd(file: Blob): Promise<boolean> {
   if (text.startsWith('BM')) return bmpLacksEnd(await at(0, 34), file.size);
   if (!text.startsWith('\xff\xd8')) return false;
   // EXIF 썸네일에도 끝 표시가 있으므로, 그림의 내용이 시작하는 곳(SOS)부터 찾음
-  // (그림의 내용에서는 FF 다음에 D9가 올 수 없음)
-  for (let pos = 2; ; ) {
-    const head = await at(pos, 4);
-    if (head.length < 4) return true;
-    if (head[0] !== 0xff) return false; // 모르는 구조: 있다 없다 하지 않음
-    if (head[1] === 0xff) pos++;
-    else if (head[1] === 0xda)
-      return !(await hasBytes(file, pos, [0xff, 0xd9]));
-    else if (head[1] === 0xd9) return false;
-    else pos += 2 + head[2] * 256 + head[3];
+  // (그림의 내용에서는 FF 다음에 D9가 올 수 없음), 모르는 구조면 있다 없다 하지 않음
+  const { scan, ended } = await readJpeg(file);
+  return scan === undefined
+    ? !!ended
+    : !(await hasBytes(file, scan, [0xff, 0xd9]));
+}
+
+/** 잘렸거나(cut) 중간이 손상됨(damaged) */
+export type PictureFault = 'cut' | 'damaged';
+/**
+ * 보이기는 해도 온전하지 않은 그림인지
+ * <img>는 손상된 그림도 풀 수 있는 데까지만 보이고 알려 주지 않으므로, 끝까지 풀리는지 따로 봄
+ */
+export async function pictureFault(
+  file: Blob
+): Promise<PictureFault | undefined> {
+  if (await lacksEnd(file)) return 'cut';
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const text = String.fromCharCode(...head);
+  if (!/^(\xff\xd8\xff|\x89PNG|GIF8|BM|RIFF....WEBP)/s.test(text))
+    return undefined;
+  try {
+    (await createImageBitmap(file)).close();
+    return undefined;
+  } catch {
+    return 'damaged';
   }
 }
 
 /** GIF: 토막들을 따라가다 끝 표시(3B) 전에 파일이 끝남 */
 async function gifLacksEnd(file: Blob) {
+  // 통째로 읽으므로 아주 큰 것은 확인하지 않음
+  if (file.size > 200 * 1024 * 1024) return false;
   const b = new Uint8Array(await file.arrayBuffer());
   const colors = (flags: number) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0);
   /** 길이가 적힌 토막들을 건너뜀 (길이 0에서 끝) */
@@ -246,7 +321,11 @@ function bmpLacksEnd(b: Uint8Array, size: number) {
 export async function inspectPicture(file: Blob) {
   const head = new Uint8Array(await file.slice(0, PICTURE_HEAD).arrayBuffer());
   const tiff = await readTiff(file);
-  const size = tiff ?? pictureSize(head);
+  const size =
+    tiff ??
+    (head[0] === 0xff && head[1] === 0xd8
+      ? (await readJpeg(file)).size
+      : pictureSize(head));
   return {
     head,
     tiff,

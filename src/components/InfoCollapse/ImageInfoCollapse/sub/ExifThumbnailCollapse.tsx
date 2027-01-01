@@ -27,8 +27,10 @@ const ExifThumbnailCollapse: React.FC = () => {
             {activeData?.exifInfo?.thumbnailMade && (
               <NoDataMessage>{t('exifThumbnail.made')}</NoDataMessage>
             )}
-            {activeData?.exifInfo?.thumbnailCut && (
-              <NoDataMessage>{t('exifThumbnail.cut')}</NoDataMessage>
+            {activeData?.exifInfo?.thumbnailFault && (
+              <NoDataMessage>
+                {t(`exifThumbnail.${activeData.exifInfo.thumbnailFault}`)}
+              </NoDataMessage>
             )}
           </ThumbDiv>
         ) : (

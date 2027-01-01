@@ -250,17 +250,18 @@ export class WorkerManager {
       if (typedData.exifInfo && !typedData.exifInfo.thumbnail && req.file) {
         // 동적 import로 썸네일 생성 함수 로드
         Promise.all([import('@/utils/thumbnail'), import('@/utils/pictures')])
-          .then(([{ generateThumbnailInMainThread }, { lacksEnd }]) =>
-            Promise.all([
-              generateThumbnailInMainThread(req.file!, typedData.mimeType),
-              lacksEnd(req.file!),
-            ])
-          )
-          .then(([generatedThumbnail, cut]) => {
+          .then(async ([{ generateThumbnailInMainThread }, pictures]) => {
+            const made = await generateThumbnailInMainThread(
+              req.file!,
+              typedData.mimeType
+            );
+            return [made, made && (await pictures.pictureFault(req.file!))];
+          })
+          .then(([generatedThumbnail, fault]) => {
             if (generatedThumbnail) {
               typedData.exifInfo.thumbnail = generatedThumbnail;
               typedData.exifInfo.thumbnailMade = true;
-              typedData.exifInfo.thumbnailCut = cut;
+              typedData.exifInfo.thumbnailFault = fault;
             }
             this.resolveRequest(id, req, typedData, stats);
           })

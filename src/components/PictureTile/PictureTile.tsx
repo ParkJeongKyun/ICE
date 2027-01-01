@@ -40,7 +40,10 @@ const PictureTile: React.FC<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loader, partition, entry.path, empty]);
 
-  const state = [entryState(entry, t), thumbnail?.cut && t('pictureCut')]
+  const state = [
+    entryState(entry, t),
+    thumbnail?.fault && t(`pictureFault.${thumbnail.fault}`),
+  ]
     .filter(Boolean)
     .join(', ');
   const problem = empty || thumbnail?.problem;

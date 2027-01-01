@@ -4,7 +4,12 @@ import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { Bar } from '@/components/TextView/TextView.styles';
 import type { TabData } from '@/types';
 import { contentHints, entryState } from '@/utils/diskImage';
-import { inspectPicture, lacksEnd } from '@/utils/pictures';
+import {
+  inspectPicture,
+  lacksEnd,
+  pictureFault,
+  type PictureFault,
+} from '@/utils/pictures';
 import { toViewable } from '@/utils/thumbnail';
 import { Frame, Info, Message, Stage, Tools } from './PictureView.styles';
 
@@ -38,8 +43,8 @@ const PictureView: React.FC<{ tab: TabData[string] }> = ({ tab }) => {
   const [forced, setForced] = useState(false);
   /** TIFF의 쪽수 (첫 쪽만 보임) */
   const [pages, setPages] = useState(1);
-  /** 끝 표시가 없음 (잘린 사진일 수 있음) */
-  const [cut, setCut] = useState(false);
+  /** 보이지만 온전하지 않음 */
+  const [fault, setFault] = useState<PictureFault>();
   const [natural, setNatural] = useState<[number, number] | null>(null);
   /** null: 화면 맞춤 */
   const [zoom, setZoom] = useState<number | null>(null);
@@ -60,8 +65,11 @@ const PictureView: React.FC<{ tab: TabData[string] }> = ({ tab }) => {
       setPages(tiff?.pages ?? 1);
       url = URL.createObjectURL(file);
       setShown({ url });
-      const lacking = await lacksEnd(file);
-      if (active) setCut(lacking);
+      // 아주 큰 것은 한 번 더 풀어 보지 않음 (메모리를 두 배로 쓰지 않게)
+      const found = large
+        ? (await lacksEnd(file)) && 'cut'
+        : await pictureFault(file);
+      if (active) setFault(found || undefined);
     };
     start().catch(() => active && setProblem('broken'));
     return () => {
@@ -201,7 +209,7 @@ const PictureView: React.FC<{ tab: TabData[string] }> = ({ tab }) => {
           </Info>
         )}
         {ready && rotation && <Info>{t('rotated', { value: rotation })}</Info>}
-        {ready && cut && <Info $bad>{t('cut')}</Info>}
+        {ready && fault && <Info $bad>{t(fault)}</Info>}
         {ready && pages > 1 && (
           <Info $bad>{t('firstPage', { count: pages })}</Info>
         )}

@@ -290,6 +290,7 @@
     "title": "EXIF Thumbnail",
     "made": "The file has no stored thumbnail, so ICE made this one",
     "cut": "The end of the file is missing",
+    "damaged": "The file may be damaged",
     "madeTitle": "Thumbnail"
   },
   "map": {
@@ -710,7 +711,10 @@
     "showList": "Show as list",
     "noPreview": "No preview",
     "largePicture": "Too large to show",
-    "pictureCut": "end missing",
+    "pictureFault": {
+      "cut": "end missing",
+      "damaged": "may be damaged"
+    },
     "sourceImage": "Image",
     "takenFrom": "Taken from"
   },
@@ -895,6 +899,7 @@
     "broken": "This picture cannot be shown. The file is damaged or the format is not supported.",
     "large": "This picture has over 100 million pixels and uses a lot of memory.",
     "showAnyway": "Show",
+    "damaged": "The file may be damaged. The picture may differ from the original.",
     "cut": "The end of the file is missing, so only part of the picture may be shown."
   }
 }

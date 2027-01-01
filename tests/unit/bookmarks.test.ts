@@ -278,6 +278,10 @@ describe('다른 이미지 안에서 펼친 이미지의 파일', () => {
       ).map((i) => i.key);
     expect(keys([disk])).toEqual(['k2']);
     expect(keys([zip('disk.img', '/없음.zip')])).toEqual([]);
+    // 이름이 같은 다른 디스크의 같은 자리
+    outer.k2 = [{ ...disk, imageSize: 2000 }];
+    expect(keys([{ ...disk, imageSize: 1000 }])).toEqual([]);
+    expect(keys([{ ...disk, imageSize: 2000 }])).toEqual(['k2']);
   });
 });
 

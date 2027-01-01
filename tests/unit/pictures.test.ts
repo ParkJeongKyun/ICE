@@ -6,6 +6,7 @@ import {
   isPicture,
   lacksEnd,
   pictureSize,
+  readJpeg,
   readTiff,
 } from '@/utils/pictures';
 import { ThumbnailLoader } from '@/utils/thumbnails';
@@ -36,10 +37,6 @@ describe('사진·그림 찾기', () => {
   });
 
   it('머리에 적힌 크기를 읽고, 잘렸거나 모르면 모른다고 함', () => {
-    expect(pictureSize(fixture('sample.jpg'))).toEqual({
-      width: expect.any(Number),
-      height: expect.any(Number),
-    });
     const png = fixture('sample.png');
     const size = pictureSize(png)!;
     expect(size.width).toBe(
@@ -60,19 +57,17 @@ describe('사진·그림 찾기', () => {
     expect(pictureSize(bmp.slice().fill(7, 2))).toBeUndefined();
     for (let n = 0; n < 40; n++) {
       pictureSize(png.subarray(0, n));
-      pictureSize(fixture('sample.jpg').subarray(0, n));
     }
     expect(pictureSize(new Uint8Array(100))).toBeUndefined();
-    // 길이가 0인 표시가 이어져도 끝남
-    expect(
-      pictureSize(
-        new Uint8Array([
-          0xff,
-          0xd8,
-          ...Array(50).fill([0xff, 0xe0, 0, 0]).flat(),
-        ])
-      )
-    ).toBeUndefined();
+    const webp = new Uint8Array(30);
+    const w = new DataView(webp.buffer);
+    webp.set(Buffer.from('RIFF....WEBPVP8 '));
+    w.setUint16(26, 16_383, true);
+    w.setUint16(28, 9_000, true);
+    expect(pictureSize(webp)).toEqual({ width: 16_383, height: 9_000 });
+    webp.set(Buffer.from('VP8L'), 12);
+    w.setUint32(21, (8_999 << 14) | 16_382, true);
+    expect(pictureSize(webp)).toEqual({ width: 16_383, height: 9_000 });
   });
 });
 
@@ -123,6 +118,43 @@ describe('TIFF', () => {
     };
     expect(await large(heic(20_000, 20_000))).toBe(true);
     expect(await large(heic(4032, 3024))).toBe(false);
+  });
+});
+
+describe('JPEG의 구조', () => {
+  const read = (...parts: Uint8Array[]) =>
+    readJpeg(new Blob(parts.map((p) => new Uint8Array(p))));
+  it('EXIF가 아주 길어도 크기와 내용의 시작을 찾음', async () => {
+    const { size, scan } = await read(plainJpeg);
+    expect(size).toEqual({
+      width: expect.any(Number),
+      height: expect.any(Number),
+    });
+    const filler = Buffer.alloc(65_537, 0x20);
+    filler.set([0xff, 0xe1, 0xff, 0xff]);
+    const long = await read(
+      plainJpeg.subarray(0, 2),
+      ...Array<Buffer>(9).fill(filler),
+      plainJpeg.subarray(2)
+    );
+    expect(long).toEqual({ size, scan: scan! + 9 * 65_537 });
+  });
+  it('FF로 채워졌거나 길이가 0인 조각이 이어져도 바로 끝남', async () => {
+    const start = performance.now();
+    const head = new Uint8Array([0xff, 0xd8]);
+    expect(await read(head, new Uint8Array(5_000_000).fill(0xff))).toEqual({
+      ended: true,
+    });
+    const zero = Uint8Array.from({ length: 400_000 }, (_, i) =>
+      i % 4 === 0 ? 0xff : i % 4 === 1 ? 0xe0 : 0
+    );
+    expect(await read(head, zero)).toEqual({});
+    const small = Uint8Array.from(
+      { length: 4_000_000 },
+      (_, i) => [0xff, 0xe0, 0, 2][i % 4]
+    );
+    expect(await read(head, small)).toEqual({});
+    expect(performance.now() - start).toBeLessThan(3000);
   });
 });
 
@@ -278,11 +310,11 @@ describe('썸네일 만들기', () => {
     const l = loader();
     const cut = l.show('cut.jpg', 1, read);
     await tick();
-    answer({ problem: 'format', content: 'jpg', cut: true });
-    expect(await cut.done).toEqual({ url: 'data:1', cut: true });
+    answer({ problem: 'format', content: 'jpg', fault: 'cut' });
+    expect(await cut.done).toEqual({ url: 'data:1', fault: 'cut' });
     const broken = l.show('broken.jpg', 1, read);
     await tick();
-    answer({ problem: 'format', content: 'jpg', cut: true });
+    answer({ problem: 'format', content: 'jpg', fault: 'cut' });
     expect(await broken.done).toEqual({ problem: 'format' });
     l.close();
   });

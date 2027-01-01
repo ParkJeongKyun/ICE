@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
-import { noisePng, photo } from '../fixtures/photo';
+import { noisePng, photo, tiff } from '../fixtures/photo';
 import { makeZip } from '../fixtures/zip';
 import { FIXTURES, choose, openFile } from './helpers';
 
@@ -80,9 +80,18 @@ test('ZIP의 사진: 깨졌거나 너무 큰 것은 이유를 보이고, 목록�
 
 test('끝부분이 누락된 사진도 남은 곳까지 보이고, 누락된 곳은 검지 않게', async ({
   page,
+  browserName,
 }) => {
   const whole = noisePng(600, 600);
   const cut = whole.subarray(0, whole.length * 0.6);
+  // 가운데만 덮였고 끝은 남음
+  const middle = Buffer.from(whole);
+  middle.fill(0xff, whole.length >> 1, (whole.length >> 1) + 200_000);
+  // 자기를 다음 쪽으로 가리키고, 값이 수십억 개라고 적은 TIFF (따라가면 메모리를 다 씀)
+  const loop = tiff(64, 48, 1);
+  loop.writeUInt32LE(8, 8 + 2 + 9 * 12);
+  loop.writeUInt16LE(700, 8 + 2 + 6 * 12);
+  loop.writeUInt32LE(0xfffffff0, 8 + 2 + 6 * 12 + 4);
   await page.goto('/ko');
   await openFile(page, {
     name: 'photos.zip',
@@ -90,14 +99,24 @@ test('끝부분이 누락된 사진도 남은 곳까지 보이고, 누락된 곳
     buffer: makeZip([
       { name: '일부.png', data: cut },
       { name: '온전.png', data: whole },
+      { name: '중간.png', data: middle },
+      { name: '순환.tif', data: loop },
     ]),
   });
   await expect(page.getByRole('treeitem', { name: '일부.png' })).toBeVisible();
   await openGallery(page);
   await expect(tile(page, '일부.png').locator('img')).toBeVisible();
-  await expect(tile(page, '일부.png')).toContainText(t.pictureCut);
+  await expect(tile(page, '일부.png')).toContainText(t.pictureFault.cut);
   await expect(tile(page, '온전.png').locator('img')).toBeVisible();
-  await expect(tile(page, '온전.png')).not.toContainText(t.pictureCut);
+  await expect(tile(page, '온전.png')).toHaveText('온전.png');
+  await expect(tile(page, '중간.png').locator('img')).toBeVisible();
+  await expect(tile(page, '순환.tif').locator('img')).toBeVisible();
+  // 사파리는 중간이 손상된 그림도 오류 없이 풀어 알 수 없음
+  if (browserName !== 'webkit') {
+    await expect(tile(page, '중간.png')).toContainText(t.pictureFault.damaged);
+    await tile(page, '중간.png').dblclick();
+    await expect(page.getByText(ko.pictureView.damaged)).toBeVisible();
+  }
 
   // 왼쪽 썸네일도 같게 (EXIF에 썸네일이 없는 JPEG)
   const base64 = await page.evaluate(() => {

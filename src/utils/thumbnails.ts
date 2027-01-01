@@ -1,11 +1,12 @@
 /** 갤러리의 썸네일을 차례로 만듦: 보이는 것부터, 몇 개씩만 함께 */
 import type { ThumbnailAnswer } from '@/workers/thumbnail.worker';
+import type { PictureFault } from './pictures';
 import { generateThumbnailInMainThread } from './thumbnail';
 
 export interface Thumbnail {
   url?: string;
-  /** 끝 표시가 없음 (잘린 사진일 수 있음) */
-  cut?: boolean;
+  /** 보이지만 온전하지 않음 */
+  fault?: PictureFault;
   /** read: 파일을 읽지 못함 */
   problem?: 'large' | 'format' | 'read';
 }
@@ -130,25 +131,31 @@ export class ThumbnailLoader {
 
   private async make(
     item: Item
-  ): Promise<Thumbnail | { file: File; convert: string; cut?: boolean }> {
+  ): Promise<
+    Thumbnail | { file: File; convert: string; fault?: PictureFault }
+  > {
     let file: File;
     try {
       file = await item.read();
     } catch {
       return { problem: 'read' };
     }
-    const { blob, problem, cut, content = '' } = await this.shrink(file);
-    if (blob) return { url: URL.createObjectURL(blob), cut };
+    const { blob, problem, fault, content = '' } = await this.shrink(file);
+    if (blob) return { url: URL.createObjectURL(blob), fault };
     const convert = CONVERT[content];
     return problem === 'format' && convert
-      ? { file, convert, cut }
+      ? { file, convert, fault }
       : { problem };
   }
 
   /** 브라우저가 풀지 못하는 형식을 하나씩 바꿈 */
   private async convert(
     item: Item,
-    { file, convert, cut }: { file: File; convert: string; cut?: boolean }
+    {
+      file,
+      convert,
+      fault,
+    }: { file: File; convert: string; fault?: PictureFault }
   ) {
     const before = this.converting;
     let free!: () => void;
@@ -164,7 +171,7 @@ export class ThumbnailLoader {
       const url = await generateThumbnailInMainThread(file, convert).catch(
         () => null
       );
-      this.finish(item, url ? { url, cut } : { problem: 'format' });
+      this.finish(item, url ? { url, fault } : { problem: 'format' });
     } finally {
       free();
     }

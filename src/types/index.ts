@@ -30,8 +30,8 @@ export interface ExifInfo {
   thumbnail: string;
   /** 파일에 든 썸네일이 아니라 ICE가 그림을 줄여 만든 것 */
   thumbnailMade?: boolean;
-  /** ICE가 만든 썸네일: 파일의 끝부분이 누락됨 */
-  thumbnailCut?: boolean;
+  /** ICE가 만든 썸네일: 파일이 잘렸거나 손상됨 */
+  thumbnailFault?: 'cut' | 'damaged';
   baseOffset: number;
   dataSize: number;
   endOffset: number;

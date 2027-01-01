@@ -34,6 +34,8 @@ export const samePlaces = (a: ImagePlace[], b: ImagePlace[]) =>
   a.every(
     (x, i) =>
       x.image === b[i].image &&
+      // (크기를 적지 않은 기록이면 이름으로만)
+      (!x.imageSize || !b[i].imageSize || x.imageSize === b[i].imageSize) &&
       x.partition.index === b[i].partition.index &&
       x.path === b[i].path
   );

@@ -92,6 +92,27 @@ async function heicToJpeg(file: File): Promise<Blob> {
 
 /** UTIF가 풀 수 있는 압축: 없음, 팩스(G3, G4), LZW, JPEG, Deflate, PackBits, ThunderScan */
 const TIFF_COMPRESSIONS = [1, 3, 4, 5, 6, 7, 8, 32773, 32809];
+/**
+ * UTIF가 첫 쪽의 그림만 읽게 함
+ * 조작된 파일(자기를 가리키는 쪽, 수십억 개라고 적은 값)을 따라가다 메모리를 다 쓰지 않도록,
+ * 다음 쪽과 쓰지 않는 하위 정보(하위 IFD, EXIF, 제조사 정보), 파일보다 큰 값을 지움
+ */
+function firstPage(buffer: ArrayBuffer) {
+  const v = new DataView(buffer);
+  const little = v.getUint16(0) === 0x4949;
+  const ifd = v.getUint32(4, little);
+  const count = v.getUint16(ifd, little);
+  for (let i = 0; i < count; i++) {
+    const at = ifd + 2 + i * 12;
+    if (
+      [330, 34665, 37500, 50740].includes(v.getUint16(at, little)) ||
+      v.getUint32(at + 4, little) > buffer.byteLength
+    )
+      new Uint8Array(buffer, at, 8).fill(0);
+  }
+  v.setUint32(ifd + 2 + count * 12, 0, little);
+  return buffer;
+}
 /** TIFF의 첫 쪽을 그림으로 (원래 크기) */
 async function drawTiff(file: File) {
   // 모르는 압축이거나 내용이 잘렸으면 UTIF는 오류 없이 검은 그림을 줌
@@ -100,7 +121,7 @@ async function drawTiff(file: File) {
     throw new Error('unsupported or damaged TIFF');
   const utifModule = await import('utif');
   const utif = utifModule.default || utifModule;
-  const arrayBuffer = await file.arrayBuffer();
+  const arrayBuffer = firstPage(await file.arrayBuffer());
   const images = utif.decode(arrayBuffer);
   const first = images[0];
   utif.decodeImage(arrayBuffer, first);
