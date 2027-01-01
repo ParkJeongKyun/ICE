@@ -1,5 +1,5 @@
 /** 하단 저작권 표시: ICE BOARD · ICE Docs와 같은 꼴, 처음 공개한 해 (2022)부터 빌드한 해까지 */
-export const COPYRIGHT = `© 2022-${new Date().getFullYear()} Park Jeong Kyun`;
+export const COPYRIGHT = `© 2022-${process.env.BUILD_YEAR} Park Jeong Kyun`;
 
 /** 사이트 주소 (끝에 / 없음) */
 export const SITE_URL =

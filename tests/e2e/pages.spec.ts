@@ -29,4 +29,12 @@ test.describe('주요 페이지', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test('빌드한 뒤 해가 바뀌어도 콘솔 오류 없이 로드', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.clock.setFixedTime(new Date('2040-06-01T00:00:00Z'));
+    await page.goto('/ko');
+    await page.waitForLoadState('networkidle');
+    expect(errors).toEqual([]);
+  });
 });
