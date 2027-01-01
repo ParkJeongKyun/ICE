@@ -46,6 +46,7 @@ export interface Bookmark {
     overwritten?: boolean;
     assumed?: boolean;
     doubt?: DiskEntry['doubt'];
+    suspect?: DiskEntry['suspect'];
     encrypted?: boolean;
     mismatch?: boolean;
     /** 유닉스 계열: 권한과 소유자 */
@@ -102,6 +103,7 @@ export function createBookmark(
       overwritten: diskSource.entry.overwritten,
       assumed: diskSource.entry.assumed,
       doubt: diskSource.entry.doubt,
+      suspect: diskSource.entry.suspect,
       encrypted: diskSource.entry.encrypted,
       mismatch: diskSource.entry.mismatch,
       owner: diskSource.entry.owner,
@@ -329,6 +331,10 @@ function parseOne(value: unknown): Bookmark | null {
         disk.doubt === 'unproven' ||
         disk.doubt === 'mixed'
           ? disk.doubt
+          : undefined,
+      suspect:
+        disk.suspect === 'crc' || disk.suspect === 'header'
+          ? disk.suspect
           : undefined,
       encrypted: disk.encrypted === true || undefined,
       mismatch: disk.mismatch === true || undefined,

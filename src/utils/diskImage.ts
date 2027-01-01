@@ -47,6 +47,16 @@ export function groupFiles(files: File[]): File[][] {
   return groups;
 }
 
+/** ZIP인지 ('PK' 다음이 파일 헤더이거나 빈 ZIP), 오피스 문서·APK·JAR도 ZIP임 */
+export async function isZip(file: Blob): Promise<boolean> {
+  const b = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return (
+    b[0] === 0x50 &&
+    b[1] === 0x4b &&
+    ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6))
+  );
+}
+
 /**
  * 디스크 이미지처럼 보이는지 (앞 2KB와, UFS·CD의 머리가 있는 곳만 봄)
  * - E01: 맨 앞에 "EVF" 표시 (나뉜 파일 E02… 도)
@@ -348,6 +358,7 @@ const ENTRY_STATES = [
   'assumed',
   'doubt',
   'elsewhere',
+  'suspect',
   'encrypted',
   'mismatch',
 ] as const;
@@ -363,13 +374,21 @@ export const isPartial = (list?: DiskEntry[]) =>
 export const contentHints = (
   entry: Pick<
     DiskEntry,
-    'truncated' | 'overwritten' | 'assumed' | 'doubt' | 'elsewhere'
+    | 'truncated'
+    | 'overwritten'
+    | 'assumed'
+    | 'doubt'
+    | 'elsewhere'
+    | 'suspect'
+    | 'closed'
   >,
   t: (
     key:
       | `${'truncated' | 'overwritten' | 'assumed'}Hint`
       | `doubtHints.${NonNullable<DiskEntry['doubt']>}`
       | `elsewhereHints.${NonNullable<DiskEntry['elsewhere']>}`
+      | `suspectHints.${NonNullable<DiskEntry['suspect']>}`
+      | `closedHints.${NonNullable<DiskEntry['closed']>}`
   ) => string
 ) => [
   ...(['truncated', 'overwritten', 'assumed'] as const)
@@ -377,6 +396,8 @@ export const contentHints = (
     .map((key) => t(`${key}Hint`)),
   ...(entry.doubt ? [t(`doubtHints.${entry.doubt}`)] : []),
   ...(entry.elsewhere ? [t(`elsewhereHints.${entry.elsewhere}`)] : []),
+  ...(entry.suspect ? [t(`suspectHints.${entry.suspect}`)] : []),
+  ...(entry.closed ? [t(`closedHints.${entry.closed}`)] : []),
 ];
 
 /** 항목의 상태를 글로 ("삭제됨, 덮어써짐", 보통 파일은 빈 글) */
@@ -450,7 +471,10 @@ export async function readDiskFile(
   info: Pick<DiskImageInfo, 'session' | 'format'>,
   partition: number,
   entry: DiskEntry,
-  onMissing: (bytes: number) => void = () => undefined
+  onMissing: (bytes: number) => void = () => undefined,
+  /** ZIP: 내용이 ZIP에 적힌 것과 다름 */
+  onSuspect: (suspect: NonNullable<DiskEntry['suspect']>) => void = () =>
+    undefined
 ): Promise<File> {
   const { session } = info;
   const diskPath = entry.path;
@@ -462,6 +486,12 @@ export async function readDiskFile(
     diskPath,
   });
 
+  if (data.suspect) onSuspect(data.suspect);
+  if (data.blob) {
+    const file = new File([data.blob], entry.name, options);
+    inMemory.add(file);
+    return file;
+  }
   if (data.extents && info.format !== 'ewf') {
     if (data.missing > 0) onMissing(data.missing);
     const parts = data.extents.flatMap((e) =>

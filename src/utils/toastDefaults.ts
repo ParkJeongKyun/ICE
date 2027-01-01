@@ -32,6 +32,15 @@ export const TOAST_DEFAULTS: Record<
   DISK_EWF_MIXED: { type: 'error', duration: 10000 },
   DISK_EWF_TOO_LARGE: { type: 'error', duration: 10000 },
 
+  // ZIP
+  ZIP_OPEN_FAILED: { type: 'warning', duration: 8000 },
+  ZIP_READER_FAILED: { type: 'error', duration: 10000 },
+  ZIP_ENCRYPTED: { type: 'warning', duration: 8000 },
+  ZIP_METHOD: { type: 'warning', duration: 8000 },
+  ZIP_DAMAGED: { type: 'error', duration: 8000 },
+  ZIP_CRC: { type: 'warning', duration: 10000 },
+  ZIP_HEADER: { type: 'warning', duration: 10000 },
+
   // 북마크
   CASE_NOT_RESUMED: { type: 'warning', duration: 8000 },
   BOOKMARK_NOT_OPEN: { type: 'warning', duration: 8000 },

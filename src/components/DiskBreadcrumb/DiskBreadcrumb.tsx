@@ -8,7 +8,7 @@ import {
   useDisk,
   useShownPartitionName,
 } from '@/contexts/DiskContext/DiskContext';
-import { looksLikeDiskImage, pathCrumbs } from '@/utils/diskImage';
+import { isZip, looksLikeDiskImage, pathCrumbs } from '@/utils/diskImage';
 import { shownName } from '@/utils/shownName';
 
 const Bar = styled.nav`
@@ -86,13 +86,17 @@ const DiskBreadcrumb: React.FC = () => {
 
   // 디스크 이미지처럼 보이는지 (앞 1KB만 확인)
   const file = activeData?.file;
-  const [isDiskImage, setIsDiskImage] = useState(false);
+  const [isDiskImage, setIsDiskImage] = useState<false | 'zip' | 'disk'>(false);
   useEffect(() => {
     let cancelled = false;
     setIsDiskImage(false);
     if (file)
-      looksLikeDiskImage(file)
-        .then((yes) => !cancelled && setIsDiskImage(yes))
+      isZip(file)
+        .then(
+          async (zip) =>
+            (zip && 'zip') || ((await looksLikeDiskImage(file)) && 'disk')
+        )
+        .then((kind) => !cancelled && setIsDiskImage(kind))
         .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -107,16 +111,22 @@ const DiskBreadcrumb: React.FC = () => {
     !imageFor({ file }) &&
     !(autoAdd && !source && !autoHandled(file));
   const addBtn = canAdd && (
-    <AddBtn type="button" title={t('openHint')} onClick={() => addImage(file)}>
+    <AddBtn
+      type="button"
+      title={t(isDiskImage === 'zip' ? 'openZipHint' : 'openHint')}
+      onClick={() => addImage(file)}
+    >
       {t('open')}
     </AddBtn>
   );
 
+  const detected = t(isDiskImage === 'zip' ? 'detectedZip' : 'detected');
+
   if (!source) {
     if (!canAdd) return null;
     return (
-      <Bar aria-label={t('detected')}>
-        <span>{t('detected')}</span>
+      <Bar aria-label={detected}>
+        <span>{detected}</span>
         {addBtn}
       </Bar>
     );

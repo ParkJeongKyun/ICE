@@ -2,6 +2,7 @@
 import { reportUncaught } from './reportUncaught';
 import {
   AnalysisWorkerRequest,
+  DiskFileMatch,
   DiskFindStep,
   DiskLostStep,
   DiskUnlockResult,
@@ -40,8 +41,11 @@ import { FileFinder, readAround } from '@/utils/diskContent';
 import { DiskIndex } from '@/utils/diskIndex';
 import { Engine, type EngineFactory } from './disk/engine';
 import { EWF_MISSING, EWF_MIXED, EWF_TOO_LARGE } from './disk/ewf';
-import { DiskSessions, NoSession } from './disk/sessions';
+import { DiskSessions, NoSession, type ScanStep } from './disk/sessions';
 import { blobSource } from './disk/source';
+import { isZip } from '@/utils/diskImage';
+import { unreadable, ZipProblem } from './zip/archive';
+import { ZipSessions } from './zip/sessions';
 import { isPeFile, isTextNotType, TYPE_HEAD } from '@/utils/fileType';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -113,6 +117,11 @@ class AnalysisWorker {
   };
   // 열린 디스크 이미지들 (엔진을 받은 뒤에)
   private disks: DiskSessions | null = null;
+  // 열린 ZIP들 (엔진 없이 읽음, 번호가 음수)
+  // (아주 큰 파일의 CRC를 확인하는 동안 시간 제한에 걸리지 않게 일하고 있다고 알림)
+  private zips = new ZipSessions(() =>
+    self.postMessage({ status: 'PROGRESS' })
+  );
   // 해시를 계산할 때 엔진이 채워 주는 버퍼 (처음 쓸 때 만들어 다시 씀)
   private diskHashBuffer: Uint8Array | null = null;
   // 세션마다 이미지 전체의 색인 (ready가 아니면 아직 만드는 중)
@@ -819,6 +828,33 @@ class AnalysisWorker {
     const failRead = (errorCode: string) =>
       fail(lost ? 'DISK_SESSION_LOST' : errorCode);
 
+    // ZIP도 디스크 이미지와 같은 물음으로 (비동기로 풂)
+    const zips = this.zips;
+    const inZip = ZipSessions.owns(session);
+    const onZip = async <T>(work: () => Promise<T>): Promise<T | undefined> => {
+      try {
+        return await work();
+      } catch (error) {
+        lost = error instanceof NoSession;
+        reason =
+          error instanceof ZipProblem
+            ? error.message
+            : unreadable(error)
+              ? 'DISK_READ_FAILED'
+              : '';
+        console.warn(`[Worker] ${type} failed:`, error);
+        return undefined;
+      }
+    };
+
+    if (
+      type === 'DISK_OPEN' &&
+      !files?.length &&
+      (await isZip(file!).catch(() => false))
+    ) {
+      const info = await onZip(() => zips.open(file!));
+      return info ? ok(info) : fail(reason || 'ZIP_OPEN_FAILED');
+    }
     if (type === 'DISK_OPEN') {
       if (!this.engineReady.disk) {
         // 배포 뒤 오래 열려 있던 페이지라 엔진 파일 이름이 바뀌었으면 새로고침 안내 (다른 엔진과 같게)
@@ -847,13 +883,45 @@ class AnalysisWorker {
     }
     // 닫기는 늘 성공 (워커가 다시 시작돼 세션이 이미 없어도 알림을 띄우지 않게)
     if (type === 'DISK_CLOSE') {
-      onDisk((disks) => disks?.close(session!));
+      if (inZip) zips.close(session!);
+      else onDisk((disks) => disks?.close(session!));
       this.diskHashing.delete(session!);
       this.diskIndexes.delete(session!);
       this.diskFinders.delete(session!);
       return ok(undefined);
     }
-    if (!this.engineReady.disk) return fail('DISK_SESSION_LOST');
+    if (!inZip && !this.engineReady.disk) return fail('DISK_SESSION_LOST');
+
+    if (inZip)
+      switch (type) {
+        case 'DISK_LIST': {
+          const listing = await onZip(async () =>
+            zips.archive(session!).list(diskPath ?? '/')
+          );
+          return listing ? ok(listing) : failRead('DISK_LIST_FAILED');
+        }
+        case 'DISK_EXTENTS': {
+          const extents = await onZip(() =>
+            zips.archive(session!).extents(diskPath!)
+          );
+          return extents ? ok(extents) : failRead(reason || 'DISK_READ_FAILED');
+        }
+        // 압축된 바이트에서 찾는 것은 뜻이 없으므로, 아래에서 파일마다 풀어서 찾음
+        case 'DISK_FIND':
+          return ok({ matches: [], damaged: 0 } satisfies DiskFindStep);
+        case 'DISK_LOCATE': {
+          const step = await onZip(() =>
+            this.findInZip(session!, offsets ? (patterns ?? []) : null)
+          );
+          return step ? ok(step) : failRead('DISK_READ_FAILED');
+        }
+        // 색인을 만들고 찾는 것은 디스크 이미지와 함께
+        case 'DISK_SCAN':
+        case 'DISK_QUERY':
+          break;
+        default:
+          return fail('DISK_READ_FAILED');
+      }
 
     switch (type) {
       case 'DISK_UNLOCK': {
@@ -894,17 +962,19 @@ class AnalysisWorker {
           building.index = new DiskIndex();
           building.restart = false;
         }
+        const scan = (from: DiskSessions | ZipSessions) =>
+          from.scan(
+            session!,
+            fresh,
+            DISK_SCAN_COUNT,
+            DISK_SCAN_MS,
+            building!.checked
+          );
         const read =
           building &&
-          onDisk((disks) =>
-            disks.scan(
-              session!,
-              fresh,
-              DISK_SCAN_COUNT,
-              DISK_SCAN_MS,
-              building.checked
-            )
-          );
+          (inZip
+            ? await onZip(async () => scan(zips))
+            : onDisk((disks) => scan(disks) as ScanStep));
         if (!read) {
           this.diskIndexes.delete(session!);
           return failRead('DISK_SCAN_FAILED');
@@ -1079,6 +1149,56 @@ class AnalysisWorker {
         return ok(step);
       }
     }
+  }
+
+  /** ZIP 안의 파일을 하나씩 풀어 내용에서 찾는 한 토막 (patterns가 null이면 이어서) */
+  private async findInZip(
+    session: number,
+    patterns: BytePattern[] | null
+  ): Promise<DiskLocateStep> {
+    const archive = this.zips.archive(session);
+    if (patterns) {
+      const made = new FileFinder(patterns);
+      const { files, unread } = this.zips.searchable(session);
+      if (made.wanted) made.add(files);
+      made.engine = { unread: made.wanted ? unread : 0 };
+      this.diskFinders.set(session, made);
+    }
+    const finder = this.diskFinders.get(session);
+    if (!finder) throw new Error('no search to continue');
+    const matches: DiskFileMatch[] = [];
+    const until = performance.now() + DISK_SCAN_MS;
+    do {
+      const path = finder.current?.entry.path;
+      if (path === undefined) break;
+      const content = await archive.content(path).catch(() => undefined);
+      const bytes = content?.bytes;
+      const blob = !bytes && content?.blob();
+      const read = (at: number, size: number) =>
+        bytes
+          ? bytes.subarray(at, at + size)
+          : blob
+            ? new Uint8Array(
+                this.syncReader.readAsArrayBuffer(blob.slice(at, at + size))
+              )
+            : undefined;
+      matches.push(
+        ...finder.run(Infinity, (_file, at, size) => read(at, size), 1)
+      );
+    } while (performance.now() < until);
+    const done = !finder.waiting;
+    // 취소하고 새로 찾기 시작했으면 그것은 그대로
+    if (done && this.diskFinders.get(session) === finder)
+      this.diskFinders.delete(session);
+    return {
+      spots: patterns && [],
+      owners: [],
+      matches,
+      failed: 0,
+      unread: (finder.engine.unread ?? 0) + finder.unread,
+      capped: finder.capped,
+      done,
+    };
   }
 
   /**

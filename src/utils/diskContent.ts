@@ -116,9 +116,14 @@ export class FileFinder {
   get waiting() {
     return this.place < this.queue.length;
   }
+  /** 다음에 볼 파일 */
+  get current(): DiskHardFile | undefined {
+    return this.queue[this.place];
+  }
 
   add(files: DiskHardFile[]) {
-    if (!this.capped) this.queue.push(...files);
+    // 파일이 수만 개일 수 있어 인자로 펼치지 않음 (스택이 넘침)
+    if (!this.capped) for (const file of files) this.queue.push(file);
   }
 
   run(
@@ -127,11 +132,13 @@ export class FileFinder {
       file: DiskHardFile,
       offset: number,
       length: number
-    ) => Uint8Array | undefined
+    ) => Uint8Array | undefined,
+    /** 많아야 이만큼의 토막만 */
+    steps = Infinity
   ): DiskFileMatch[] {
     const out: DiskFileMatch[] = [];
     const until = performance.now() + millis;
-    while (this.waiting && performance.now() < until) {
+    while (this.waiting && steps-- > 0 && performance.now() < until) {
       const file = this.queue[this.place];
       const { partition, entry } = file;
       try {

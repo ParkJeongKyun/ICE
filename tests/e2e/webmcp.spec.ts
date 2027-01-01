@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ko from '../../src/locales/ko/translation.json';
 import { lockPartition, PASSWORD } from '../fixtures/bitlocker';
+import { makeZip } from '../fixtures/zip';
 import {
   EXIF_MAKE,
   EXIF_MODEL,
@@ -471,6 +472,24 @@ test.describe('WebMCP 도구', () => {
     const check = await runJson(page, 'ice_disk_verify');
     expect(check.result).toContain('match:');
     expect(check.computed.md5).toBe(check.recorded.md5.toLowerCase());
+  });
+
+  test('ZIP: 오피스 문서도 넣어 안의 파일을 엶', async ({ page }) => {
+    await openFile(page, {
+      name: 'report.docx',
+      mimeType: '',
+      buffer: makeZip([
+        { name: 'word/document.xml', data: '<w:t>본문</w:t>', crc: 7 },
+      ]),
+    });
+    await expect
+      .poll(() => runJson(page, 'ice_disk_add'))
+      .toMatchObject([{ format: 'zip', partitions: [{ filesystem: 'zip' }] }]);
+    const path = '/word/document.xml';
+    expect(await runJson(page, 'ice_disk_open', { path })).toMatchObject({
+      name: 'document.xml',
+      contentWarning: expect.stringContaining('CRC-32'),
+    });
   });
 
   test('잘못된 요청은 이유를 결과로 알려줌', async ({ page }) => {

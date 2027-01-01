@@ -62,6 +62,8 @@ const ContentPanel: React.FC<{
   const { cursor } = grid;
   const chosen = rows[cursor] as ContentRow | undefined;
 
+  const zip = image?.info?.format === 'zip';
+
   const start = () => {
     if (patterns && !busy && image?.info)
       void findContent(imageKey, {
@@ -117,7 +119,7 @@ const ContentPanel: React.FC<{
       r.owner?.inRecord && t('ownerRecord'),
       r.owner?.slack && t('ownerSlack'),
       r.owner?.packed && t('ownerPacked'),
-      r.disk === undefined && t('inFileContent'),
+      r.disk === undefined && !zip && t('inFileContent'),
       r.owner && entryState(r.owner.entry, t),
     ]
       .filter(Boolean)
@@ -225,7 +227,7 @@ const ContentPanel: React.FC<{
             }}
             spellCheck={false}
             placeholder={pattern.placeholder}
-            aria-label={t('contentSearch')}
+            aria-label={t(zip ? 'contentSearchZip' : 'contentSearch')}
             aria-invalid={!!problem}
           />
           {kind === 'text' && (
@@ -298,7 +300,7 @@ const ContentPanel: React.FC<{
             {resume}
           </Note>
         ) : (
-          <Note>{t('contentLimits')}</Note>
+          <Note>{t(zip ? 'contentLimitsZip' : 'contentLimits')}</Note>
         ))}
 
       <ResultGrid
@@ -307,7 +309,7 @@ const ContentPanel: React.FC<{
         rows={grid}
         count={rows.length}
         columns={[
-          { label: t('diskOffset') },
+          { label: t(zip ? 'fileOffset' : 'diskOffset') },
           { label: t('contentText') },
           { label: t('where') },
           { label: t('encoding'), wide: true },
@@ -315,7 +317,7 @@ const ContentPanel: React.FC<{
         layout={CONTENT_COLUMNS}
         empty={
           !found
-            ? t('contentAbout')
+            ? t(zip ? 'contentAboutZip' : 'contentAbout')
             : rows.length
               ? undefined
               : !busy && t('noMatch')
@@ -326,6 +328,7 @@ const ContentPanel: React.FC<{
           const r = rows[i];
           const { before, match, after } = matchText(r.match);
           const more = detail(r);
+          const offset = zip ? inFile(r) : r.disk;
           return (
             <Row
               key={i}
@@ -343,9 +346,9 @@ const ContentPanel: React.FC<{
               <Cell role="gridcell" $muted>
                 {/* 칸이 좁아 잘리면 잘렸다는 표시를 (끝자리가 빠져 다른 오프셋으로 읽히지 않게) */}
                 <span>
-                  {r.disk === undefined
+                  {offset === undefined
                     ? '-'
-                    : shortOffset(r.disk, config.ui.numberBase)}
+                    : shortOffset(offset, config.ui.numberBase)}
                 </span>
               </Cell>
               <Cell role="gridcell">

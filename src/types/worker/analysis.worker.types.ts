@@ -196,17 +196,26 @@ export type DiskNote =
   | 'gptIgnored'
   | 'volumeAndPartitions'
   | 'startCorrupt'
-  | 'readErrors';
+  | 'readErrors'
+  // ZIP: 목록에 없는 항목의 흔적, 앞·뒤에 붙은 다른 데이터, 짐작한 이름의 인코딩
+  | 'zipUnlisted'
+  | 'zipPartlyChecked'
+  | 'zipBefore'
+  | 'zipAfter'
+  | 'zipNamesCP949'
+  | 'zipNamesShift_JIS'
+  | 'zipNamesCP437';
 
 /** 열린 디스크 이미지 */
 export interface DiskImageInfo {
   session: number;
-  table: string; // mbr, gpt, none
+  table: string; // mbr, gpt, none, zip
   partitions: DiskPartition[];
   // 파티션 표에서 알려야 할 것 (GPT가 망가짐, 이미지가 잘림…)
   notes?: DiskNote[] | null;
   // raw: dd 같은 날 이미지, ewf: E01 (압축되어 파일 위치로 이미지 파일을 잘라 쓸 수 없음)
-  format: 'raw' | 'ewf';
+  // zip: 디스크가 아니라 파일 묶음 (파티션 하나로 보임)
+  format: 'raw' | 'ewf' | 'zip';
   size: number; // 디스크 크기 (E01은 압축을 푼 크기)
   // E01에 기록된 취득 정보 (사건 번호, 조사관, 취득 시각…)와 저장된 MD5·SHA1
   info?: Record<string, string> | null;
@@ -246,6 +255,10 @@ export interface DiskEntry {
   hole?: boolean;
   /** 내용이 이 이미지에 없음 (열 수 없음): 온라인 전용, 중복 제거 저장소, WIM 파일 안 */
   elsewhere?: 'cloud' | 'dedup' | 'wim' | 'place';
+  /** ZIP: 푼 내용의 CRC가 적힌 값과 다름, 파일 앞의 헤더가 목록과 다름 (연 뒤에만 앎) */
+  suspect?: 'crc' | 'header';
+  /** ZIP: 열 수 없는 이유 (암호가 걸림, 풀 수 없는 압축 방식) */
+  closed?: 'password' | 'method';
   overwritten?: boolean; // 지워진 항목이 있던 자리를 지금 다른 파일이 씀 (내용이 원래 것이 아닐 수 있음)
   local?: boolean; // 시간대 없는 벽시계 시각 (FAT, 시간대를 적지 않은 exFAT)
 }
@@ -330,6 +343,9 @@ export interface DiskFileExtents {
   size: number;
   extents: DiskExtent[] | null;
   missing: number; // 이미지 끝을 넘어 내용이 없는 크기 (잘린 이미지)
+  /** ZIP: 푼 내용 (압축하지 않은 파일은 extents로) */
+  blob?: Blob;
+  suspect?: DiskEntry['suspect'];
 }
 
 /** 디스크의 한 자리: 든 파티션(-1이면 어디에도 없음)과 쓰임 */

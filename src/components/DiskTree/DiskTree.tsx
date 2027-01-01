@@ -581,7 +581,9 @@ const DiskTree: React.FC = () => {
       entryLabel(entry, t),
       shownName(entry.path),
       ...contentHints(entry, t),
-      entry.encrypted && t(entry.dir ? 'encryptedFolderHint' : 'encryptedHint'),
+      entry.encrypted &&
+        !entry.closed &&
+        t(entry.dir ? 'encryptedFolderHint' : 'encryptedHint'),
       !entry.dir && `${t('size')}: ${getBytes(entry.size)}`,
       entry.modified &&
         `${t('modified')}: ${entryDate(entry.modified, config.ui, entry.local)}`,

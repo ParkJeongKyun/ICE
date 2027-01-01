@@ -441,7 +441,14 @@
       "startCorrupt": "The partition table or the start of a volume is in a damaged part of the E01. Something may be missing",
       "readErrors": "Some sectors of the original disk could not be read when this image was made. They were filled with zeros or similar, so the content of files stored there differs from the original",
       "partitionOutside": "Partitions outside the image were left out. The image may be cut off",
-      "partitionCut": "A partition extends past the end of the image. The image may be cut off and some content missing"
+      "partitionCut": "A partition extends past the end of the image. The image may be cut off and some content missing",
+      "zipUnlisted": "There are traces of files that are not in the list. They may have been hidden or removed only from the list",
+      "zipBefore": "There is other data before the ZIP",
+      "zipAfter": "There is other data after the ZIP",
+      "zipNamesCP949": "The encoding of the names is not recorded; CP949 was assumed",
+      "zipNamesShift_JIS": "The encoding of the names is not recorded; Shift_JIS was assumed",
+      "zipNamesCP437": "The encoding of the names is not recorded; CP437 was assumed",
+      "zipPartlyChecked": "The ZIP is large, so only part of it was checked for traces of files missing from the list"
     },
     "recovery": "Content Status",
     "noTimeZone": "no time zone recorded",
@@ -539,7 +546,7 @@
     "exportSkipped": "{count} could not be included (see manifest.csv for why).",
     "exportCancelled": "Export cancelled",
     "exportBroken": "Export failed. Check the free space where you are saving and that the image file is still connected",
-    "exportNoMemory": "This browser can export at most 2GB of files from an E01 image at a time. Export in parts, or use Chrome or Edge",
+    "exportNoMemory": "This browser can export at most 2GB of files from an E01 image or a ZIP at a time. Export in parts, or use Chrome or Edge",
     "exportDismiss": "Close",
     "exportResult": "Result",
     "exportName": "Name in ZIP",
@@ -627,7 +634,7 @@
     "contentAbout": "Searches the whole disk, including deleted and unallocated space.",
     "contentReading": "Reading the disk: {percent}% · {count} found",
     "contentLocating": "Checking which files these are and looking inside compressed files… {count} found",
-    "contentStopped": "The search did not finish. Something missing here may still be on the disk.",
+    "contentStopped": "The search did not finish. Content missing here may still exist.",
     "contentFailed": "The search could not finish because the image could not be read.",
     "contentDamaged": "{size} could not be read because the image is damaged. Nothing in there can be found.",
     "contentUnread": "{count} folders or files could not be read. Some results may be missing or have no file name.",
@@ -673,7 +680,24 @@
     "lostNone": "No folders remain in unallocated space.",
     "lostFailed": "The search could not be finished because the image could not be read.",
     "lostCancelled": "The search for deleted folders was cancelled.",
-    "lostPartial": "Some places or folders could not be read to the end. Some folders or files may be missing."
+    "lostPartial": "Some places or folders could not be read to the end. Some folders or files may be missing.",
+    "suspect": "check failed",
+    "suspectHints": {
+      "crc": "Check failed: the CRC of the extracted content differs from the value stored in the ZIP. The content may be damaged or altered.",
+      "header": "Check failed: the header in front of the file differs from the list (central directory), such as its name or size. Other programs may show it as a different file."
+    },
+    "closedHints": {
+      "password": "This file is protected with a password and cannot be opened. Extract it with an archive program first.",
+      "method": "This compression method (BZip2, LZMA, etc.) is not supported, so the file cannot be opened."
+    },
+    "openZipHint": "Browse the folders and files inside the ZIP",
+    "detectedZip": "This is a ZIP file",
+    "contentSearchZip": "Search the content of the whole ZIP",
+    "contentAboutZip": "Extracts and searches every file inside the ZIP.",
+    "exportEncrypted": "Protected with a password",
+    "exportMethod": "Unsupported compression method",
+    "pathInZip": "Path in ZIP",
+    "contentLimitsZip": "Password-protected files, and content inside another ZIP or Office document in the ZIP, cannot be found."
   },
   "bookmarks": {
     "removeTitle": "Remove bookmark for {name}?",

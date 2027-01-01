@@ -13,6 +13,7 @@ import {
   type MetaAnswer,
   type NameAnswer,
 } from './engine';
+import { childPath, uniqueNames } from './paths';
 
 /** 엔진의 상수 (tsk_fs.h) */
 const ATTR = { nonresident: 2, encrypted: 0x10, packed: 0x20, recovered: 0x80 };
@@ -95,38 +96,6 @@ interface VolumeAnswer {
   start: number;
   /** 폴더 항목에 번호를 매기기 시작하는 자리 (FAT, 항목은 32바이트씩) */
   entries: number;
-}
-
-/** 폴더 안 항목의 경로 (이름에 /가 있거나 .이면 비슷하게 생긴 글자로: 이름은 그대로 보임) */
-export function childPath(dir: string, name: string): string {
-  const safe =
-    { '': '_', '.': '\u2024', '..': '\u2025' }[name] ??
-    name.replaceAll('/', '\u2215');
-  return dir === '/' ? `/${safe}` : `${dir}/${safe}`;
-}
-
-/** 똑같은 이름이 둘 이상이면 뒤의 것에 "~2"를 붙임 (살아 있는 항목이 원래 이름을 가짐) */
-function uniqueNames(items: Item[], dir: string) {
-  const used = new Set<string>();
-  const next = new Map<string, number>();
-  // 살아 있는 것, 지워진 것, 이름만 남은 것의 순서로
-  const order = (it: Item) =>
-    it.elsewhere === 'place' && !it.torn ? 2 : it.deleted ? 1 : 0;
-  for (const turn of [0, 1, 2])
-    for (const it of items) {
-      if (order(it) !== turn) continue;
-      const { name } = it;
-      if (used.has(name)) {
-        const dot = name.lastIndexOf('.');
-        const [base, ext] =
-          dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
-        let n = next.get(name) ?? 2;
-        while (used.has(it.name)) it.name = `${base}~${n++}${ext}`;
-        next.set(name, n);
-        it.path = childPath(dir, it.name);
-      }
-      used.add(it.name);
-    }
 }
 
 export class Volume {

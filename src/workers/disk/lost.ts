@@ -7,7 +7,8 @@ import type { DiskLostStep } from '@/types/worker/analysis.worker.types';
 import { CONTENT_HEAD, detectContent, typesOf } from './content';
 import { EngineError, type NameAnswer } from './engine';
 import type { DiskImage } from './image';
-import { overlapping, childPath, ORPHANS } from './volume';
+import { childPath } from './paths';
+import { overlapping, ORPHANS } from './volume';
 import type { Item } from './volume';
 import { Walker } from './walk';
 

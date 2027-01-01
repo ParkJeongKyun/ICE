@@ -34,6 +34,7 @@ import {
   compareEwfHashes,
   fsName,
   isEwfSegmentName,
+  isZip,
   looksLikeDiskImage,
   markPartial,
   readDiskFile,
@@ -387,6 +388,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             'DISK_EWF_MIXED',
             'DISK_EWF_TOO_LARGE',
             'DISK_OPEN_FAILED',
+            'ZIP_OPEN_FAILED',
           ].includes(code)
         )
           eventBus.emit('toast', { code });
@@ -700,7 +702,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       if (file && tab.diskSource) sources.current.set(file, tab.diskSource);
       if (!file || tab.diskSource || seenFiles.current.has(file)) continue;
       seenFiles.current.add(file);
-      looksLikeDiskImage(file)
+      // 확장자가 zip이 아닌 것(오피스 문서, APK)은 보통 문서로 열므로 탭 위의 단추로만
+      isZip(file)
+        .then((zip) =>
+          zip ? /\.zip$/i.test(file.name) : looksLikeDiskImage(file)
+        )
         .catch(() => false) // 읽지 못하는 파일
         .then((yes) => {
           // 탭을 닫아 둔 파일을 다시 골라 연 것이면 줄을 늘리지 않고 그 자리에
@@ -915,7 +921,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         return null;
       }
       setReading((n) => n + 1);
-      let truncated = false;
+      const learned: Pick<DiskEntry, 'truncated' | 'suspect'> = {};
       try {
         const file = await withSession(image, (info) =>
           readDiskFile(
@@ -925,12 +931,22 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
             place.partition,
             entry,
             () => {
-              truncated = true;
+              learned.truncated = true;
               eventBus.emit('toast', { code: 'DISK_FILE_TRUNCATED' });
+            },
+            (found) => {
+              learned.suspect = found;
+              eventBus.emit('toast', {
+                code: found === 'crc' ? 'ZIP_CRC' : 'ZIP_HEADER',
+              });
             }
           )
         );
-        return { file, truncated };
+        return {
+          file,
+          // 알림이 사라진 뒤에도 파일 정보·북마크·보고서에 남게
+          entry: { ...entry, ...learned },
+        };
       } catch (err) {
         // 워커가 알린 오류는 WorkerContext에서 이미 띄움
         const code = (err as Error).message;
@@ -954,9 +970,18 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
           getDiskManager().execute(type, payload, { quiet: true }),
       };
       return withSession(image, (info) =>
-        readDiskFile(manager, image.file, info, partition, entry, () => {
-          throw new Error('DISK_FILE_TRUNCATED');
-        })
+        readDiskFile(
+          manager,
+          image.file,
+          info,
+          partition,
+          entry,
+          () => {
+            throw new Error('DISK_FILE_TRUNCATED');
+          },
+          // 내보내기 목록의 상태 칸에 남게
+          (suspect) => Object.assign(entry, { suspect })
+        )
       );
     },
     [getDiskManager, withSession]
@@ -1097,8 +1122,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
           imageName: image.file.name,
           partition: part.index,
           partitionInfo: part,
-          // 알림이 사라진 뒤에도 파일 정보·북마크·보고서에 남게
-          entry: found.truncated ? { ...entry, truncated: true } : entry,
+          entry: found.entry,
         };
         return processFile(found.file, source);
       };
@@ -1242,21 +1266,24 @@ export const usePartitionName = () => {
   const t = useTranslations('diskExplorer');
   return useCallback(
     (p: DiskPartition) =>
-      `${p.label || (p.index === 0 ? t('volume') : t('partition', { index: p.index }))} · ${
-        p.fs
-          ? `${fsName(p.fs)}${p.unlocked ? ' (BitLocker)' : ''}`
-          : // 알아본 종류(ext, BitLocker)면 함께 (MBR 번호·GPT 종류는 툴팁에)
-            p.kind
-            ? `${t(
-                p.encrypted
-                  ? 'encryptedVolume'
-                  : // 읽을 수 있는 종류인데 읽지 못함
-                    ['exFAT', 'NTFS', 'FAT'].includes(p.kind)
-                    ? 'damagedFs'
-                    : 'unknownFs'
-              )} (${p.kind})`
-            : t('unknownFs')
-      }`,
+      // ZIP에는 볼륨이 없음
+      p.fs === 'zip'
+        ? 'ZIP'
+        : `${p.label || (p.index === 0 ? t('volume') : t('partition', { index: p.index }))} · ${
+            p.fs
+              ? `${fsName(p.fs)}${p.unlocked ? ' (BitLocker)' : ''}`
+              : // 알아본 종류(ext, BitLocker)면 함께 (MBR 번호·GPT 종류는 툴팁에)
+                p.kind
+                ? `${t(
+                    p.encrypted
+                      ? 'encryptedVolume'
+                      : // 읽을 수 있는 종류인데 읽지 못함
+                        ['exFAT', 'NTFS', 'FAT'].includes(p.kind)
+                        ? 'damagedFs'
+                        : 'unknownFs'
+                  )} (${p.kind})`
+                : t('unknownFs')
+          }`,
     [t]
   );
 };

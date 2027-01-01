@@ -365,6 +365,7 @@ const DiskFileList: React.FC = () => {
                 e.link && `${t('link')}: ${shownName(e.link)}`,
                 ...contentHints(e, t),
                 e.encrypted &&
+                  !e.closed &&
                   t(e.dir ? 'encryptedFolderHint' : 'encryptedHint'),
               ]
                 .filter(Boolean)

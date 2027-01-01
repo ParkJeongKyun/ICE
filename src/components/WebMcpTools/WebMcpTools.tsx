@@ -31,6 +31,7 @@ import {
   isoEntryTime,
   isPartial,
   isoTime,
+  isZip,
   looksLikeDiskImage,
   mftNumber,
   skipsDeleted,
@@ -114,6 +115,18 @@ const entryJson = (e: DiskEntry, detail = false) => ({
   ...(e.truncated && {
     truncated:
       'part of the content is outside the (cut off) image and was filled with zeros',
+  }),
+  ...(e.suspect && {
+    contentWarning:
+      e.suspect === 'crc'
+        ? 'the CRC-32 of the extracted content does not match the value stored in the ZIP'
+        : 'the local header in the ZIP does not match the central directory',
+  }),
+  ...(e.closed && {
+    cannotOpen:
+      e.closed === 'password'
+        ? 'encrypted with a password'
+        : 'unsupported compression method',
   }),
   ...(e.overwritten && { overwritten: true }),
   ...(e.assumed && { contiguityAssumed: true }),
@@ -1003,14 +1016,14 @@ function createTools(state: () => AppState): ToolDefinition[] {
     {
       name: 'ice_disk_add',
       description:
-        "Add an open file that is a disk image (raw/dd/img with an MBR, GPT or Apple partition map, or a single NTFS, FAT, exFAT, ext, HFS+, APFS, UFS or ISO 9660 volume, or E01) to ICE's explorer so ice_disk_list and ice_disk_open can browse it. Waits until the image is open. For a split E01, other open tabs of the same image (E02, E03…) are included.",
+        "Add an open file that is a disk image (raw/dd/img with an MBR, GPT or Apple partition map, or a single NTFS, FAT, exFAT, ext, HFS+, APFS, UFS or ISO 9660 volume, or E01) or a ZIP archive (including Office documents, APK and JAR) to ICE's explorer so ice_disk_list and ice_disk_open can browse it. Waits until the image is open. For a split E01, other open tabs of the same image (E02, E03…) are included.",
       inputSchema: { type: 'object', properties: { tab: tabArg } },
       annotations: { readOnlyHint: false, consequentialHint: false },
       async execute(args) {
         const { data } = resolveTab(args.tab);
-        if (!(await looksLikeDiskImage(data.file)))
+        if (!(await isZip(data.file)) && !(await looksLikeDiskImage(data.file)))
           throw new Error(
-            `${data.fileInfo.name} does not look like a disk image (no partition table, known filesystem or E01 header).`
+            `${data.fileInfo.name} does not look like a disk image or a ZIP (no partition table, known filesystem, E01 or ZIP header).`
           );
         const key = state().disk.addImage(data.file);
         for (let waited = 0; waited < DISK_OPEN_WAIT_MS; waited += 250) {
@@ -1067,14 +1080,12 @@ function createTools(state: () => AppState): ToolDefinition[] {
           throw new Error(
             `ICE could not read "${path}"${entry.size > DISK_OPEN_LIMIT ? ' (too large to open from this image)' : ''}.`
           );
+        // 방금 연 탭은 다음에 그릴 때 상태에 나타남
+        for (let i = 0; i < 40 && !state().tabData[tab]; i++) await sleep(25);
         return json({
           tab,
-          ...entryJson(entry),
-          // 연 뒤에 알게 되는 것 (이미지가 잘려 일부가 0으로 채워짐)
-          ...(state().tabData[tab]?.diskSource?.entry.truncated && {
-            truncated:
-              'part of the content is outside the (cut off) image and was filled with zeros',
-          }),
+          // 연 뒤에 알게 되는 것까지 (잘려 일부가 0으로 채워짐, ZIP의 CRC와 다름)
+          ...entryJson(state().tabData[tab]?.diskSource?.entry ?? entry),
           ...(entry.deleted && {
             note: entry.assumed
               ? 'Recovered from a deleted entry whose position data was lost; it was read as one contiguous run and may be wrong or partly overwritten.'

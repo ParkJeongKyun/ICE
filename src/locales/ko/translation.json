@@ -441,7 +441,14 @@
       "startCorrupt": "E01의 손상된 영역에 파티션 테이블이나 볼륨의 시작 부분이 포함되어 있습니다. 누락된 항목이 있을 수 있습니다",
       "readErrors": "이미지 획득 시 원본 디스크에서 읽지 못한 섹터가 있습니다. 해당 영역은 0 등으로 채워져 있어, 그 위치에 있던 파일의 내용은 원본과 다릅니다",
       "partitionOutside": "이미지 범위를 벗어난 파티션은 제외했습니다. 이미지가 잘렸을 수 있습니다",
-      "partitionCut": "이미지 끝을 넘는 파티션이 있습니다. 이미지가 잘려 일부 내용이 누락되었을 수 있습니다"
+      "partitionCut": "이미지 끝을 넘는 파티션이 있습니다. 이미지가 잘려 일부 내용이 누락되었을 수 있습니다",
+      "zipUnlisted": "목록에 없는 파일의 흔적이 있습니다. 목록에서만 제거했거나 숨긴 파일일 수 있습니다",
+      "zipBefore": "ZIP 앞에 다른 데이터가 있습니다",
+      "zipAfter": "ZIP 뒤에 다른 데이터가 있습니다",
+      "zipNamesCP949": "이름의 인코딩이 기록되어 있지 않아 CP949로 추정했습니다",
+      "zipNamesShift_JIS": "이름의 인코딩이 기록되어 있지 않아 Shift_JIS로 추정했습니다",
+      "zipNamesCP437": "이름의 인코딩이 기록되어 있지 않아 CP437로 추정했습니다",
+      "zipPartlyChecked": "ZIP이 커서, 목록에 없는 파일의 흔적은 일부에서만 확인했습니다"
     },
     "recovery": "내용 상태",
     "noTimeZone": "시간대 정보 없음",
@@ -539,7 +546,7 @@
     "exportSkipped": "{count}개는 내보내지 못했습니다 (사유는 manifest.csv 참고).",
     "exportCancelled": "내보내기를 취소했습니다",
     "exportBroken": "내보내지 못했습니다. 저장할 드라이브의 공간과 이미지 파일의 연결을 확인하세요",
-    "exportNoMemory": "이 브라우저에서는 E01 이미지의 파일을 한 번에 2GB까지만 내보낼 수 있습니다. 나눠서 내보내거나 Chrome·Edge를 사용하세요",
+    "exportNoMemory": "이 브라우저에서는 E01 이미지나 ZIP의 파일을 한 번에 2GB까지만 내보낼 수 있습니다. 나눠서 내보내거나 Chrome·Edge를 사용하세요",
     "exportDismiss": "닫기",
     "exportResult": "결과",
     "exportName": "ZIP 안의 이름",
@@ -627,7 +634,7 @@
     "contentAbout": "삭제된 영역과 비할당 영역을 포함해 디스크 전체를 검색합니다.",
     "contentReading": "디스크 읽는 중: {percent}% · {count}개 발견",
     "contentLocating": "파일 확인 및 압축 파일 검색 중… {count}개 발견",
-    "contentStopped": "검색이 끝까지 진행되지 않았습니다. 결과에 없더라도 디스크에 없다는 의미는 아닙니다.",
+    "contentStopped": "검색이 끝까지 진행되지 않았습니다. 결과에 없더라도 내용이 없다는 의미는 아닙니다.",
     "contentFailed": "이미지를 읽지 못해 검색을 완료하지 못했습니다.",
     "contentDamaged": "이미지가 손상되어 {size}를 읽지 못했습니다. 해당 영역의 내용은 검색되지 않습니다.",
     "contentUnread": "읽지 못한 폴더·파일이 {count}개 있습니다. 파일을 확인할 수 없거나 누락된 결과가 있을 수 있습니다.",
@@ -673,7 +680,24 @@
     "lostNone": "비할당 영역에 남은 폴더가 없습니다.",
     "lostFailed": "이미지를 읽지 못해 검색을 완료하지 못했습니다.",
     "lostCancelled": "삭제된 폴더 검색을 취소했습니다.",
-    "lostPartial": "읽지 못했거나 일부만 읽은 영역이 있습니다. 누락된 폴더나 파일이 있을 수 있습니다."
+    "lostPartial": "읽지 못했거나 일부만 읽은 영역이 있습니다. 누락된 폴더나 파일이 있을 수 있습니다.",
+    "suspect": "검증 불일치",
+    "suspectHints": {
+      "crc": "검증 불일치: 압축을 푼 내용의 CRC가 ZIP에 기록된 값과 다릅니다. 내용이 손상되었거나 변조되었을 수 있습니다.",
+      "header": "검증 불일치: 파일 앞의 헤더와 목록(중앙 디렉터리)의 정보(이름, 크기 등)가 다릅니다. 프로그램에 따라 다른 파일로 보일 수 있습니다."
+    },
+    "closedHints": {
+      "password": "암호가 설정되어 열 수 없습니다. 압축 프로그램으로 압축을 푼 뒤 여세요.",
+      "method": "지원하지 않는 압축 방식(BZip2, LZMA 등)이라 열 수 없습니다."
+    },
+    "openZipHint": "ZIP 안의 폴더와 파일을 탐색합니다",
+    "detectedZip": "ZIP 형식의 파일입니다",
+    "contentSearchZip": "ZIP 전체 내용 검색",
+    "contentAboutZip": "ZIP 안의 모든 파일을 압축을 풀어 검색합니다.",
+    "exportEncrypted": "암호가 설정됨",
+    "exportMethod": "지원하지 않는 압축 방식",
+    "pathInZip": "ZIP 내 경로",
+    "contentLimitsZip": "암호가 설정된 파일이나 ZIP 안에 든 다른 ZIP·오피스 문서의 내용은 검색되지 않습니다."
   },
   "bookmarks": {
     "removeTitle": "북마크를 삭제할까요? {name}",

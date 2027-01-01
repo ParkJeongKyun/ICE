@@ -37,6 +37,7 @@ const SILENT_DISK_ERRORS = [
   'DISK_EWF_MIXED',
   'DISK_EWF_TOO_LARGE',
   'DISK_OPEN_FAILED',
+  'ZIP_OPEN_FAILED',
 ];
 
 const newHashWorker = () =>

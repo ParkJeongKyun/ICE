@@ -220,5 +220,33 @@
   "CASE_NOT_RESUMED": {
     "title": "Could Not Open This Work",
     "message": "It is open in another tab, was already deleted, or there is no room to keep what you have open now. Try saving your current work to a file first."
+  },
+  "ZIP_OPEN_FAILED": {
+    "title": "Cannot Read the ZIP List",
+    "message": "The list of the ZIP was not found near the end of the file. The file may be cut off or damaged."
+  },
+  "ZIP_ENCRYPTED": {
+    "title": "Password-Protected File",
+    "message": "Password-protected files cannot be opened. Extract them with an archive program first."
+  },
+  "ZIP_METHOD": {
+    "title": "Unsupported Compression Method",
+    "message": "Files compressed with BZip2, LZMA and similar methods cannot be opened."
+  },
+  "ZIP_DAMAGED": {
+    "title": "Cannot Extract the File",
+    "message": "The compressed data is damaged, or its size differs from the list of the ZIP."
+  },
+  "ZIP_CRC": {
+    "title": "CRC Mismatch",
+    "message": "The CRC of the extracted content differs from the value stored in the ZIP. The content may be damaged or altered."
+  },
+  "ZIP_HEADER": {
+    "title": "ZIP Information Mismatch",
+    "message": "The header in front of the file differs from the list of the ZIP, such as its name or size."
+  },
+  "ZIP_READER_FAILED": {
+    "title": "Could Not Load the ZIP Reader",
+    "message": "Check the internet connection and open the file again. If you are connected, a new version was released, so refresh the page."
   }
 }

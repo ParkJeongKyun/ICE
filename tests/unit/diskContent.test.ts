@@ -40,6 +40,13 @@ describe('압축되거나 조각난 파일', () => {
     expect(search(text, [7, 8, 9])).toEqual([6]);
   });
 
+  it('파일이 아주 많아도 담음', () => {
+    const finder = new FileFinder(textPatterns('word', true));
+    finder.add(Array.from({ length: 300_000 }, () => hard(4)));
+    expect(finder.run(1000, () => bytes('word'), 1)).toHaveLength(1);
+    expect(finder.waiting).toBe(true);
+  });
+
   it('읽지 못한 파일은 세고 다음 파일로', () => {
     const finder = new FileFinder(textPatterns('word', true));
     finder.add([

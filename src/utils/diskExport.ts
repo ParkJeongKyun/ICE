@@ -8,6 +8,8 @@ export type ExportProblem =
   | 'exportUnreadable'
   | 'exportTruncated'
   | 'exportElsewhere'
+  | 'exportEncrypted'
+  | 'exportMethod'
   | 'exportEmpty';
 
 /** 내보낸 (또는 내보내지 못한) 파일 하나 */
@@ -94,6 +96,8 @@ export async function exportFiles(
             DISK_FILE_TOO_LARGE: 'exportTooLarge' as const,
             DISK_FILE_TRUNCATED: 'exportTruncated' as const,
             DISK_FILE_ELSEWHERE: 'exportElsewhere' as const,
+            ZIP_ENCRYPTED: 'exportEncrypted' as const,
+            ZIP_METHOD: 'exportMethod' as const,
           }[code] ?? 'exportUnreadable';
       }
     }

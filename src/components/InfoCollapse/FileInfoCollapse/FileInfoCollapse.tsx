@@ -137,7 +137,13 @@ const FileInfoCollapse: React.FC = () => {
             {source && (
               <>
                 <ContentDiv>
-                  <CellHeaderDiv>{t('diskExplorer.pathInImage')}</CellHeaderDiv>
+                  <CellHeaderDiv>
+                    {t(
+                      source.partitionInfo.fs === 'zip'
+                        ? 'diskExplorer.pathInZip'
+                        : 'diskExplorer.pathInImage'
+                    )}
+                  </CellHeaderDiv>
                   <CellBodyDiv style={{ whiteSpace: 'pre-wrap' }}>
                     {shownName(source.entry.path)}
                     {source.entry.deleted && ` (${t('diskExplorer.deleted')})`}
