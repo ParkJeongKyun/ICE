@@ -94,6 +94,7 @@ const DISK_KINDS = [
   'all',
   'file',
   'folder',
+  'picture',
   'deleted',
   'encrypted',
   'mismatch',

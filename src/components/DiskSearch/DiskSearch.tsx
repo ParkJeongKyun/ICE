@@ -5,7 +5,10 @@ import ResultGrid, {
   FolderButton,
   useGridRows,
 } from '@/components/ResultGrid/ResultGrid';
+import PictureTile from '@/components/PictureTile/PictureTile';
+import { TILE } from '@/components/PictureTile/PictureTile.styles';
 import { useOpenRow } from '@/hooks/useOpenRow';
+import { useThumbnails } from '@/hooks/useThumbnails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Select from '@/components/common/Select/Select';
 import { useTranslations } from 'next-intl';
@@ -49,8 +52,10 @@ import {
   ExportIcon,
   FileIcon,
   FolderIcon,
+  ListIcon,
   LockIcon,
   MismatchIcon,
+  TilesIcon,
   fileKind,
 } from '@/components/DiskIcons/DiskIcons';
 import {
@@ -82,6 +87,7 @@ const KINDS = [
   'all',
   'file',
   'folder',
+  'picture',
   'deleted',
   'encrypted',
   'mismatch',
@@ -90,6 +96,7 @@ const KIND_LABEL = {
   all: 'kindAll',
   file: 'kindFile',
   folder: 'kindFolder',
+  picture: 'kindPicture',
   deleted: 'kindDeleted',
   encrypted: 'kindEncrypted',
   mismatch: 'kindMismatch',
@@ -168,6 +175,8 @@ interface Conditions {
   nameTimes: boolean;
   from: string;
   to: string;
+  /** 사진·그림을 갤러리로 (아니면 목록) */
+  tiles: boolean;
 }
 const INITIAL: Conditions = {
   text: '',
@@ -178,6 +187,7 @@ const INITIAL: Conditions = {
   nameTimes: false,
   from: '',
   to: '',
+  tiles: true,
 };
 
 const SearchPanel: React.FC<{
@@ -192,7 +202,7 @@ const SearchPanel: React.FC<{
   const { config } = useConfig();
   const { timeZone } = config.ui;
   const { activeData } = useTab();
-  const { images, scans, losts, query, exporting } = useDisk();
+  const { images, scans, losts, query, exporting, readFile } = useDisk();
   const partitionName = useShownPartitionName();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => onShow(panelRef.current));
@@ -200,6 +210,8 @@ const SearchPanel: React.FC<{
   const scan = scans[imageKey];
   const { kind, sort, desc, newest, nameTimes, from, to } = conditions;
   const timeline = view === 'timeline';
+  const pictures = kind === 'picture' && !timeline;
+  const tiles = pictures && conditions.tiles;
 
   const [text, setText] = useState(conditions.text);
   useEffect(() => {
@@ -258,7 +270,14 @@ const SearchPanel: React.FC<{
   const current = results?.key === key ? results : null;
   const count = Math.min(current?.total ?? 0, MAX_ROWS);
 
-  const grid = useGridRows(count, key);
+  const grid = useGridRows(
+    count,
+    `${key}|${tiles}`,
+    true,
+    tiles ? TILE : undefined
+  );
+  // 잠금을 풀거나 다시 찾으면 같은 경로가 다른 파일일 수 있으므로 새로
+  const loader = useThumbnails(tiles ? `${imageKey}|${reach.current}` : null);
   const { cursor, first, last } = grid;
 
   // 보이는 줄이 든 쪽을 받아 옴 (조건이 바뀌면 첫 쪽부터)
@@ -517,6 +536,16 @@ const SearchPanel: React.FC<{
                 ` · ${t('chosenCount', { count: chosen.size.toLocaleString() })}`}
             </Count>
           )}
+          {pictures && (
+            <HeaderBtn
+              type="button"
+              title={t(tiles ? 'showList' : 'showTiles')}
+              aria-label={t(tiles ? 'showList' : 'showTiles')}
+              onClick={() => change({ tiles: !tiles })}
+            >
+              {tiles ? <ListIcon /> : <TilesIcon />}
+            </HeaderBtn>
+          )}
           {!timeline && (
             <HeaderBtn
               type="button"
@@ -596,6 +625,7 @@ const SearchPanel: React.FC<{
       {current && current.total > MAX_ROWS && (
         <Note>{t('rowsCapped', { count: MAX_ROWS.toLocaleString() })}</Note>
       )}
+      {current && kind === 'picture' && <Note>{t('pictureNote')}</Note>}
       {current && kind === 'mismatch' && (
         <Note>
           {t('mismatchNote')}
@@ -650,6 +680,37 @@ const SearchPanel: React.FC<{
         onKey={onKey}
         renderRow={(i) => {
           const r = rowAt(i);
+          if (tiles)
+            return r ? (
+              <PictureTile
+                key={i}
+                id={`disk-found-${i}`}
+                row={r}
+                loader={loader}
+                read={(row) => readFile(imageKey, row)}
+                aria-selected={chosen.has(i)}
+                aria-label={entryLabel(r.entry, t)}
+                title={[
+                  entryLabel(r.entry, t),
+                  shownName(r.entry.path),
+                  `${formatBytes(r.entry.size)} · ${date(r.entry, r.entry.modified)}`,
+                  ...contentHints(r.entry, t),
+                ].join('\n')}
+                $cursor={i === cursor}
+                $chosen={chosen.has(i)}
+                $active={isSourceOf(activeData?.diskSource, placeOf(r))}
+                onMouseDown={keepText}
+                onClick={(ev) => {
+                  grid.pick(i);
+                  clickRow(i, ev);
+                }}
+                onDoubleClick={() => open(r)}
+              >
+                <FolderButton onClick={() => showInFolder(r)} />
+              </PictureTile>
+            ) : (
+              <span key={i} role="gridcell" />
+            );
           if (!r)
             return (
               <Row key={i} role="row" aria-rowindex={i + 2} $columns={layout} />

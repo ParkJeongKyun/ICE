@@ -287,8 +287,9 @@
     "nameTimes": "$FILE_NAME 속성의 시각"
   },
   "exifThumbnail": {
-    "title": "썸네일",
-    "made": "파일에 썸네일 정보가 없어 ICE가 생성한 미리보기입니다"
+    "title": "EXIF 썸네일",
+    "made": "파일에 썸네일 정보가 없어 ICE가 생성한 미리보기입니다",
+    "madeTitle": "썸네일"
   },
   "map": {
     "title": "지도",
@@ -701,7 +702,13 @@
     "exportEncrypted": "암호가 설정됨",
     "exportMethod": "지원하지 않는 압축 방식",
     "pathInZip": "ZIP 내 경로",
-    "contentLimitsZip": "암호가 설정된 파일이나 ZIP 안에 든 다른 ZIP·오피스 문서의 내용은 검색되지 않습니다."
+    "contentLimitsZip": "암호가 설정된 파일이나 ZIP 안에 든 다른 ZIP·오피스 문서의 내용은 검색되지 않습니다.",
+    "kindPicture": "사진·그림",
+    "pictureNote": "확장자로 찾습니다. 확장자를 바꾼 사진은 '확장자와 내용이 다른 파일'에서 확인하세요.",
+    "showTiles": "갤러리로 보기",
+    "showList": "목록으로 보기",
+    "noPreview": "미리 보기 없음",
+    "largePicture": "너무 커서 미리 보기 없음"
   },
   "bookmarks": {
     "removeTitle": "북마크를 삭제할까요? {name}",
@@ -860,7 +867,8 @@
     "tags": "Exif 태그",
     "map": "지도",
     "structure": "Exif 구조",
-    "text": "텍스트 청크"
+    "text": "텍스트 청크",
+    "preview": "미리 보기"
   },
   "textView": {
     "empty": "빈 파일입니다.",
@@ -872,5 +880,16 @@
     "line": "이 줄 선택",
     "failed": "파일을 읽지 못했습니다",
     "retry": "다시 시도"
+  },
+  "pictureView": {
+    "title": "사진 미리 보기",
+    "fit": "화면 맞춤",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "rotated": "회전 정보 적용 (Orientation {value})",
+    "firstPage": "{count}쪽 중 첫 쪽만 표시",
+    "broken": "표시할 수 없습니다. 손상되었거나 지원하지 않는 형식입니다.",
+    "large": "1억 화소가 넘는 사진입니다. 메모리를 많이 사용합니다.",
+    "showAnyway": "표시"
   }
 }

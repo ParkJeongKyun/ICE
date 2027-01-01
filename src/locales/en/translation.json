@@ -287,8 +287,9 @@
     "nameTimes": "$FILE_NAME times"
   },
   "exifThumbnail": {
-    "title": "Thumbnail",
-    "made": "The file has no thumbnail data; this preview was made by ICE"
+    "title": "EXIF Thumbnail",
+    "made": "The file has no thumbnail data; this preview was made by ICE",
+    "madeTitle": "Thumbnail"
   },
   "map": {
     "title": "Map",
@@ -701,7 +702,13 @@
     "exportEncrypted": "Protected with a password",
     "exportMethod": "Unsupported compression method",
     "pathInZip": "Path in ZIP",
-    "contentLimitsZip": "Password-protected files, and content inside another ZIP or Office document in the ZIP, cannot be found."
+    "contentLimitsZip": "Password-protected files, and content inside another ZIP or Office document in the ZIP, cannot be found.",
+    "kindPicture": "Pictures",
+    "pictureNote": "Found by extension. For pictures with a changed extension, see 'Extension mismatch'.",
+    "showTiles": "Show as gallery",
+    "showList": "Show as list",
+    "noPreview": "No preview",
+    "largePicture": "Too large to preview"
   },
   "bookmarks": {
     "removeTitle": "Remove bookmark for {name}?",
@@ -860,7 +867,8 @@
     "tags": "Exif Tags",
     "map": "Map",
     "structure": "Exif Structure",
-    "text": "Text Chunks"
+    "text": "Text Chunks",
+    "preview": "Preview"
   },
   "textView": {
     "empty": "This file is empty.",
@@ -872,5 +880,16 @@
     "line": "Select this line",
     "failed": "The file could not be read",
     "retry": "Try Again"
+  },
+  "pictureView": {
+    "title": "Picture preview",
+    "fit": "Fit",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "rotated": "Rotation applied (Orientation {value})",
+    "firstPage": "Only the first of {count} pages is shown",
+    "broken": "Cannot be shown. The file is damaged or the format is not supported.",
+    "large": "This picture has over 100 million pixels and needs a lot of memory.",
+    "showAnyway": "Show"
   }
 }

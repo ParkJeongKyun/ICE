@@ -251,3 +251,17 @@ export const UpIcon: React.FC<Props> = ({ size = 13 }) => (
     <path d="M12 19V5M5 12l7-7 7 7" />
   </Svg>
 );
+
+/** 갤러리로 보기 */
+export const TilesIcon: React.FC<Props> = (p) => (
+  <Svg {...p}>
+    <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+  </Svg>
+);
+
+/** 목록으로 보기 */
+export const ListIcon: React.FC<Props> = (p) => (
+  <Svg {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+  </Svg>
+);

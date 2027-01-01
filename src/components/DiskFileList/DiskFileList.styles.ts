@@ -195,6 +195,11 @@ export const HeadCell = styled.button<{ $right?: boolean }>`
   }
 `;
 
+/** 바둑판의 한 줄 */
+export const TileRow = styled.div`
+  display: grid;
+`;
+
 export const Row = styled.div<{
   $columns?: Columns;
   $cursor?: boolean;

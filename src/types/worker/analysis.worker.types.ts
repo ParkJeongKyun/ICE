@@ -284,8 +284,16 @@ export interface DiskQuery {
   view: 'search' | 'timeline';
   /** 이름 (*, ? 가능), /가 있으면 경로에서 */
   text: string;
+  /** picture: 사진·그림의 확장자이거나 (내용을 확인한 색인이면) 내용이 그림인 파일 */
   /** mismatch: 확장자와 내용이 다른 파일 (파일마다 내용을 읽어 확인한 색인이 있어야 함) */
-  kind: 'all' | 'file' | 'folder' | 'deleted' | 'encrypted' | 'mismatch';
+  kind:
+    | 'all'
+    | 'file'
+    | 'folder'
+    | 'picture'
+    | 'deleted'
+    | 'encrypted'
+    | 'mismatch';
   /** 이 폴더 안만 (하위 폴더까지) */
   under?: { partition: number; path: string };
   /** 찾기의 정렬 (타임라인은 늘 시각순) */

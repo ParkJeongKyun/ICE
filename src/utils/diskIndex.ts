@@ -6,6 +6,7 @@ import type {
 } from '@/types/worker/analysis.worker.types';
 import { entryTimes, isDateOnly, TIME_KEYS, plain } from '@/utils/diskImage';
 import type { TimeZoneMode } from '@/utils/formatters';
+import { isPicture } from '@/utils/pictures';
 
 /** 색인에 담는 가장 많은 항목 수 (이보다 많으면 워커 메모리가 모자랄 수 있음) */
 const MAX_INDEXED = 2_000_000;
@@ -56,6 +57,7 @@ const KINDS: Record<DiskQuery['kind'], (e: DiskEntry) => boolean> = {
   all: () => true,
   file: (e) => !e.dir,
   folder: (e) => e.dir,
+  picture: isPicture,
   deleted: (e) => !!e.deleted,
   encrypted: (e) => !!e.encrypted,
   mismatch: (e) => !!e.mismatch,

@@ -13,9 +13,12 @@ export function useVirtualRows({
   headHeight,
   resetKey,
   visible,
+  tileWidth,
 }: {
   count: number;
   rowHeight: number;
+  /** 바둑판: 한 칸의 가장 좁은 너비 (한 줄에 들어가는 만큼 놓음, 없으면 한 줄에 하나) */
+  tileWidth?: number;
   /** 위에 붙어 있는 열 머리 줄의 높이 */
   headHeight: number;
   resetKey: string;
@@ -27,6 +30,10 @@ export function useVirtualRows({
   cursorRef.current = cursor;
   const [scrollTop, setScrollTop] = useState(0);
   const [viewHeight, setViewHeight] = useState(0);
+  const [viewWidth, setViewWidth] = useState(0);
+  const perRow = tileWidth ? Math.max(1, Math.floor(viewWidth / tileWidth)) : 1;
+  const lineOf = (i: number) => Math.floor(i / perRow);
+  const perRowRef = useRef(perRow);
 
   // 사용자가 줄을 골랐는지 (처음의 맨 윗줄은 고른 것이 아님)
   const [picked, setPicked] = useState(false);
@@ -57,18 +64,30 @@ export function useVirtualRows({
     const resized = () => {
       if (!grid.clientHeight) return; // 화면에서 숨겨짐
       // 표가 낮아져도(파일을 열면 헥스와 나란히) 보이던 고른 줄은 계속 보이게
-      const bottom = headHeight + (cursorRef.current + 1) * rowHeight;
+      const line = Math.floor(cursorRef.current / perRowRef.current);
+      const bottom = headHeight + (line + 1) * rowHeight;
       const hidden = bottom - grid.scrollTop;
       if (hidden <= height && hidden > grid.clientHeight)
         grid.scrollTop = bottom - grid.clientHeight;
       height = seen.current.height = grid.clientHeight;
       setViewHeight(height);
+      setViewWidth(grid.clientWidth);
     };
     resized();
     const observer = new ResizeObserver(resized);
     observer.observe(grid);
     return () => observer.disconnect();
   }, [resetKey, visible, headHeight, rowHeight]);
+
+  // 너비가 바뀌어 한 줄에 놓이는 수가 달라져도 보던 것이 보이게
+  useLayoutEffect(() => {
+    const before = perRowRef.current;
+    perRowRef.current = perRow;
+    const grid = gridRef.current;
+    if (!grid || before === perRow) return;
+    const top = Math.floor(grid.scrollTop / rowHeight) * before;
+    grid.scrollTop = Math.floor(top / perRow) * rowHeight;
+  }, [perRow, rowHeight]);
 
   // 고른 줄이 보이도록 스크롤 (열 머리 줄에 가리지 않게)
   const moveTo = (i: number, scroll = true) => {
@@ -78,28 +97,32 @@ export function useVirtualRows({
     setCursor(next);
     const grid = gridRef.current;
     if (!grid || !scroll) return;
-    const top = headHeight + next * rowHeight;
+    const top = headHeight + lineOf(next) * rowHeight;
     if (top < grid.scrollTop + headHeight) grid.scrollTop = top - headHeight;
     else if (top + rowHeight > grid.scrollTop + grid.clientHeight)
       grid.scrollTop = top + rowHeight - grid.clientHeight;
   };
 
-  /** ↑↓ PageUp/PageDown Home/End, 처리했으면 참 */
+  /** ↑↓ PageUp/PageDown Home/End (바둑판이면 ←→도), 처리했으면 참 */
   const moveByKey = (e: React.KeyboardEvent) => {
-    const page = Math.max(1, Math.floor(viewHeight / rowHeight) - 1);
+    const page = Math.max(1, Math.floor(viewHeight / rowHeight) - 1) * perRow;
     const to = {
-      ArrowDown: cursor + 1,
-      ArrowUp: cursor - 1,
+      ...(tileWidth && { ArrowRight: cursor + 1, ArrowLeft: cursor - 1 }),
+      // 맨 윗줄과 아랫줄에서는 그대로 (옆 칸으로 튀지 않게)
+      ArrowDown: cursor + perRow < count ? cursor + perRow : cursor,
+      ArrowUp: cursor >= perRow ? cursor - perRow : cursor,
       PageDown: cursor + page,
       PageUp: cursor - page,
       Home: 0,
       End: count - 1,
-    }[e.key];
+    }[e.key as 'Home'];
     if (to === undefined) return false;
     moveTo(to);
     return true;
   };
 
+  // 바둑판은 한 줄이 높고 그림을 읽어야 하므로 조금만 더
+  const over = tileWidth ? 1 : OVERSCAN;
   return {
     gridRef,
     cursor,
@@ -124,7 +147,7 @@ export function useVirtualRows({
       if (!picked) return;
       // 다른 곳을 보고 있었으면 끌고 오지 않음
       const grid = gridRef.current;
-      const at = grid ? (cursor + 1) * rowHeight - grid.scrollTop : 0;
+      const at = grid ? (lineOf(cursor) + 1) * rowHeight - grid.scrollTop : 0;
       moveTo(i, !!grid && at > 0 && at < grid.clientHeight);
     },
     onScroll: (e: React.UIEvent<HTMLElement>) => {
@@ -134,12 +157,14 @@ export function useVirtualRows({
     },
     first: Math.min(
       count,
-      Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN)
+      Math.max(0, Math.floor(scrollTop / rowHeight) - over) * perRow
     ),
     last: Math.min(
       count,
-      Math.ceil((scrollTop + viewHeight) / rowHeight) + OVERSCAN
+      (Math.ceil((scrollTop + viewHeight) / rowHeight) + over) * perRow
     ),
+    /** 한 줄에 놓이는 수 */
+    perRow,
   };
 }
 

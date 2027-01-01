@@ -10,6 +10,7 @@ import {
   HeaderBtn,
   RowBtn,
   ROW_HEIGHT,
+  TileRow,
 } from '@/components/DiskFileList/DiskFileList.styles';
 import { TOUCH_BAR, TOUCH_ROW } from '@/constants/touch';
 import { useCoarse } from '@/hooks/useCoarse';
@@ -34,18 +35,20 @@ export interface GridColumn {
 export const useGridRows = (
   count: number,
   resetKey: string,
-  visible = true
+  visible = true,
+  tile?: { width: number; height: number }
 ) => {
   const coarse = useCoarse();
-  const rowHeight = ROW_HEIGHT + (coarse ? TOUCH_ROW : 0);
+  const rowHeight = tile?.height ?? ROW_HEIGHT + (coarse ? TOUCH_ROW : 0);
   const rows = useVirtualRows({
     count,
     rowHeight,
     headHeight: HEAD_HEIGHT + (coarse ? TOUCH_BAR : 0),
     resetKey,
     visible,
+    tileWidth: tile?.width,
   });
-  return { ...rows, rowHeight };
+  return { ...rows, rowHeight, tiled: !!tile };
 };
 
 /** 파일 목록과 찾기 창들의 표: 보이는 줄만 그리고, 키보드로 옮겨 다님 (높이는 담은 칸의 남는 자리) */
@@ -72,7 +75,17 @@ const ResultGrid: React.FC<{
 }> = ({
   id,
   label,
-  rows: { gridRef, cursor, first, last, rowHeight, moveByKey, onScroll },
+  rows: {
+    gridRef,
+    cursor,
+    first,
+    last,
+    rowHeight,
+    perRow,
+    tiled,
+    moveByKey,
+    onScroll,
+  },
   count,
   columns,
   layout,
@@ -98,7 +111,7 @@ const ResultGrid: React.FC<{
         ref={gridRef}
         role="grid"
         aria-label={label}
-        aria-rowcount={count + 1}
+        aria-rowcount={Math.ceil(count / perRow) + 1}
         aria-multiselectable={multiselectable}
         data-detail={React.Children.toArray(children).length ? '' : undefined}
         // 고른 줄이 그려져 있을 때만 (보이는 줄만 그리므로 스크롤로 빠졌을 수 있음)
@@ -136,15 +149,43 @@ const ResultGrid: React.FC<{
         ) : (
           <div
             role="presentation"
-            style={{ height: count * rowHeight, position: 'relative' }}
+            style={{
+              height: Math.ceil(count / perRow) * rowHeight,
+              position: 'relative',
+            }}
           >
             <div
               role="rowgroup"
-              style={{ transform: `translateY(${first * rowHeight}px)` }}
+              style={{
+                transform: `translateY(${(first / perRow) * rowHeight}px)`,
+              }}
             >
-              {Array.from({ length: last - first }, (_, n) =>
-                renderRow(first + n)
-              )}
+              {tiled
+                ? Array.from(
+                    { length: Math.ceil((last - first) / perRow) },
+                    (_, line) => {
+                      const from = first + line * perRow;
+                      const length = Math.min(perRow, last - from);
+                      return (
+                        <TileRow
+                          key={from}
+                          role="row"
+                          aria-rowindex={from / perRow + 2}
+                          style={{
+                            height: rowHeight,
+                            gridTemplateColumns: `repeat(${perRow}, 1fr)`,
+                          }}
+                        >
+                          {Array.from({ length }, (_, n) =>
+                            renderRow(from + n)
+                          )}
+                        </TileRow>
+                      );
+                    }
+                  )
+                : Array.from({ length: last - first }, (_, n) =>
+                    renderRow(first + n)
+                  )}
             </div>
           </div>
         )}
