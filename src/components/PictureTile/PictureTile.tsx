@@ -40,7 +40,9 @@ const PictureTile: React.FC<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loader, partition, entry.path, empty]);
 
-  const state = entryState(entry, t);
+  const state = [entryState(entry, t), thumbnail?.cut && t('pictureCut')]
+    .filter(Boolean)
+    .join(', ');
   const problem = empty || thumbnail?.problem;
   return (
     <Tile role="gridcell" {...rest}>

@@ -4,6 +4,8 @@ import { generateThumbnailInMainThread } from './thumbnail';
 
 export interface Thumbnail {
   url?: string;
+  /** 끝 표시가 없음 (잘린 사진일 수 있음) */
+  cut?: boolean;
   /** read: 파일을 읽지 못함 */
   problem?: 'large' | 'format' | 'read';
 }
@@ -127,8 +129,8 @@ export class ThumbnailLoader {
     } catch {
       return { problem: 'read' };
     }
-    const { blob, problem, content = '' } = await this.shrink(file);
-    if (blob) return { url: URL.createObjectURL(blob) };
+    const { blob, problem, cut, content = '' } = await this.shrink(file);
+    if (blob) return { url: URL.createObjectURL(blob), cut };
     const convert = CONVERT[content];
     return problem === 'format' && convert ? { file, convert } : { problem };
   }

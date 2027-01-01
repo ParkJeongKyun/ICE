@@ -158,6 +158,54 @@ export async function readTiff(file: Blob): Promise<TiffInfo | undefined> {
   return { width, height, compression, complete, pages: seen.size };
 }
 
+const SCAN = 4 * 1024 * 1024;
+const TAIL = 64 * 1024;
+/** from부터 이 바이트들이 나오는지 (보통 끝에 있으므로 끝부터 봄) */
+async function hasBytes(file: Blob, from: number, bytes: number[]) {
+  const within = async (start: number, end: number) => {
+    const b = new Uint8Array(await file.slice(start, end).arrayBuffer());
+    for (let i = b.indexOf(bytes[0]); i >= 0; i = b.indexOf(bytes[0], i + 1))
+      if (bytes.every((v, k) => b[i + k] === v)) return true;
+    return false;
+  };
+  const tail = Math.max(from, file.size - TAIL);
+  if (await within(tail, file.size)) return true;
+  // 뒤에 다른 데이터가 붙은 사진(움직이는 사진 등)은 앞쪽에 있음
+  for (let at = from; at < tail; at += SCAN)
+    if (await within(at, Math.min(at + SCAN + bytes.length, file.size)))
+      return true;
+  return false;
+}
+
+/**
+ * 끝을 알리는 표시가 없는지: 잘렸거나 일부만 복구된 사진
+ * (브라우저는 잘린 사진도 있는 데까지 보이고 나머지를 채우므로 따로 알려야 함)
+ * JPEG, PNG, WebP만 알 수 있고, 나머지는 거짓
+ */
+export async function lacksEnd(file: Blob): Promise<boolean> {
+  const at = async (from: number, length: number) =>
+    new Uint8Array(await file.slice(from, from + length).arrayBuffer());
+  const b = await at(0, 12);
+  const text = String.fromCharCode(...b);
+  if (text.startsWith('\x89PNG'))
+    return !(await hasBytes(file, 8, [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42]));
+  if (text.startsWith('RIFF') && text.endsWith('WEBP'))
+    return new DataView(b.buffer).getUint32(4, true) + 8 > file.size;
+  if (!text.startsWith('\xff\xd8')) return false;
+  // EXIF 썸네일에도 끝 표시가 있으므로, 그림의 내용이 시작하는 곳(SOS)부터 찾음
+  // (그림의 내용에서는 FF 다음에 D9가 올 수 없음)
+  for (let pos = 2; ; ) {
+    const head = await at(pos, 4);
+    if (head.length < 4) return true;
+    if (head[0] !== 0xff) return false; // 모르는 구조: 있다 없다 하지 않음
+    if (head[1] === 0xff) pos++;
+    else if (head[1] === 0xda)
+      return !(await hasBytes(file, pos, [0xff, 0xd9]));
+    else if (head[1] === 0xd9) return false;
+    else pos += 2 + head[2] * 256 + head[3];
+  }
+}
+
 /** 풀기 전에 알아낸 크기와, TIFF면 그 정보 */
 export async function inspectPicture(file: Blob) {
   const head = new Uint8Array(await file.slice(0, PICTURE_HEAD).arrayBuffer());

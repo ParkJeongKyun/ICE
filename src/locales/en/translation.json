@@ -708,7 +708,8 @@
     "showTiles": "Show as gallery",
     "showList": "Show as list",
     "noPreview": "No preview",
-    "largePicture": "Too large to preview"
+    "largePicture": "Too large to preview",
+    "pictureCut": "end missing"
   },
   "bookmarks": {
     "removeTitle": "Remove bookmark for {name}?",
@@ -890,6 +891,7 @@
     "firstPage": "Only the first of {count} pages is shown",
     "broken": "Cannot be shown. The file is damaged or the format is not supported.",
     "large": "This picture has over 100 million pixels and needs a lot of memory.",
-    "showAnyway": "Show"
+    "showAnyway": "Show",
+    "cut": "The end of the file is missing. Blank areas are not part of the real picture."
   }
 }

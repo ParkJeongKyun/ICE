@@ -4,11 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   inspectPicture,
   isPicture,
+  lacksEnd,
   pictureSize,
   readTiff,
 } from '@/utils/pictures';
 import { ThumbnailLoader } from '@/utils/thumbnails';
-import { tiff } from '../fixtures/photo';
+import { photo, plainJpeg, tiff } from '../fixtures/photo';
 
 const convert = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/thumbnail', () => ({
@@ -118,6 +119,26 @@ describe('TIFF', () => {
     };
     expect(await large(heic(20_000, 20_000))).toBe(true);
     expect(await large(heic(4032, 3024))).toBe(false);
+  });
+});
+
+describe('끝부분이 없는 사진', () => {
+  const lacks = (b: Uint8Array) => lacksEnd(new Blob([new Uint8Array(b)]));
+  it('JPEG와 PNG의 끝 표시로 알아보고, EXIF 썸네일의 끝 표시에 속지 않음', async () => {
+    const jpg = photo(1, plainJpeg);
+    expect(await lacks(jpg)).toBe(false);
+    expect(await lacks(jpg.subarray(0, jpg.length - 2))).toBe(true);
+    // 헤더까지만 남음
+    expect(await lacks(jpg.subarray(0, 400))).toBe(true);
+    const png = fixture('sample.png');
+    expect(await lacks(png)).toBe(false);
+    expect(await lacks(png.subarray(0, png.length - 5))).toBe(true);
+  });
+  it('뒤에 다른 데이터가 길게 붙은 사진은 온전함, 모르는 형식은 모른다고 하지 않음', async () => {
+    const motion = Buffer.concat([plainJpeg, Buffer.alloc(300_000, 1)]);
+    expect(await lacks(motion)).toBe(false);
+    expect(await lacks(Buffer.from('GIF89a......'))).toBe(false);
+    expect(await lacks(new Uint8Array())).toBe(false);
   });
 });
 

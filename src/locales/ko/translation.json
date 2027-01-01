@@ -708,7 +708,8 @@
     "showTiles": "갤러리로 보기",
     "showList": "목록으로 보기",
     "noPreview": "미리 보기 없음",
-    "largePicture": "너무 커서 미리 보기 없음"
+    "largePicture": "너무 커서 미리 보기 없음",
+    "pictureCut": "끝부분 없음"
   },
   "bookmarks": {
     "removeTitle": "북마크를 삭제할까요? {name}",
@@ -890,6 +891,7 @@
     "firstPage": "{count}쪽 중 첫 쪽만 표시",
     "broken": "표시할 수 없습니다. 손상되었거나 지원하지 않는 형식입니다.",
     "large": "1억 화소가 넘는 사진입니다. 메모리를 많이 사용합니다.",
-    "showAnyway": "표시"
+    "showAnyway": "표시",
+    "cut": "파일의 끝부분이 없습니다. 빈 곳은 실제 사진이 아닙니다."
   }
 }

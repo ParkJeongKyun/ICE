@@ -147,6 +147,22 @@ test('갤러리에서 열면 미리 보기로, 내용이 다르면 사진 위에
   await expect(view(page)).toContainText(ko.diskExplorer.suspect);
 });
 
+test('끝부분이 없는 사진은 보이는 데까지 보이고 그렇다고 알림', async ({
+  page,
+}) => {
+  await page.goto('/ko');
+  await openFile(
+    page,
+    file('일부.jpg', plainJpeg.subarray(0, plainJpeg.length - 2))
+  );
+  await button(page, f.preview).click();
+  await expect(picture(page)).toBeVisible();
+  await expect(view(page)).toContainText(t.cut);
+  await openFile(page, file('온전.jpg', plainJpeg));
+  await expect(page.getByRole('img', { name: '온전.jpg' })).toBeVisible();
+  await expect(view(page)).not.toContainText(t.cut);
+});
+
 test('좁은 화면에서도 미리 보기', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/ko');
