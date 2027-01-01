@@ -39,6 +39,13 @@ const DropzoneWrapper: React.FC<DropzoneWrapperProps> = ({ children }) => {
 
   // 🎯 Dropzone 설정: 파일 드롭 시 useOpenFiles로 처리
   // ⚠️ 분석 중일 때는 드롭 비활성화 (WASM 워커는 순차 실행만 가능)
+  const disabled = isAnalysisProcessing || isDropping;
+  // 꺼져 있는 동안 놓은 파일을 브라우저가 열면서 ICE를 벗어나지 않게 (글을 끌어 옮기는 것은 그대로)
+  const refuse = (e: React.DragEvent) => {
+    if (!disabled || !e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  };
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: async (acceptedFiles) => {
       if (isDropping) return; // 이미 처리 중이면 무시
@@ -56,13 +63,17 @@ const DropzoneWrapper: React.FC<DropzoneWrapperProps> = ({ children }) => {
         setIsDropping(false);
       }
     },
-    disabled: isAnalysisProcessing || isDropping, // 처리 중에는 드롭 불가
+    disabled, // 처리 중에는 드롭 불가
     noClick: true, // 클릭으로는 파일 선택 안 되도록 (기존 Open 버튼 사용)
     noKeyboard: true,
   });
 
   return (
-    <DropzoneRoot {...getRootProps()}>
+    <DropzoneRoot
+      {...getRootProps()}
+      onDragOverCapture={refuse}
+      onDropCapture={refuse}
+    >
       <input
         {...getInputProps()}
         ref={inputRef}
