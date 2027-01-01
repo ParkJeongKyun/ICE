@@ -147,6 +147,7 @@ test('디스크 이미지 안의 ZIP: 키보드로 펼치고, 필터와 내용 �
 
   // 검색할 이미지에 어디의 것인지
   await item(page, 'a.txt').click();
+  await expect(page.getByRole('tab', { name: 'a.txt' })).toBeVisible();
   await page.getByRole('button', { name: t.searchAll }).click();
   await expect(
     page.getByRole('combobox', { name: t.searchImage })
@@ -188,4 +189,83 @@ test('검색에서 연 ZIP도 그 자리까지 펼쳐 보이고, 더 보기 뒤�
   await page.getByRole('button', { name: t.collapseAll }).click();
   await page.getByRole('searchbox', { name: t.filter }).fill('f399');
   await expect(item(page, 'f399.txt')).toBeVisible();
+});
+
+test('기록의 위치는 바깥 이미지부터 적히고, 다시 열면 북마크가 안의 ZIP까지 펼쳐 엶', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  const download = async (button: string) => {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: button, exact: true }).click(),
+    ]);
+    return { name: file.suggestedFilename(), path: await file.path() };
+  };
+  const notes = page.getByRole('tab', {
+    name: ko.bookmarks.notes,
+    exact: true,
+  });
+  await page.goto('/ko');
+  await openFile(page, outer);
+  await item(page, '자료').click();
+  await unfold(page, '안.zip');
+  await item(page, '사진').click();
+  await item(page, 'a.txt').click();
+  await expect(page.getByRole('tab', { name: 'a.txt' })).toBeVisible();
+  const place = 'outer.zip › /자료/안.zip';
+
+  await notes.click();
+  await page
+    .getByRole('button', { name: ko.bookmarks.addFile, exact: true })
+    .click();
+  await page.locator('#case-memo-button').click();
+  const memo = page.getByRole('dialog', { name: ko.bookmarks.memo });
+  await memo.getByRole('button', { name: ko.bookmarks.insertPlace }).click();
+  await expect(
+    memo.getByRole('textbox', { name: ko.bookmarks.memo })
+  ).toHaveValue(`${place} › /사진/a.txt`);
+  await page.keyboard.press('Escape');
+  const report = await download(ko.bookmarks.exportHtml);
+  const html = readFileSync(report.path, 'utf8');
+  expect(html).toContain(`${place} › /사진/a.txt`);
+
+  const exported = await download(t.exportFolder);
+  // (맥의 사파리는 한글을 자모로 풀어 돌려줌)
+  expect(exported.name.normalize()).toBe('outer.zip-안.zip-files.zip');
+  // export-info.txt는 압축하지 않고 담으므로 그대로 읽힘
+  expect(readFileSync(exported.path).toString()).toContain(
+    `${t.takenFrom}: ${place}\r\n`
+  );
+
+  // 새로 고친 뒤 바깥 이미지만 다시 열어도 됨
+  await page.reload();
+  await page.getByRole('button', { name: ko.bookmarks.resume }).click();
+  await openFile(page, outer);
+  await expect(item(page, '자료')).toBeVisible();
+  await notes.click();
+  await page
+    .getByRole('list', { name: ko.bookmarks.title })
+    .getByRole('button', { name: 'a.txt', exact: true })
+    .click();
+  await expect(page.getByRole('tab', { name: 'a.txt' })).toBeVisible();
+  await expect(crumbs(page, '/사진/a.txt').first()).toHaveText(
+    /outer\.zip›자료›안\.zip›사진›a\.txt/
+  );
+
+  await expect(item(page, 'a.txt')).toHaveAttribute('aria-level', '5');
+
+  // 바깥을 빼면 안에서 펼친 것도 빠진다고 알림 (분석하는 동안에는 단추가 잠깐 잠김)
+  await expect(async () => {
+    await item(page, 'outer.zip').hover();
+    await item(page, 'outer.zip')
+      .getByRole('button', { name: t.remove })
+      .click({ timeout: 2000 });
+    await expect(page.getByRole('dialog')).toContainText(
+      '안에서 펼친 이미지 1개도 함께 제거됩니다.',
+      { timeout: 2000 }
+    );
+  }).toPass();
 });

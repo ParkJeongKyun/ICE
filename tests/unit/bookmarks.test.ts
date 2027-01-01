@@ -4,12 +4,14 @@ import type { TabData } from '@/types';
 import {
   bookmarkKey,
   createBookmark,
+  findBookmarkImages,
   findBookmarkTab,
   mergeMemo,
   parseBookmarks,
   sameBytes,
   serializeBookmarks,
 } from '@/utils/bookmarks';
+import { placeText, type ImagePlace } from '@/utils/places';
 import { reportHtml, toCsv } from '@/utils/report';
 
 const tab = (disk?: object) =>
@@ -200,6 +202,83 @@ it('sameBytes: 북마크할 때와 내용이 다르면 알아봄', async () => {
   });
   expect(await sameBytes(b, new File(['0123456789'], 'a.txt'))).toBe(true);
   expect(await sameBytes(b, new File(['01x3456789'], 'a.txt'))).toBe(false);
+});
+
+describe('다른 이미지 안에서 펼친 이미지의 파일', () => {
+  const zip = (image: string, path: string): ImagePlace => ({
+    image,
+    imageSize: 500,
+    partition: { index: 0, fs: 'zip' },
+    path,
+  });
+  const disk: ImagePlace = {
+    image: 'disk.img',
+    partition: { index: 1, fs: 'ntfs', label: 'C' },
+    path: '/자료/안.zip',
+  };
+  const inside = (within: ImagePlace[]) =>
+    createBookmark(
+      tab({
+        ...source({}),
+        imageName: '안.zip',
+        partition: 0,
+        partitionInfo: { index: 0, fs: 'zip', start: 0, size: 1, type: '' },
+      }),
+      undefined,
+      1000,
+      within
+    );
+
+  it('위치는 맨 바깥 이미지부터, ZIP에는 볼륨 없이', () => {
+    const name = (p: { label?: string; fs: string }) =>
+      `${p.label} · ${p.fs.toUpperCase()}`;
+    const { disk: at } = inside([disk]);
+    expect(placeText([disk, at!], name)).toBe(
+      'disk.img › C · NTFS › /자료/안.zip › /x/a.txt'
+    );
+    expect(placeText([zip('겉.zip', '/안.zip'), at!], name)).toBe(
+      '겉.zip › /안.zip › /x/a.txt'
+    );
+  });
+
+  it('저장했다 불러와도 같고, 바깥 자리가 틀리면 그 항목을 뺌', () => {
+    const b = inside([disk]);
+    const info = { name: '', author: '', memo: '' };
+    const load = (within: unknown) =>
+      parseBookmarks(
+        JSON.stringify({
+          ...JSON.parse(serializeBookmarks([b], info)),
+          bookmarks: [{ ...b, disk: { ...b.disk, within } }],
+        })
+      );
+    expect(load([disk]).bookmarks[0].disk?.within).toEqual([disk]);
+    // 직접 연 이미지의 것과 예전에 저장한 것에는 없음
+    expect(load(undefined).bookmarks[0].disk).not.toHaveProperty('within');
+    for (const bad of ['disk.img', [{ ...disk, path: 1 }], [disk, null]])
+      expect(load(bad)).toMatchObject({ bookmarks: [], skipped: 1 });
+  });
+
+  it('이름과 크기가 같은 ZIP이 여러 곳에 있으면 적힌 자리의 것만', () => {
+    const images = ['k1', 'k2', 'k3'].map((key) => ({
+      key,
+      file: new File([], '안.zip'),
+      info: { size: 1000 },
+    })) as unknown as DiskImage[];
+    const outer: Record<string, ImagePlace[]> = {
+      k1: [{ ...disk, path: '/다른/안.zip' }],
+      k2: [disk],
+      k3: [],
+    };
+    const keys = (within: ImagePlace[]) =>
+      findBookmarkImages(
+        inside(within),
+        images,
+        undefined,
+        (k) => outer[k]
+      ).map((i) => i.key);
+    expect(keys([disk])).toEqual(['k2']);
+    expect(keys([zip('disk.img', '/없음.zip')])).toEqual([]);
+  });
 });
 
 describe('사건 메모', () => {

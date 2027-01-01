@@ -37,6 +37,7 @@ import {
   isZip,
   looksLikeDiskImage,
   markPartial,
+  parentPath,
   pathCrumbs,
   readDiskFile,
   sameEwfImage,
@@ -55,6 +56,7 @@ import type {
   DiskSecret,
   DiskUnlockResult,
 } from '@/types/worker/analysis.worker.types';
+import { placeText, type ImagePlace } from '@/utils/places';
 import { shownName } from '@/utils/shownName';
 
 /** 탐색기에 열린 디스크 이미지 (info가 없으면 여는 중) */
@@ -107,6 +109,20 @@ export const isSourceOf = (source: DiskSource | undefined, place: DiskPlace) =>
   source.partition === place.partition &&
   source.entry.path === place.path;
 
+/** 적힌 자리의 맨 바깥 이미지로 볼 수 있는 것들 */
+export const outermostOf = (
+  places: ImagePlace[],
+  images: DiskImage[],
+  outerOf: (key: string) => DiskSource | undefined
+) =>
+  images.filter(
+    (i) =>
+      !!i.info &&
+      !outerOf(i.key) &&
+      i.file.name === places[0]?.image &&
+      (!places[0].imageSize || places[0].imageSize === i.info.size)
+  );
+
 // 세션을 잃은 오류: 워커가 다시 시작되어 세션이 사라졌거나,
 // 다른 작업이 시간 제한을 넘겨 워커를 다시 시작하는 바람에 대기 중이던 요청이 함께 끝남
 const lostSession = (err: unknown) =>
@@ -144,6 +160,16 @@ interface DiskContextType {
   originOf: (file: File) => DiskSource | undefined;
   /** 이 이미지가 든 바깥 이미지의 자리 (바깥 이미지가 탐색기에 있을 때) */
   outerOf: (imageKey: string) => DiskSource | undefined;
+  /** 이 이미지가 든 바깥 자리들 (맨 바깥부터, 직접 연 이미지면 빈 목록) */
+  outerPlaces: (imageKey: string) => ImagePlace[];
+  /** 바깥 이미지의 이름부터 ("disk.img › 안.zip") */
+  imageLabel: (imageKey: string) => string;
+  /** 저장할 파일의 이름 앞부분 ("disk.img-안.zip") */
+  imageFileName: (imageKey: string) => string;
+  /** 이 이미지 안에서 펼친 이미지의 수 (그 안의 것까지) */
+  insideCount: (imageKey: string) => number;
+  /** 바깥 이미지가 탐색기에 있으면 적힌 자리를 따라 펼침, 찾지 못하면 null */
+  openPlaces: (places: ImagePlace[]) => Promise<string | null>;
   /** 이 자리의 파일을 탐색기에서 펼친 것 (ZIP, 디스크 이미지) */
   insideOf: (place: DiskPlace) => DiskImage | undefined;
   /** 이 자리의 ZIP을 꺼내 그 자리에서 펼침 (이미 펼쳤으면 그것), 열지 못하면 null */
@@ -781,6 +807,36 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
     const from = image && sources.current.get(image.file);
     return list.some((i) => i.key === from?.imageKey) ? from : undefined;
   }, []);
+  const outerPlaces = useCallback(
+    (key: string) => {
+      const places: ImagePlace[] = [];
+      for (let at = outerOf(key); at; at = outerOf(at.imageKey)) {
+        const { index, fs, label, unlocked } = at.partitionInfo;
+        const { imageKey } = at;
+        places.unshift({
+          image: at.imageName,
+          imageSize: imagesRef.current.find((i) => i.key === imageKey)?.info
+            ?.size,
+          partition: { index, fs, label, unlocked },
+          path: at.entry.path,
+        });
+      }
+      return places;
+    },
+    [outerOf]
+  );
+  const imageLabel = useCallback(
+    (key: string) =>
+      [
+        ...outerPlaces(key).map((p) => p.image),
+        imagesRef.current.find((i) => i.key === key)?.file.name ?? '',
+      ].join(' › '),
+    [outerPlaces]
+  );
+  const imageFileName = useCallback(
+    (key: string) => imageLabel(key).replaceAll(' › ', '-'),
+    [imageLabel]
+  );
   const insideOf = useCallback(
     (place: DiskPlace) =>
       imagesRef.current.find((i) =>
@@ -812,6 +868,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         return false;
       }),
     [images, outerOf]
+  );
+
+  const insideCount = useCallback(
+    (key: string) => withInside(key).length - 1,
+    [withInside]
   );
 
   const tabsOf = useCallback(
@@ -982,7 +1043,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const read = useCallback(
     async (place: DiskPlace, entry: DiskEntry) => {
-      const image = imageOf(place.imageKey);
+      const image = latestImage(place.imageKey);
       if (!image?.info) return null;
       if (entry.elsewhere) {
         eventBus.emit('toast', { code: 'DISK_FILE_ELSEWHERE' });
@@ -1026,7 +1087,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
         setReading((n) => n - 1);
       }
     },
-    [getDiskManager, imageOf, withSession]
+    [getDiskManager, latestImage, withSession]
   );
 
   // 내보내기는 읽지 못한 파일을 목록에 모아 알리므로, 파일마다 알림을 띄우지 않음
@@ -1065,7 +1126,8 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
   const { exporting, startExport, cancelExport, dismissExport } = useDiskExport(
     latestImage,
     readQuietly,
-    createHashManager
+    createHashManager,
+    imageFileName
   );
 
   const verify = useCallback(
@@ -1177,7 +1239,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       if (pending) return pending;
 
       const run = async () => {
-        const image = imageOf(place.imageKey);
+        const image = latestImage(place.imageKey);
         const part = image?.info?.partitions.find(
           (p) => p.index === place.partition
         );
@@ -1198,7 +1260,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       opening.current.set(key, tab);
       return tab;
     },
-    [tabData, setActiveKey, imageOf, read, processFile]
+    [tabData, setActiveKey, latestImage, read, processFile]
   );
 
   const unpacking = useRef(new Map<string, Promise<string | null>>());
@@ -1210,7 +1272,7 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       const run = async () => {
         const inside = insideOf(place);
         if (inside) return inside.key;
-        const image = imageOf(place.imageKey);
+        const image = latestImage(place.imageKey);
         const part = image?.info?.partitions.find(
           (p) => p.index === place.partition
         );
@@ -1248,7 +1310,32 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       unpacking.current.set(key, opened);
       return opened;
     },
-    [insideOf, imageOf, read]
+    [insideOf, latestImage, read]
+  );
+
+  const openPlaces = useCallback(
+    async (places: ImagePlace[]) => {
+      /** 다 열릴 때까지 기다림 (탐색기에서 뺐거나 열지 못했으면 null) */
+      const ready = async (key: string) => {
+        for (;;) {
+          const image = latestImage(key);
+          if (!image || image.missing) return null;
+          if (image.info) return image;
+          await new Promise((done) => setTimeout(done, 50));
+        }
+      };
+      const outermost = outermostOf(places, imagesRef.current, outerOf);
+      let key = outermost.length === 1 ? outermost[0].key : null;
+      for (const { partition, path } of places) {
+        if (!key || !(await ready(key))) return null;
+        const place = { imageKey: key, partition: partition.index, path };
+        const folder = await listFolder({ ...place, path: parentPath(path) });
+        const entry = folder?.find((e) => e.path === path && !e.dir);
+        key = entry ? await openInside(place, entry) : null;
+      }
+      return key && ((await ready(key))?.key ?? null);
+    },
+    [latestImage, outerOf, listFolder, openInside]
   );
 
   const download = useCallback(
@@ -1274,6 +1361,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       removeFile,
       originOf,
       outerOf,
+      outerPlaces,
+      imageLabel,
+      imageFileName,
+      insideCount,
+      openPlaces,
       insideOf,
       openInside,
       tabsOf,
@@ -1330,6 +1422,11 @@ export const DiskProvider: React.FC<{ children: React.ReactNode }> = ({
       removeFile,
       originOf,
       outerOf,
+      outerPlaces,
+      imageLabel,
+      imageFileName,
+      insideCount,
+      openPlaces,
       insideOf,
       openInside,
       tabsOf,
@@ -1459,6 +1556,15 @@ export const useCrumbs = () => {
       );
     },
     [outerOf, partitionName]
+  );
+};
+
+/** 기록에 적는 위치: 맨 바깥 이미지부터 */
+export const usePlaceText = () => {
+  const partitionName = usePartitionName();
+  return useCallback(
+    (places: ImagePlace[]) => placeText(places, partitionName),
+    [partitionName]
   );
 };
 

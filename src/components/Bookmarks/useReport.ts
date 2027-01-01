@@ -5,6 +5,7 @@ import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
 import {
   useDisk,
   usePartitionName,
+  usePlaceText,
   useImageNotes,
 } from '@/contexts/DiskContext/DiskContext';
 import { useVerificationText } from '@/hooks/useVerificationText';
@@ -41,7 +42,8 @@ export function useReport() {
   const tDisk = useTranslations('diskExplorer');
   const locale = useLocale();
   const { config } = useConfig();
-  const { images, verifications, originOf } = useDisk();
+  const { images, verifications, outerPlaces } = useDisk();
+  const placeText = usePlaceText();
   const { imagesOf } = useBookmarks();
   const partitionName = usePartitionName();
   const imageNotes = useImageNotes();
@@ -65,16 +67,9 @@ export function useReport() {
   const place = useCallback(
     (b: Bookmark) =>
       shownName(
-        b.disk
-          ? `${b.disk.image} › ${partitionName({
-              ...b.disk.partition,
-              start: 0,
-              size: 0,
-              type: '',
-            })} › ${b.disk.path}`
-          : b.file.name
+        b.disk ? placeText([...(b.disk.within ?? []), b.disk]) : b.file.name
       ),
-    [partitionName]
+    [placeText]
   );
 
   const dump = useCallback(
@@ -107,7 +102,16 @@ export function useReport() {
       const absent = new Map(
         bookmarks.flatMap((b) =>
           b.disk && !imagesOf(b).some((i) => i.info)
-            ? [[`${b.disk.image}|${b.disk.imageSize}`, b.disk] as const]
+            ? [
+                [
+                  JSON.stringify([
+                    b.disk.image,
+                    b.disk.imageSize,
+                    b.disk.within?.map((p) => p.path),
+                  ]),
+                  b.disk,
+                ] as const,
+              ]
             : []
         )
       );
@@ -131,7 +135,7 @@ export function useReport() {
               ...opened.map((image) => {
                 const check = verifications[image.key];
                 const checked = check && 'md5' in check ? check : undefined;
-                const from = originOf(image.file);
+                const outer = outerPlaces(image.key);
                 const { unlocked, cautions } = imageNotes(image.info);
                 const skipped = (image.info?.partitions ?? []).filter((p) =>
                   skipsDeleted(p.fs)
@@ -141,10 +145,7 @@ export function useReport() {
                   rows: present([
                     [
                       t('takenFrom'),
-                      from &&
-                        shownName(
-                          `${from.imageName} › ${partitionName(from.partitionInfo)} › ${from.entry.path}`
-                        ),
+                      outer.length > 0 && shownName(placeText(outer)),
                     ],
                     [
                       tDisk('size'),
@@ -189,6 +190,10 @@ export function useReport() {
               ...[...absent.values()].map((disk) => ({
                 title: shownName(disk.image),
                 rows: present([
+                  [
+                    t('takenFrom'),
+                    disk.within && shownName(placeText(disk.within)),
+                  ],
                   [tDisk('size'), disk.imageSize && getBytes(disk.imageSize)],
                   [tDisk('verify'), t('imageNotOpen')],
                 ]),
@@ -233,7 +238,8 @@ export function useReport() {
       imagesOf,
       locale,
       numberBase,
-      originOf,
+      outerPlaces,
+      placeText,
       partitionName,
       place,
       state,

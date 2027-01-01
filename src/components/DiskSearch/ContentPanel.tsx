@@ -46,7 +46,14 @@ const ContentPanel: React.FC<{
   const t = useTranslations('diskExplorer');
   const tSearch = useTranslations('searcher');
   const { config } = useConfig();
-  const { images, contents, findContent, cancelContent, showFile } = useDisk();
+  const {
+    images,
+    contents,
+    findContent,
+    cancelContent,
+    showFile,
+    imageFileName,
+  } = useDisk();
   const partitionName = useShownPartitionName();
   const showRange = useShowRange();
   const { kind, matchCase, patterns, problem } = pattern;
@@ -192,7 +199,7 @@ const ContentPanel: React.FC<{
     ]);
     saveFile(
       new Blob([CSV_BOM, lines], { type: 'text/csv' }),
-      `${image.file.name}-content${incomplete ? '-incomplete' : ''}.csv`
+      `${imageFileName(imageKey)}-content${incomplete ? '-incomplete' : ''}.csv`
     );
   };
 

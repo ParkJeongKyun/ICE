@@ -10,7 +10,7 @@ import XIcon from '@/components/common/Icons/XIcon';
 import { InlineButton } from '@/components/InfoCollapse/InfoCollapse.styles';
 import { useBookmarks } from '@/contexts/BookmarkContext/BookmarkContext';
 import { useConfig } from '@/contexts/ConfigContext/ConfigContext';
-import { usePartitionName } from '@/contexts/DiskContext/DiskContext';
+import { useDisk, usePlaceText } from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { COARSE } from '@/constants/touch';
 import { useFloatingWindow } from '@/hooks/useFloatingWindow';
@@ -45,7 +45,8 @@ const InsertPlace: React.FC<{ insert: (text: string) => void }> = ({
   const t = useTranslations('bookmarks');
   const { activeData } = useTab();
   const { config } = useConfig();
-  const partitionName = usePartitionName();
+  const placeText = usePlaceText();
+  const { outerPlaces } = useDisk();
   const range = useSelectedRange();
 
   const place = () => {
@@ -54,7 +55,14 @@ const InsertPlace: React.FC<{ insert: (text: string) => void }> = ({
     // 기록에 남는 글이므로 숨은 문자는 드러내 적음
     const path = shownName(
       disk
-        ? `${disk.imageName} › ${partitionName(disk.partitionInfo)} › ${disk.entry.path}`
+        ? placeText([
+            ...outerPlaces(disk.imageKey),
+            {
+              image: disk.imageName,
+              partition: disk.partitionInfo,
+              path: disk.entry.path,
+            },
+          ])
         : file.name
     );
     insert(

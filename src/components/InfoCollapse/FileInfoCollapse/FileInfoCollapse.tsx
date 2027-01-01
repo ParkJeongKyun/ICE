@@ -38,11 +38,14 @@ const FileInfoCollapse: React.FC = () => {
   const recovery = source
     ? contentHints(source.entry, (key) => t(`diskExplorer.${key}`))
     : [];
-  const { imageFor } = useDisk();
+  const { imageFor, insideOf } = useDisk();
   const file = activeData?.file;
 
   // 이 탭이 탐색기에 추가한 이미지 파일 자체인지 (안에서 연 파일은 diskSource로 따로 보임)
-  const explorerImage = imageFor({ file });
+  // (안에서 펼친 것은 탭의 것과 File이 다르므로 자리로)
+  const explorerImage =
+    imageFor({ file }) ??
+    (source && insideOf({ ...source, path: source.entry.path }));
   // 탐색기에 연 E01이면 취득할 때 기록한 정보 (사건 번호, 조사관, MD5…)
   const evidence = ewfDetails(explorerImage?.info?.info);
 

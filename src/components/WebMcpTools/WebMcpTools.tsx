@@ -355,7 +355,6 @@ function createTools(state: () => AppState): ToolDefinition[] {
     return entry;
   };
 
-  /** 탐색기의 디스크 이미지 목록 (파티션, 파일시스템, 상태) */
   /** 다른 이미지 안에서 꺼낸 것이면 그 자리 */
   const insideJson = (outer?: DiskSource) =>
     outer && {
@@ -365,6 +364,7 @@ function createTools(state: () => AppState): ToolDefinition[] {
         path: outer.entry.path,
       },
     };
+  /** 탐색기의 디스크 이미지 목록 (파티션, 파일시스템, 상태) */
   const imagesJson = (image?: unknown) => {
     const { disk } = state();
     const name = typeof image === 'string' ? image : '';

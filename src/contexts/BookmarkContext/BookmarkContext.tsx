@@ -8,7 +8,11 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useDisk, type DiskImage } from '@/contexts/DiskContext/DiskContext';
+import {
+  outermostOf,
+  useDisk,
+  type DiskImage,
+} from '@/contexts/DiskContext/DiskContext';
 import { useTab } from '@/contexts/TabDataContext/TabDataContext';
 import { useCaseDraft } from '@/hooks/useCaseDraft';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
@@ -108,7 +112,17 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { tabData, activeKey } = useTab();
-  const { images, files, showFile, listFolder, openFile } = useDisk();
+  const {
+    images,
+    files,
+    showFile,
+    listFolder,
+    openFile,
+    outerOf,
+    outerPlaces,
+    openPlaces,
+    reveal,
+  } = useDisk();
   const { hashManager } = useWorker();
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [info, setInfoState] = useState<CaseInfo>({
@@ -255,13 +269,14 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const imagesOf = useCallback(
-    (b: Bookmark) => findBookmarkImages(b, images, links.current.get(b.id)),
-    [images]
+    (b: Bookmark) =>
+      findBookmarkImages(b, images, links.current.get(b.id), outerPlaces),
+    [images, outerPlaces]
   );
   const tabOf = useCallback(
     (b: Bookmark) =>
-      findBookmarkTab(b, tabData, images, links.current.get(b.id)),
-    [tabData, images]
+      findBookmarkTab(b, tabData, images, links.current.get(b.id), outerPlaces),
+    [tabData, images, outerPlaces]
   );
 
   const add = useCallback(
@@ -300,7 +315,8 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
         ...createBookmark(
           data,
           range && { ...range, bytes },
-          images.find((i) => i.key === imageKey)?.info?.size
+          images.find((i) => i.key === imageKey)?.info?.size,
+          imageKey ? outerPlaces(imageKey) : []
         ),
         note,
       };
@@ -309,7 +325,7 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
       if (file.size <= AUTO_HASH_BYTES) void hash(bookmark, file);
       return 'added';
     },
-    [tabData, activeKey, images, change, hash, tabOf]
+    [tabData, activeKey, images, change, hash, tabOf, outerPlaces]
   );
 
   /** 탭을 닫았어도 탐색기에 남은 일반 파일 (둘 이상이면 어느 것인지 알 수 없음) */
@@ -324,8 +340,15 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const canOpen = useCallback(
     (b: Bookmark) =>
-      !!tabOf(b) || (b.disk ? imagesOf(b).length === 1 : !!listedFile(b)),
-    [tabOf, imagesOf, listedFile]
+      !!tabOf(b) ||
+      (b.disk
+        ? imagesOf(b).length === 1 ||
+          // 안의 이미지를 아직 펼치지 않았어도 바깥 이미지가 있으면 펼쳐서 감
+          (!imagesOf(b).length &&
+            !!b.disk.within &&
+            outermostOf(b.disk.within, images, outerOf).length === 1)
+        : !!listedFile(b)),
+    [tabOf, imagesOf, listedFile, images, outerOf]
   );
   const open = useCallback(
     async (b: Bookmark) => {
@@ -337,16 +360,36 @@ export const BookmarkProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       const { disk } = b;
       const found = imagesOf(b);
-      if (found.length !== 1) return null;
+      const imageKey =
+        found.length === 1
+          ? found[0].key
+          : !found.length && disk.within
+            ? await openPlaces(disk.within)
+            : null;
+      if (!imageKey) return null;
       const at = {
-        imageKey: found[0].key,
+        imageKey,
         partition: disk.partition.index,
       };
       const folder = await listFolder({ ...at, path: parentPath(disk.path) });
       const entry = folder?.find((e) => isBookmarkEntry(b, e));
-      return entry ? openFile({ ...at, path: entry.path }, entry) : null;
+      if (!entry) return null;
+      const place = { ...at, path: entry.path };
+      const opened = await openFile(place, entry);
+      // 여기서 펼친 이미지는 탐색기에서도 그 자리까지 보이게
+      if (opened && !found.length) reveal(place, false);
+      return opened;
     },
-    [tabOf, imagesOf, listFolder, openFile, listedFile, showFile]
+    [
+      tabOf,
+      imagesOf,
+      listFolder,
+      openFile,
+      listedFile,
+      showFile,
+      openPlaces,
+      reveal,
+    ]
   );
 
   const setInfo = useCallback((part: Partial<CaseInfo>) => {

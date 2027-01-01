@@ -161,7 +161,12 @@ const Bookmarks: React.FC = () => {
                 {!canOpen(b) && (
                   <Detail>
                     {t('openToJump', {
-                      name: shownName(b.disk?.image ?? b.file.name),
+                      // 안에서 꺼낸 것이면 사용자가 가진 파일은 맨 바깥 이미지
+                      name: shownName(
+                        b.disk?.within?.[0].image ??
+                          b.disk?.image ??
+                          b.file.name
+                      ),
                     })}
                   </Detail>
                 )}

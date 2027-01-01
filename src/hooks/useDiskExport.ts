@@ -65,7 +65,8 @@ const NONE = {
 export function useDiskExport(
   imageOf: (key: string) => DiskImage | undefined,
   read: (image: DiskImage, row: DiskQueryRow) => Promise<File>,
-  createHashManager: () => WorkerManager
+  createHashManager: () => WorkerManager,
+  nameOf: (key: string) => string
 ) {
   const [exporting, setExporting] = useState<DiskExport | null>(null);
   // 진행 중인 내보내기 (stop: 기다리던 일을 바로 그만두게 함, 저장하는 중이면 없음)
@@ -138,7 +139,7 @@ export function useDiskExport(
         return { ...sum, status: 'done' };
       };
       try {
-        sink = await openSink(`${image.file.name}-files.zip`, saveFile);
+        sink = await openSink(`${nameOf(imageKey)}-files.zip`, saveFile);
         if (!sink) return;
         show({ ...NONE, status: 'preparing' });
         const cancelled = new Promise<Partial<DiskExport>>((resolve) => {
@@ -166,7 +167,7 @@ export function useDiskExport(
         running.current = null;
       }
     },
-    [createHashManager, imageOf, read]
+    [createHashManager, imageOf, nameOf, read]
   );
 
   const dismissExport = useCallback(() => setExporting(null), []);

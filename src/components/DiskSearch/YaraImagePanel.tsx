@@ -48,7 +48,7 @@ const YaraImagePanel: React.FC<{
   const t = useTranslations('yara');
   const tDisk = useTranslations('diskExplorer');
   const { config } = useConfig();
-  const { images, losts } = useDisk();
+  const { images, losts, imageFileName } = useDisk();
   const { ready, imageScans, scanImage, cancelImage } = useYara();
   const { found } = useExportFiles(imageKey);
   const table = useEntryTable();
@@ -132,7 +132,7 @@ const YaraImagePanel: React.FC<{
     ]);
     saveFile(
       new Blob([CSV_BOM, lines], { type: 'text/csv' }),
-      `${image.file.name}-yara${incomplete ? '-incomplete' : ''}.csv`
+      `${imageFileName(imageKey)}-yara${incomplete ? '-incomplete' : ''}.csv`
     );
   };
 

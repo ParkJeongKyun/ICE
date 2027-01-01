@@ -200,6 +200,7 @@ const DiskTree: React.FC = () => {
     outerOf,
     insideOf,
     openInside,
+    insideCount,
   } = useDisk();
   // 꺼내는 중인 ZIP
   const [opening, setOpening] = useState<ReadonlySet<string>>(new Set());
@@ -1051,6 +1052,7 @@ const DiskTree: React.FC = () => {
                 }),
                 text: t('removeText', {
                   count: tabsOf(closing.image.key).length,
+                  inside: insideCount(closing.image.key),
                 }),
                 onConfirm: () => removeImage(closing.image.key),
               }
@@ -1060,6 +1062,7 @@ const DiskTree: React.FC = () => {
                   count: Object.values(tabData).filter(
                     (tab) => tab.file === closing.file
                   ).length,
+                  inside: 0,
                 }),
                 onConfirm: () => removeFile(closing.file),
               })}

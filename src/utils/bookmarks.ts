@@ -1,3 +1,4 @@
+import { samePlaces, type ImagePlace } from '@/utils/places';
 import type { DiskImage } from '@/contexts/DiskContext/DiskContext';
 import type { TabData } from '@/types';
 import type {
@@ -38,7 +39,9 @@ export interface Bookmark {
     image: string;
     /** 디스크 크기: 이름이 같은 다른 이미지와 구별 */
     imageSize?: number;
-    partition: Pick<DiskPartition, 'index' | 'fs' | 'label' | 'unlocked'>;
+    /** 다른 이미지 안에서 펼친 이미지면 그 바깥 자리들 (맨 바깥부터) */
+    within?: ImagePlace[];
+    partition: ImagePlace['partition'];
     path: string;
     mft?: number;
     deleted?: boolean;
@@ -76,7 +79,8 @@ function timesOf(item: EntryTimes, local?: boolean): Bookmark['times'] {
 export function createBookmark(
   tab: TabData[string],
   range?: { offset: number; length: number; bytes: Uint8Array },
-  imageSize?: number
+  imageSize?: number,
+  within: ImagePlace[] = []
 ): Bookmark {
   const { file, fileInfo, diskSource } = tab;
   return {
@@ -90,6 +94,7 @@ export function createBookmark(
     disk: diskSource && {
       image: diskSource.imageName,
       imageSize,
+      ...(within.length && { within }),
       partition: {
         index: diskSource.partition,
         fs: diskSource.partitionInfo.fs,
@@ -130,7 +135,8 @@ export interface BookmarkLink {
 export function findBookmarkImages(
   b: Bookmark,
   images: DiskImage[],
-  link?: BookmarkLink
+  link?: BookmarkLink,
+  outerPlaces: (imageKey: string) => ImagePlace[] = () => []
 ) {
   const linked = images.filter((i) => i.key === link?.imageKey);
   return linked.length || !b.disk
@@ -139,7 +145,9 @@ export function findBookmarkImages(
         (i) =>
           i.file.name === b.disk!.image &&
           !!i.info &&
-          (!b.disk!.imageSize || i.info.size === b.disk!.imageSize)
+          (!b.disk!.imageSize || i.info.size === b.disk!.imageSize) &&
+          // 이름이 같은 ZIP이 여러 곳에 있으면 적힌 자리의 것만
+          (!b.disk!.within || samePlaces(b.disk!.within, outerPlaces(i.key)))
       );
 }
 
@@ -162,10 +170,11 @@ export function findBookmarkTab(
   b: Bookmark,
   tabs: TabData,
   images: DiskImage[],
-  link?: BookmarkLink
+  link?: BookmarkLink,
+  outerPlaces?: (imageKey: string) => ImagePlace[]
 ): string | undefined {
   if (link && tabs[link.tabKey]) return link.tabKey;
-  const inImages = findBookmarkImages(b, images, link);
+  const inImages = findBookmarkImages(b, images, link, outerPlaces);
   const found = Object.keys(tabs).filter((key) => {
     const { file, fileInfo, diskSource } = tabs[key];
     if (file.name !== b.file.name || file.size !== b.file.size) return false;
@@ -275,6 +284,37 @@ const time = (v: unknown) => {
   return iso && !Number.isNaN(Date.parse(iso)) ? iso : undefined;
 };
 
+const parsePartition = (p: Raw, index: number): ImagePlace['partition'] => ({
+  index,
+  fs: text(p.fs, 20) ?? '',
+  label: text(p.label, 200),
+  unlocked: (['password', 'recovery', 'clear'] as const).find(
+    (by) => by === p.unlocked
+  ),
+});
+
+/** 바깥 자리들 (없으면 undefined, 모양이 이상하면 null) */
+function parseWithin(v: unknown): ImagePlace[] | undefined | null {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length > 100) return null;
+  const out: ImagePlace[] = [];
+  for (const item of v) {
+    const place = object(item);
+    const partition = object(place.partition);
+    const image = text(place.image);
+    const path = text(place.path, 40_000);
+    const index = count(partition.index);
+    if (!image || !path || index === undefined) return null;
+    out.push({
+      image,
+      imageSize: count(place.imageSize),
+      partition: parsePartition(partition, index),
+      path,
+    });
+  }
+  return out;
+}
+
 /** 틀린 값이 있는 항목은 통째로 뺌 (증거의 일부만 말없이 사라지지 않게) */
 function parseOne(value: unknown): Bookmark | null {
   const b = object(value);
@@ -307,18 +347,15 @@ function parseOne(value: unknown): Bookmark | null {
     const path = text(disk.path, 40_000);
     const index = count(partition.index);
     if (!image || !path || index === undefined) return null;
+    const within = parseWithin(disk.within);
+    // 바깥 자리가 이상하면 어디의 것인지 잘못 적힐 수 있으므로 읽지 못한 것으로
+    if (within === null) return null;
     out.disk = {
       image,
       imageSize: count(disk.imageSize),
+      ...(within?.length && { within }),
       path,
-      partition: {
-        index,
-        fs: text(partition.fs, 20) ?? '',
-        label: text(partition.label, 200),
-        unlocked: (['password', 'recovery', 'clear'] as const).find(
-          (by) => by === partition.unlocked
-        ),
-      },
+      partition: parsePartition(partition, index),
       mft: count(disk.mft),
       deleted: disk.deleted === true || undefined,
       truncated: disk.truncated === true || undefined,

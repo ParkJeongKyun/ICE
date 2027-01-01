@@ -202,7 +202,8 @@ const SearchPanel: React.FC<{
   const { config } = useConfig();
   const { timeZone } = config.ui;
   const { activeData } = useTab();
-  const { images, scans, losts, query, exporting, readFile } = useDisk();
+  const { images, scans, losts, query, exporting, readFile, imageFileName } =
+    useDisk();
   const partitionName = useShownPartitionName();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => onShow(panelRef.current));
@@ -427,7 +428,7 @@ const SearchPanel: React.FC<{
       saveFile(
         new Blob(parts, { type: 'text/csv' }),
         // 빠진 것이 있으면 파일 이름에도 남김
-        `${image.file.name}-${view}${incomplete ? '-incomplete' : ''}.csv`
+        `${imageFileName(imageKey)}-${view}${incomplete ? '-incomplete' : ''}.csv`
       );
     } catch (error) {
       // 읽다가 실패하면 저장하지 않음 (이유는 창에 나옴)

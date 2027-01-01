@@ -1,6 +1,10 @@
 import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { useDisk, useImageNotes } from '@/contexts/DiskContext/DiskContext';
+import {
+  useDisk,
+  useImageNotes,
+  usePlaceText,
+} from '@/contexts/DiskContext/DiskContext';
 import type { ExportSource } from '@/hooks/useDiskExport';
 import { useEntryTable } from '@/hooks/useEntryTable';
 import type {
@@ -28,7 +32,8 @@ const inside = ({ partition, entry }: DiskQueryRow): DiskQuery => ({
  */
 export function useExportFiles(imageKey?: string) {
   const t = useTranslations('diskExplorer');
-  const { images, query, startExport } = useDisk();
+  const { images, query, startExport, outerPlaces } = useDisk();
+  const placeText = usePlaceText();
   const table = useEntryTable();
   const imageNotes = useImageNotes();
   const image = images.find((i) => i.key === imageKey);
@@ -81,6 +86,7 @@ export function useExportFiles(imageKey?: string) {
     (prepare: () => Promise<ExportSource | null>) => {
       if (!image?.info) return;
       const { info, file } = image;
+      const outer = outerPlaces(image.key);
       const placeOf = table.placeOf(info);
       const { unlocked, cautions } = imageNotes(info);
       let incomplete = false;
@@ -125,7 +131,8 @@ export function useExportFiles(imageKey?: string) {
             parts: [
               ['ICE', process.env.NEXT_PUBLIC_APP_VERSION],
               [t('time'), new Date().toISOString()],
-              [t('searchImage'), file.name],
+              [t('sourceImage'), file.name],
+              ...(outer.length ? [[t('takenFrom'), placeText(outer)]] : []),
               [t('size'), getBytes(info.size)],
               ...ewfDetails(info.info).map(({ key, value }) => [
                 t(key),
@@ -148,7 +155,7 @@ export function useExportFiles(imageKey?: string) {
         ],
       });
     },
-    [image, startExport, t, table, imageNotes]
+    [image, startExport, outerPlaces, placeText, t, table, imageNotes]
   );
 
   return { start, found, picked };

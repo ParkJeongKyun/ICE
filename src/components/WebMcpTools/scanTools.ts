@@ -636,6 +636,13 @@ export function createScanTools(
               image: b.disk.image,
               partition: b.disk.partition.index,
               path: b.disk.path,
+              ...(b.disk.within && {
+                insideOf: b.disk.within.map((p) => ({
+                  image: p.image,
+                  partition: p.partition.index,
+                  path: p.path,
+                })),
+              }),
               ...(b.disk.deleted && { deleted: true }),
             }),
             ...(b.range && {
